@@ -316,20 +316,35 @@ export const Property = [
   },
 ];
 
-export const TurnAwayCode = [
-  { label: "GD", value: "GD" },
-  { label: "JE", value: "JE" },
-  { label: "LC", value: "LC" },
-  { label: "NR", value: "NR" },
-  { label: "Others", value: "Others" },
-  { label: "DD", value: "DD" },
-  { label: "CRP", value: "CRP" },
-  { label: "TA", value: "TA" },
-  { label: "CP", value: "CP" },
-  { label: "LOS", value: "LOS" },
-  { label: "GE", value: "GE" },
-  { label: "RX", value: "RX" },
+// Why a lead was turned away: the code is what is saved on the lead (turnAwayCode).
+// "Location issue" is LI because LO already means "Lost to other hotel".
+export const TURN_AWAY_CODES = [
+  { code: "GE", meaning: "General Enquiry" },
+  { code: "DP", meaning: "Deposit Pending" },
+  { code: "DC", meaning: "Date in change" },
+  { code: "NA", meaning: "Not Available" },
+  { code: "NR", meaning: "No Response" },
+  { code: "LO", meaning: "Lost to other hotel" },
+  { code: "FP", meaning: "Future Plan" },
+  { code: "WC", meaning: "Wrong Contact" },
+  { code: "GR", meaning: "Group Requirements" },
+  { code: "AP", meaning: "Approval Pending" },
+  { code: "FU", meaning: "Follow up required" },
+  { code: "LI", meaning: "Location Issue" },
 ];
+
+// "GE - General Enquiry"; a code from the old list (GD, JE, LC...) still on
+// some leads is shown as it is
+export const turnAwayLabel = (code) => {
+  if (!code) return "";
+  const known = TURN_AWAY_CODES.find((item) => item.code === code);
+  return known ? `${known.code} - ${known.meaning}` : code;
+};
+
+export const TurnAwayCode = TURN_AWAY_CODES.map(({ code }) => ({
+  label: turnAwayLabel(code),
+  value: code,
+}));
 
 export const Sources = [
   // { label: "All Sources", value: "" },

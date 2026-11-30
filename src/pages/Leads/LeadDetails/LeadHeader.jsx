@@ -7,6 +7,7 @@ import {
   Phone,
 } from "lucide-react";
 import Badge from "../../../components/ui/Badge";
+import { turnAwayLabel } from "../../../data/constant";
 import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
@@ -69,7 +70,7 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) =
                 {getLeadSourceLabel(lead).replace(/_/g, " ")}
               </span>
               {lead.turnAwayCode && (
-                <Badge tone="red">Code {lead.turnAwayCode}</Badge>
+                <Badge tone="red">{turnAwayLabel(lead.turnAwayCode)}</Badge>
               )}
               {followUp && <Badge tone={followUp.tone}>{followUp.label}</Badge>}
             </div>
