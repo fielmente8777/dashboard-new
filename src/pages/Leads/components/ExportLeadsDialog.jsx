@@ -171,8 +171,8 @@ const ExportLeadsDialog = ({
     >
       {step === "filters" && (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Date" className="min-w-0">
               <DateRange
                 from={draft.from}
                 to={draft.to}
@@ -180,7 +180,7 @@ const ExportLeadsDialog = ({
                 placeholder="Any date"
               />
             </Field>
-            <Field label="Stage">
+            <Field label="Stage" className="min-w-0">
               <CustomDropdown
                 multiple
                 label={draft.stage}
@@ -190,7 +190,7 @@ const ExportLeadsDialog = ({
               />
             </Field>
             {source.sourceFilter && (
-              <Field label="Source">
+              <Field label="Source" className="min-w-0">
                 <CustomDropdown
                   multiple
                   label={draft.source}
@@ -200,7 +200,7 @@ const ExportLeadsDialog = ({
                 />
               </Field>
             )}
-            <Field label="Notes">
+            <Field label="Notes" className="min-w-0">
               <Tabs
                 tabs={NOTES_FILTERS}
                 value={draft.notes}
@@ -210,11 +210,11 @@ const ExportLeadsDialog = ({
           </div>
 
           {draft.search && (
-            <div className="flex items-center gap-2 text-sm">
-              <Search size={14} className="text-app-text-faint" />
-              <span className="text-app-text-muted">Search</span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium">
-                {draft.search}
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <Search size={14} className="shrink-0 text-app-text-faint" />
+              <span className="shrink-0 text-app-text-muted">Search</span>
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium">
+                <span className="truncate">{draft.search}</span>
                 <button
                   type="button"
                   aria-label="Remove search"
@@ -240,7 +240,7 @@ const ExportLeadsDialog = ({
                 </>
               )}
             </p>
-            <p className="mt-1 text-xs text-app-text-muted">
+            <p className="mt-1 text-xs text-app-text-muted [overflow-wrap:anywhere]">
               {source.title} · {summary.join(" · ")}
             </p>
           </div>
@@ -248,7 +248,7 @@ const ExportLeadsDialog = ({
           {needsOtp && (
             <div className="space-y-2">
               <p className="text-sm font-medium">Send the confirmation code by</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
                   {
                     value: "whatsapp",
@@ -275,7 +275,7 @@ const ExportLeadsDialog = ({
                     disabled={option.disabled}
                     aria-pressed={channel === option.value}
                     onClick={() => setChannel(option.value)}
-                    className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`flex w-full min-w-0 items-start gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       channel === option.value
                         ? "border-primary! bg-primary/5"
                         : "border-app-border! hover:bg-app-surface-secondary"
@@ -284,7 +284,7 @@ const ExportLeadsDialog = ({
                     <option.icon size={18} className="mt-0.5 shrink-0 text-primary" />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{option.title}</span>
-                      <span className="block truncate text-xs text-app-text-muted">{option.note}</span>
+                      <span className="block text-xs text-app-text-muted [overflow-wrap:anywhere]">{option.note}</span>
                     </span>
                   </button>
                 ))}
@@ -296,17 +296,18 @@ const ExportLeadsDialog = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Button
               variant="ghost"
               size="sm"
+              className="self-start sm:self-auto"
               icon={RotateCcw}
               disabled={isPageFilters}
               onClick={() => setDraft(pageDraft)}
             >
               Use page filters
             </Button>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex">
               <Button variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
@@ -335,8 +336,8 @@ const ExportLeadsDialog = ({
               placeholder="Enter code"
             />
           </Field>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-1">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-1">
               <Button variant="ghost" size="sm" disabled={isSending} onClick={handleContinue}>
                 Resend code
               </Button>
@@ -354,7 +355,7 @@ const ExportLeadsDialog = ({
                 </Button>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex">
               <Button variant="secondary" onClick={() => setStep("filters")}>
                 Back
               </Button>
