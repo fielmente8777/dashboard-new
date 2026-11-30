@@ -31,6 +31,7 @@ import {
   Stages,
   stageLabel,
   TurnAwayCode,
+  turnAwayLabel,
 } from "../../../../data/constant";
 import { useGetTeamUsersQuery } from "../../../../redux/api/callsApi";
 import { toInputValue } from "../../../Leads/LeadDetails/leadDetailsUtils";
@@ -309,7 +310,7 @@ const ProfilePanel = ({
           <Field label="Turn away code" as="div">
             <CustomDropdown
               key={`code-${conversation._id}-${conversation.turnAwayCode}`}
-              label={conversation.turnAwayCode || "Select code"}
+              label={turnAwayLabel(conversation.turnAwayCode) || "Select code"}
               options={TurnAwayCode}
               onChange={(turnAwayCode) =>
                 saveLead(
