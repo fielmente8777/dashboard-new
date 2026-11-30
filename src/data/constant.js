@@ -332,17 +332,7 @@ export const TURN_AWAY_CODES = [
   { code: "AP", meaning: "Approval Pending" },
   { code: "FU", meaning: "Follow up required" },
   { code: "LI", meaning: "Location Issue" },
-  // the older codes (no meaning was ever given for them)
-  { code: "GD", meaning: "" },
-  { code: "JE", meaning: "" },
-  { code: "LC", meaning: "" },
-  { code: "DD", meaning: "" },
-  { code: "CRP", meaning: "" },
-  { code: "TA", meaning: "" },
-  { code: "CP", meaning: "" },
-  { code: "LOS", meaning: "" },
-  { code: "RX", meaning: "" },
-  { code: "Others", meaning: "" },
+  { code: "RE", meaning: "Rate Expectations" },
 ];
 
 // "GE - General Enquiry"; a code from the old list (GD, JE, LC...) still on
