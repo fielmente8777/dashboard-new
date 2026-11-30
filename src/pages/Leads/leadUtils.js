@@ -1,3 +1,4 @@
+import { turnAwayLabel } from "../../data/constant";
 import { downloadCsv } from "../../utils/csv";
 
 export const getLeadName = (lead) =>
@@ -269,7 +270,7 @@ const EXPORT_COLUMNS = [
   ["Stage", (lead) => cleanValue(lead.status) || "Open"],
   ["Assignee", (lead) => cleanValue(lead.assignee)],
   ["Follow up", (lead) => formatExportDate(lead.followUpDate || lead.followUp)],
-  ["Turn away code", (lead) => cleanValue(lead.turnAwayCode)],
+  ["Turn away code", (lead) => turnAwayLabel(cleanValue(lead.turnAwayCode))],
   ["Latest note", getLatestNote],
   [
     "All notes",
