@@ -7,10 +7,12 @@ import { Field, Input, Select } from "../../components/ui/Field";
 import Icon from "../../components/ui/Icon";
 import IconButton from "../../components/ui/IconButton";
 import { useApiAction } from "../../hooks/useApiAction";
+import { useRequestTeamWelcomeEmailMutation } from "../../redux/api/teamApi";
 import {
   useCreateUserMutation,
   useUpdateUserMutation,
 } from "../../redux/api/usersApi";
+import { useToast } from "../../context/ToastContext";
 import {
   NO_PERMISSIONS,
   accessRoles,
@@ -30,7 +32,11 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
   const hotels = useSelector((state) => state.userProfile.user?.Profile?.hotels);
   const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
+  const [requestWelcomeEmail] = useRequestTeamWelcomeEmailMutation();
+  const { showToast } = useToast();
   const isEdit = Boolean(user);
+  // email the new member the sign-in link and their login email (never the password)
+  const [sendWelcome, setSendWelcome] = useState(true);
 
   const [form, setForm] = useState(EMPTY_FORM);
   // [{ hid, disPlayLocation, accessScope: { [permission]: granted } }]
@@ -48,6 +54,7 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
     setLocations(
       Array.isArray(user?.assigned_location) ? user.assigned_location : [],
     );
+    setSendWelcome(true);
   }, [open, user]);
 
   const setField = (name) => (e) => setForm({ ...form, [name]: e.target.value });
@@ -121,6 +128,19 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
       error: "Could not save the user.",
     });
     if (!saved) return;
+
+    // nexon created the login; gian-new sends the "your account is ready" email in the
+    // background. A failure here never undoes the new member: it only means no email.
+    if (!isEdit && sendWelcome) {
+      requestWelcomeEmail({ email: body.emailId })
+        .unwrap()
+        .then((outcome) => {
+          if (outcome === "queued") showToast({ message: `Sign-in email sent to ${body.emailId}`, type: "success" });
+        })
+        .catch(() =>
+          showToast({ message: "The user was created, but the sign-in email could not be sent.", type: "error" }),
+        );
+    }
 
     onSaved?.();
     onClose();
@@ -236,6 +256,23 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
             </div>
           ))}
         </div>
+
+        {!isEdit && (
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-app-border! p-3 text-sm text-app-text">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 cursor-pointer accent-primary"
+              checked={sendWelcome}
+              onChange={(e) => setSendWelcome(e.target.checked)}
+            />
+            <span>
+              Email them that their account is ready
+              <span className="block text-xs text-app-text-muted">
+                The sign-in link and their login email. The password is never included: share it with them yourself.
+              </span>
+            </span>
+          </label>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
