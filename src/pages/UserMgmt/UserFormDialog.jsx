@@ -10,6 +10,7 @@ import { useApiAction } from "../../hooks/useApiAction";
 import { useRequestTeamWelcomeEmailMutation } from "../../redux/api/teamApi";
 import {
   useCreateUserMutation,
+  useGetTeamUsersQuery,
   useUpdateUserMutation,
 } from "../../redux/api/usersApi";
 import { useToast } from "../../context/ToastContext";
@@ -58,6 +59,29 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
   }, [open, user]);
 
   const setField = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+
+  // other team members whose locations and access can be copied ("inherit")
+  const { data: teamUsers = [] } = useGetTeamUsersQuery(undefined, { skip: !open });
+  const copySources = teamUsers.filter(
+    (u) =>
+      !isGranted(u.isAdmin) &&
+      u.emailId !== user?.emailId &&
+      Array.isArray(u.assigned_location) &&
+      u.assigned_location.some((l) => hotels?.[String(l?.hid)]),
+  );
+  const copyAccessFrom = (emailId) => {
+    const source = copySources.find((u) => u.emailId === emailId);
+    if (!source) return;
+    setLocations(
+      source.assigned_location
+        .filter((l) => hotels?.[String(l?.hid)])
+        .map((l) => ({
+          hid: String(l.hid),
+          disPlayLocation: hotels[String(l.hid)]?.city || l.disPlayLocation,
+          accessScope: { ...NO_PERMISSIONS, ...(l.accessScope || {}) },
+        })),
+    );
+  };
 
   const grantableRoles = accessRoles.filter(
     (role) => accessScope?.[accessScopeMap[role]],
@@ -202,6 +226,24 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
               </div>
             )}
           </div>
+
+          {copySources.length > 0 && (
+            <label className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-app-border! bg-app-surface-secondary px-3 py-2 text-sm">
+              <span className="font-medium">Copy access from</span>
+              <select
+                value=""
+                onChange={(e) => copyAccessFrom(e.target.value)}
+                className="h-8 min-w-48 flex-1 rounded-md border border-app-border! bg-app-surface px-2 text-sm outline-none focus:border-primary!"
+              >
+                <option value="">An existing team member...</option>
+                {copySources.map((u) => (
+                  <option key={u.emailId} value={u.emailId}>
+                    {u.displayName || u.userName || u.emailId}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {locations.length === 0 && (
             <p className="rounded-lg border border-dashed border-app-border! px-4 py-6 text-center text-sm text-app-text-muted">
