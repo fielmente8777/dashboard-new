@@ -18,6 +18,7 @@ import IconButton from "../../../components/ui/IconButton";
 import { useToast } from "../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useAddTeamMembersMutation, useGetTeamAddOptionsQuery } from "../../../redux/api/teamApi";
+import { useGetTeamUsersQuery } from "../../../redux/api/usersApi";
 
 // no 0/O, 1/l/I: passwords are read out over the phone
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -61,9 +62,46 @@ const parseRows = (text) =>
       return { name: left[0] || "", email, phone, password: left[1] || "" };
     });
 
+// the saved flags are "on" as true or "true"
+const isOn = (v) => v === true || v === "true";
+
+// An existing member's access as { hid, areas }: an area counts when any of its flags is on.
+// Only properties and areas this user may give are kept.
+const accessOf = (user, options) => {
+  const hids = new Set(options.properties.map((p) => String(p.hid)));
+  return (user.assigned_location || [])
+    .filter((l) => hids.has(String(l?.hid)))
+    .map((l) => ({
+      hid: String(l.hid),
+      areas: options.areas.filter((a) => (a.keys || []).some((k) => isOn(l.accessScope?.[k]))).map((a) => a.id),
+    }))
+    .filter((l) => l.areas.length > 0);
+};
+
 // The properties a member may open and what they may use in each. Areas show as chips.
-const AccessPicker = ({ options, value, onChange }) => (
+// copyFrom: existing members; picking one copies their access ("inherit").
+const AccessPicker = ({ options, value, onChange, copyFrom = [] }) => (
   <div className="space-y-2">
+    {copyFrom.length > 0 && (
+      <label className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-app-border! bg-app-surface-secondary px-3 py-2 text-sm">
+        <span className="font-medium">Copy access from</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const source = copyFrom.find((s) => s.id === e.target.value);
+            if (source) onChange(source.locations.map((l) => ({ hid: l.hid, areas: [...l.areas] })));
+          }}
+          className="h-8 min-w-48 flex-1 rounded-md border border-app-border! bg-app-surface px-2 text-sm outline-none focus:border-primary!"
+        >
+          <option value="">An existing team member...</option>
+          {copyFrom.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    )}
     {options.properties.map((property) => {
       const location = value.find((l) => l.hid === property.hid);
       return (
@@ -137,6 +175,7 @@ const summary = (locations, options) => {
 const BulkAddMembersDialog = ({ open, onClose }) => {
   const { showToast } = useToast();
   const options = useGetTeamAddOptionsQuery(undefined, { skip: !open });
+  const teamUsers = useGetTeamUsersQuery(undefined, { skip: !open });
   const [addMembers, { isLoading }] = useAddTeamMembersMutation();
 
   const [template, setTemplate] = useState([]);
@@ -151,6 +190,21 @@ const BulkAddMembersDialog = ({ open, onClose }) => {
 
   const filled = useMemo(() => rows.filter((r) => !isBlank(r)), [rows]);
   const opts = options.data;
+  // team members (not admins) whose access can be copied
+  const copyFrom = useMemo(
+    () =>
+      opts
+        ? (teamUsers.data || [])
+            .filter((u) => !isOn(u.isAdmin))
+            .map((u) => ({
+              id: String(u._id?.$oid || u._id || u.emailId),
+              label: u.displayName || u.userName || u.emailId,
+              locations: accessOf(u, opts),
+            }))
+            .filter((s) => s.locations.length > 0)
+        : [],
+    [teamUsers.data, opts],
+  );
 
   const update = (key, patch) => {
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -477,7 +531,7 @@ const BulkAddMembersDialog = ({ open, onClose }) => {
               : "The properties this person works on and what they can use in each."
           }
         >
-          <AccessPicker options={opts} value={draftAccess} onChange={setDraftAccess} />
+          <AccessPicker options={opts} value={draftAccess} onChange={setDraftAccess} copyFrom={copyFrom} />
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setAccessFor(null)}>
               Cancel
