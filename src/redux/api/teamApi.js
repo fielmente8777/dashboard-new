@@ -41,11 +41,12 @@ export const teamApi = api.injectEndpoints({
       extraOptions: APP,
     }),
 
-    // The account's activity log, newest first: { items, nextCursor }. Admins only.
+    // What this account's own team did, newest first: { items, nextCursor }. Lines by Eazotel
+    // staff are never sent here (they are for the admin console). member = one person's id.
     getTeamActivity: build.query({
-      query: ({ before, limit = 50 } = {}) => ({
+      query: ({ before, member, limit = 50 } = {}) => ({
         url: "/api/v1/team/activity",
-        params: { limit, ...(before ? { before } : {}) },
+        params: { limit, ...(before ? { before } : {}), ...(member ? { member } : {}) },
       }),
       transformResponse: data,
       providesTags: ["TeamActivity"],

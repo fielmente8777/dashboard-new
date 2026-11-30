@@ -1,4 +1,4 @@
-import { Activity, LogIn, MousePointerClick, ShieldCheck, UserCog } from "lucide-react";
+import { Activity, LogIn, MousePointerClick, UserCog } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -6,6 +6,7 @@ import { Input } from "../../../components/ui/Field";
 import { ErrorState } from "../../../components/ui/States";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useGetTeamActivityQuery } from "../../../redux/api/teamApi";
+import { useGetTeamUsersQuery } from "../../../redux/api/usersApi";
 
 const ACTION_TEXT = {
   "member.signed_in": "Signed in",
@@ -25,30 +26,36 @@ const describe = (item) => {
   return ACTION_TEXT[item.action] || item.action;
 };
 
-const who = (actor) =>
-  actor?.kind === "staff"
-    ? `${actor.email || "Eazotel"} (Eazotel support)`
-    : actor?.name
-      ? `${actor.name} · ${actor.email || ""}`
-      : actor?.email || "Someone";
+const who = (actor) => (actor?.name ? `${actor.name} · ${actor.email || ""}` : actor?.email || "Someone");
+
+// the user id the server keys the log by (nexon sends _id as { $oid })
+const userId = (user) => String(user?._id?.$oid || user?._id || "");
 
 const iconFor = (item) =>
-  item.actor?.kind === "staff"
-    ? ShieldCheck
-    : item.action === "member.signed_in"
+  item.action === "member.signed_in"
       ? LogIn
       : item.action.startsWith("team.")
         ? UserCog
         : MousePointerClick;
 
-// What the team did in this dashboard, newest first: sign-ins, team changes, lead stage
-// changes (with the time a lead was converted) and every other change saved. Grouped by day,
-// searchable by person or action, older pages on demand. Only admins see it.
+// What this hotel's own team did in the dashboard, newest first: sign-ins, team changes,
+// lead stage changes and every other change saved. Anything Eazotel staff did is not here
+// (the server leaves it out; it is for the admin console). Grouped by day, one team member
+// or everyone, searchable, older pages on demand. Only admins see it.
 const TeamActivity = () => {
   const [before, setBefore] = useState(undefined);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
-  const page = useGetTeamActivityQuery({ before, limit: 50 });
+  const [member, setMember] = useState("");
+  const { data: teamUsers = [] } = useGetTeamUsersQuery();
+  const page = useGetTeamActivityQuery({ before, member, limit: 50 });
+
+  const pickMember = (id) => {
+    // a new person starts the list again from the newest line
+    setMember(id);
+    setBefore(undefined);
+    setItems([]);
+  };
 
   useEffect(() => {
     if (!page.data) return;
@@ -78,16 +85,33 @@ const TeamActivity = () => {
   return (
     <Card
       title="Team activity"
-      description="What everyone did in this dashboard: sign-ins, team changes, lead stage changes and other saved changes."
+      description="What your team did in this dashboard: sign-ins, team changes, lead stage changes and other saved changes."
     >
-      <div className="mb-4 w-full sm:w-72">
-        <Input
-          type="search"
-          placeholder="Search person or action"
-          aria-label="Search activity"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <select
+          aria-label="Team member"
+          value={member}
+          onChange={(e) => pickMember(e.target.value)}
+          className="h-9 w-full rounded-lg border border-app-border! bg-app-surface px-3 text-sm outline-none focus:border-primary! sm:w-64"
+        >
+          <option value="">Everyone on the team</option>
+          {teamUsers
+            .filter((u) => userId(u))
+            .map((u) => (
+              <option key={userId(u)} value={userId(u)}>
+                {u.displayName || u.userName || u.emailId}
+              </option>
+            ))}
+        </select>
+        <div className="w-full sm:w-72">
+          <Input
+            type="search"
+            placeholder="Search action"
+            aria-label="Search activity"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
 
       {page.isError && !items.length ? (
