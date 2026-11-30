@@ -1,4 +1,4 @@
-import { Download, RotateCcw, Search, X } from "lucide-react";
+import { Download, Mail, MessageCircle, RotateCcw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Button from "../../../components/ui/Button";
 import DateRange from "../../../components/ui/DateRange";
@@ -10,6 +10,7 @@ import { Sources, Stages } from "../../../data/constant";
 import { useApiAction } from "../../../hooks/useApiAction";
 import { useTenant } from "../../../hooks/useTenant";
 import {
+  useGetExportOtpTargetsQuery,
   useGetLeadsQuery,
   useSendExportOtpMutation,
   useVerifyExportOtpMutation,
@@ -30,8 +31,10 @@ const toDraft = (filters) => ({
 
 // Export with filters. Opens with the filters in use on the page; any of them
 // can be changed here without touching the list. Shows how many leads match
-// before exporting. When `requireOtp`, a code sent to the account's WhatsApp
-// confirms the export first.
+// before exporting. When `requireOtp`, a code confirms the export first: by
+// WhatsApp (the hotel's phones) or by email. Email goes only to the account
+// owner's login email and the marketing email, never to a team member's own
+// address, so a team member who exports asks the owner for the code.
 //   pageFilters - the list's filters ({ search, from, to, stage, source, notes })
 //   source      - the page's LEAD_SOURCES entry
 //   onExport    - (filters) => Promise<boolean>; the dialog closes on true
@@ -49,6 +52,8 @@ const ExportLeadsDialog = ({
   const [verifyOtp, { isLoading: isVerifying }] = useVerifyExportOtpMutation();
 
   const [step, setStep] = useState("filters"); // "filters" | "otp"
+  const [channel, setChannel] = useState("whatsapp"); // where the code goes
+  const [sentTo, setSentTo] = useState([]); // masked emails the code went to
   const [draft, setDraft] = useState(() => toDraft(pageFilters));
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
@@ -60,6 +65,8 @@ const ExportLeadsDialog = ({
     setDraft(toDraft(pageFilters));
     setOtp("");
     setOtpError("");
+    setChannel("whatsapp");
+    setSentTo([]);
     // only opening the dialog starts over, not a change on the page behind it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -88,6 +95,8 @@ const ExportLeadsDialog = ({
 
   // OTP before export. To test locally without it, change to: const needsOtp = false;
   const needsOtp = requireOtp;
+  const targets = useGetExportOtpTargetsQuery(undefined, { skip: !open || !needsOtp });
+  const emailTargets = targets.data?.email ?? [];
   const pageDraft = toDraft(pageFilters);
   const isPageFilters = JSON.stringify(pageDraft) === JSON.stringify(draft);
 
@@ -103,11 +112,16 @@ const ExportLeadsDialog = ({
       doExport();
       return;
     }
-    const sent = await run(sendOtp(hid), {
-      success: "Code sent to your WhatsApp",
-      error: "Could not send the code. Please try again.",
+    const byEmail = channel === "email";
+    const sent = await run(sendOtp({ hid, channel }), {
+      success: byEmail ? "Code sent by email" : "Code sent to WhatsApp",
+      error: byEmail
+        ? "Could not email the code. Please try again, or use WhatsApp."
+        : "Could not send the code. Please try again, or use email.",
     });
-    if (sent) setStep("otp");
+    if (!sent) return;
+    setSentTo(byEmail ? (sent?.result?.docs?.sentTo ?? emailTargets) : []);
+    setStep("otp");
   };
 
   const handleVerify = async (e) => {
@@ -149,7 +163,9 @@ const ExportLeadsDialog = ({
       title="Export leads"
       description={
         step === "otp"
-          ? "Enter the code sent to your WhatsApp to confirm this export."
+          ? channel === "email"
+            ? `Enter the code emailed to ${sentTo.join(" and ") || "the owner and marketing email"} to confirm this export.`
+            : "Enter the code sent to the hotel's WhatsApp to confirm this export."
           : "Starts with the filters on the page. Change any of them for this export only."
       }
     >
@@ -229,6 +245,57 @@ const ExportLeadsDialog = ({
             </p>
           </div>
 
+          {needsOtp && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Send the confirmation code by</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  {
+                    value: "whatsapp",
+                    icon: MessageCircle,
+                    title: "WhatsApp",
+                    note: "To the hotel's phone numbers",
+                    disabled: false,
+                  },
+                  {
+                    value: "email",
+                    icon: Mail,
+                    title: "Email",
+                    note: emailTargets.length
+                      ? emailTargets.join(", ")
+                      : targets.isFetching
+                        ? "Checking..."
+                        : "No owner or marketing email on this account",
+                    disabled: !targets.isFetching && emailTargets.length === 0,
+                  },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    disabled={option.disabled}
+                    aria-pressed={channel === option.value}
+                    onClick={() => setChannel(option.value)}
+                    className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      channel === option.value
+                        ? "border-primary! bg-primary/5"
+                        : "border-app-border! hover:bg-app-surface-secondary"
+                    }`}
+                  >
+                    <option.icon size={18} className="mt-0.5 shrink-0 text-primary" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{option.title}</span>
+                      <span className="block truncate text-xs text-app-text-muted">{option.note}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-app-text-muted">
+                The email goes only to the account owner and the marketing email, not to team members. A team member
+                exporting leads asks the owner for the code.
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button
               variant="ghost"
@@ -249,7 +316,7 @@ const ExportLeadsDialog = ({
                 loading={isSending || isExporting}
                 onClick={handleContinue}
               >
-                {needsOtp ? "Send code" : "Export CSV"}
+                {needsOtp ? (channel === "email" ? "Email the code" : "Send code") : "Export CSV"}
               </Button>
             </div>
           </div>
@@ -269,14 +336,24 @@ const ExportLeadsDialog = ({
             />
           </Field>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isSending}
-              onClick={handleContinue}
-            >
-              Resend code
-            </Button>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" disabled={isSending} onClick={handleContinue}>
+                Resend code
+              </Button>
+              {emailTargets.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSending}
+                  onClick={() => {
+                    setChannel(channel === "email" ? "whatsapp" : "email");
+                    setStep("filters");
+                  }}
+                >
+                  {channel === "email" ? "Use WhatsApp instead" : "Get it by email instead"}
+                </Button>
+              )}
+            </div>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setStep("filters")}>
                 Back

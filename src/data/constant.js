@@ -317,6 +317,7 @@ export const Property = [
 ];
 
 // Why a lead was turned away: the code is what is saved on the lead (turnAwayCode).
+// The client's codes first, then the older ones (kept: leads already carry them).
 // "Location issue" is LI because LO already means "Lost to other hotel".
 export const TURN_AWAY_CODES = [
   { code: "GE", meaning: "General Enquiry" },
@@ -331,6 +332,17 @@ export const TURN_AWAY_CODES = [
   { code: "AP", meaning: "Approval Pending" },
   { code: "FU", meaning: "Follow up required" },
   { code: "LI", meaning: "Location Issue" },
+  // the older codes (no meaning was ever given for them)
+  { code: "GD", meaning: "" },
+  { code: "JE", meaning: "" },
+  { code: "LC", meaning: "" },
+  { code: "DD", meaning: "" },
+  { code: "CRP", meaning: "" },
+  { code: "TA", meaning: "" },
+  { code: "CP", meaning: "" },
+  { code: "LOS", meaning: "" },
+  { code: "RX", meaning: "" },
+  { code: "Others", meaning: "" },
 ];
 
 // "GE - General Enquiry"; a code from the old list (GD, JE, LC...) still on
@@ -338,7 +350,7 @@ export const TURN_AWAY_CODES = [
 export const turnAwayLabel = (code) => {
   if (!code) return "";
   const known = TURN_AWAY_CODES.find((item) => item.code === code);
-  return known ? `${known.code} - ${known.meaning}` : code;
+  return known?.meaning ? `${known.code} - ${known.meaning}` : code;
 };
 
 export const TurnAwayCode = TURN_AWAY_CODES.map(({ code }) => ({

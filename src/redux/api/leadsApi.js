@@ -212,12 +212,21 @@ syncMetaLeads: build.mutation({
 
     // --- one-time password that guards the export ---
     // sends the code to the account's WhatsApp number
+    // { hid, channel: "whatsapp" | "email" }. Email goes only to the owner's login email and the
+    // marketing email; the answer's result.docs.sentTo lists them masked.
     sendExportOtp: build.mutation({
-      query: (hid) => ({
+      query: ({ hid, channel = "whatsapp" }) => ({
         url: "/api/v1/otp/send-otp",
         method: "POST",
-        params: { hid },
+        params: { hid, channel },
       }),
+      extraOptions: NODE,
+    }),
+
+    // where the export code can be emailed, masked: { email: ["ow***@hotel.com", ...] }
+    getExportOtpTargets: build.query({
+      query: () => "/api/v1/otp/targets",
+      transformResponse: (response) => response?.result ?? response?.data ?? response,
       extraOptions: NODE,
     }),
 
@@ -255,5 +264,6 @@ export const {
   usePreviewLeadsImportMutation,
   useSyncMetaLeadsMutation,
   useSendExportOtpMutation,
+  useGetExportOtpTargetsQuery,
   useVerifyExportOtpMutation,
 } = leadsApi;

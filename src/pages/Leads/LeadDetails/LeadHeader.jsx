@@ -69,6 +69,12 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) =
               >
                 {getLeadSourceLabel(lead).replace(/_/g, " ")}
               </span>
+              {lead.status === "Converted" && lead.convertedAt && (
+                <Badge tone="green">
+                  Converted {formatDateTime(lead.convertedAt)}
+                  {lead.convertedBy ? ` by ${lead.convertedBy}` : ""}
+                </Badge>
+              )}
               {lead.turnAwayCode && (
                 <Badge tone="red">{turnAwayLabel(lead.turnAwayCode)}</Badge>
               )}

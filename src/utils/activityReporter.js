@@ -45,6 +45,8 @@ const NOT_LOGGED = new Set([
   "unsubscribePush",
   "sendTestPush",
   "requestTeamWelcomeEmail",
+  // gian-new logs every person added itself
+  "addTeamMembers",
 ]);
 
 // Team changes get their own action and a sentence naming the person.
@@ -64,6 +66,19 @@ const TEAM_ACTIONS = {
     summary: `Removed ${arg} from the team`,
     details: { email: typeof arg === "string" ? arg : null },
   }),
+  updateLead: (arg) =>
+    arg?.status
+      ? {
+          action: "dashboard.action",
+          summary: `Moved a lead to ${arg.status}${arg.turnAwayCode ? ` (${arg.turnAwayCode})` : ""}`,
+          details: {
+            endpoint: "updateLead",
+            label: "Lead stage",
+            leadId: String(arg.leadId || arg.conversationId || ""),
+            status: String(arg.status),
+          },
+        }
+      : null,
   changePassword: () => ({ action: "dashboard.action", summary: "Changed their password", details: { endpoint: "changePassword" } }),
 };
 

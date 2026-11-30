@@ -271,6 +271,9 @@ const EXPORT_COLUMNS = [
   ["Assignee", (lead) => cleanValue(lead.assignee)],
   ["Follow up", (lead) => formatExportDate(lead.followUpDate || lead.followUp)],
   ["Turn away code", (lead) => turnAwayLabel(cleanValue(lead.turnAwayCode))],
+  // when it became Converted (gian sets it from 2026-12; older conversions have none)
+  ["Converted at", (lead) => (lead.status === "Converted" ? formatExportDate(lead.convertedAt) : "")],
+  ["Converted by", (lead) => (lead.status === "Converted" ? cleanValue(lead.convertedBy) : "")],
   ["Latest note", getLatestNote],
   [
     "All notes",
