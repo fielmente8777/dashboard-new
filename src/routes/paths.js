@@ -34,11 +34,17 @@ export const PAGES = {
   CONTACTS: "contacts",
 
   // Live chat
-  CHAT_WHATSAPP: "channel/wa/chat",
+  // one inbox, a tab per channel (pages/ConversationalTool/Inbox/ChannelTabs.jsx)
+  CHAT_INBOX: "channel/inbox",
+  CHAT_WHATSAPP: "channel/inbox/whatsapp",
+  CHAT_INSTAGRAM: "channel/inbox/instagram",
+  CHAT_EAZBOT: "channel/inbox/chatbot",
   CHAT_WHATSAPP_WINDOWS: "channel/wa/reply-windows",
-  CHAT_INSTAGRAM: "channel/ig/chat",
   CHAT_FACEBOOK: "channel/fb/chat",
-  CHAT_EAZBOT: "channel/eb/chat",
+  // old addresses (bookmarks), sent on to the inbox
+  LEGACY_CHAT_WHATSAPP: "channel/wa/chat",
+  LEGACY_CHAT_INSTAGRAM: "channel/ig/chat",
+  LEGACY_CHAT_EAZBOT: "channel/eb/chat",
   CONVERSATIONAL_TOOL: "conversational-tool",
 
   // Leads management

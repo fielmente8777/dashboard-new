@@ -2,32 +2,23 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import Button from "../../../../components/ui/Button";
-import { useToast } from "../../../../context/ToastContext";
-import { useConnectWhatsAppMutation } from "../../../../redux/api/whatsappApi";
-import { getApiErrorMessage } from "../../../../redux/api/baseApi";
+import { sdkSignupEnabled, useWhatsAppSignup } from "../../../../hooks/useWhatsAppSignup";
+import WhatsAppSignupOptions from "./WhatsAppSignupOptions";
 
-// Shown until a WhatsApp Business account is connected. Meta's signup opens
-// in a new tab; `onRecheck` reloads the status once the user is back.
+// Shown until a WhatsApp Business account is connected. Meta's signup opens in
+// a popup (JS SDK) and the page reloads the status when it finishes. Without
+// the SDK set up, the old signup opens in a new tab and `onRecheck` reloads
+// the status once the user is back.
 const ConnectWhatsApp = ({ onRecheck, rechecking }) => {
-  const { showToast } = useToast();
-  const [connectWhatsapp, { isLoading: opening }] = useConnectWhatsAppMutation();
   const [opened, setOpened] = useState(false);
+  const signup = useWhatsAppSignup({ onConnected: onRecheck });
 
-  const connect = async () => {
-    try {
-      const url = await connectWhatsapp({
-        hid: localStorage.getItem("hid"),
-        ndid: localStorage.getItem("ndid"),
-      }).unwrap();
-      if (!url) throw new Error();
-      window.open(url, "_blank", "noopener");
-      setOpened(true);
-    } catch (error) {
-      showToast({
-        message: getApiErrorMessage(error, error?.message || "Could not start the WhatsApp connection."),
-        type: "error",
-      });
-    }
+  const options = {
+    ...signup,
+    start: (mode) => {
+      signup.start(mode);
+      if (!sdkSignupEnabled) setOpened(true);
+    },
   };
 
   return (
@@ -43,14 +34,10 @@ const ConnectWhatsApp = ({ onRecheck, rechecking }) => {
           your dashboard.
         </p>
 
-        <Button
-          size="lg"
-          onClick={connect}
-          loading={opening}
-          className="mt-6 w-full bg-green-600! hover:bg-green-700!"
-        >
-          Connect WhatsApp Business
-        </Button>
+        <WhatsAppSignupOptions
+          signup={options}
+          primaryClassName="bg-green-600! hover:bg-green-700!"
+        />
 
         {opened && (
           <Button
