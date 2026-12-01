@@ -10,6 +10,9 @@ export const CONTACT_SOURCES = [
   { value: "web-form", label: "Webform", tone: "amber" },
   { value: "landing-page", label: "Landing Page", tone: "amber" },
   { value: "Call", label: "Call", tone: "green" },
+  { value: "whatsapp", label: "WhatsApp", tone: "green" },
+  // imported from the WhatsApp Business app (WhatsApp settings, first 24 hours)
+  { value: "whatsapp_business_app", label: "WhatsApp Business app", tone: "green" },
   { value: "email-campaign", label: "Email campaign", tone: "sky" },
   // added through email marketing (imports, links, campaign lists, the newsletter box)
   { value: "import", label: "Imported list", tone: "sky" },

@@ -1,4 +1,5 @@
 import { LEAD_SOURCES } from "../pages/Leads/leadSources";
+import MovedTo from "./MovedTo";
 import { PAGES } from "./paths";
 
 // Every page inside the dashboard. To add a page: add its path to PAGES in
@@ -24,6 +25,8 @@ const servicePage = (id) =>
     () => import("../pages/Services/ServicePage"),
     (ServicePage) => <ServicePage key={id} service={id} />,
   );
+// An old live chat address, sent on to its page in the inbox.
+const moved = (to) => async () => ({ element: <MovedTo to={to} /> });
 // Settings sections also open on their own; Settings gives them this gutter.
 const padded = (Page) => (
   <div className="px-3 py-4 sm:px-5 sm:py-5">
@@ -45,7 +48,11 @@ export const dashboardRoutes = [
   { path: PAGES.USER_MANAGEMENT_SETTINGS, lazy: page(() => import("../pages/UserMgmt/Usermanagement"), padded) },
   { path: PAGES.CONTACTS, lazy: page(() => import("../pages/Contacts/Contacts")) },
 
-  // Live chat
+  // Live chat: one inbox with a tab per channel
+  { path: PAGES.CHAT_INBOX, lazy: moved(PAGES.CHAT_WHATSAPP) },
+  { path: PAGES.LEGACY_CHAT_WHATSAPP, lazy: moved(PAGES.CHAT_WHATSAPP) },
+  { path: PAGES.LEGACY_CHAT_INSTAGRAM, lazy: moved(PAGES.CHAT_INSTAGRAM) },
+  { path: PAGES.LEGACY_CHAT_EAZBOT, lazy: moved(PAGES.CHAT_EAZBOT) },
   { path: PAGES.CHAT_WHATSAPP, lazy: page(() => import("../pages/ConversationalTool/WhatsApp/WhatsApp")) },
   // WhatsApp chats whose 24-hour reply window is closing
   { path: PAGES.CHAT_WHATSAPP_WINDOWS, lazy: page(() => import("../pages/ConversationalTool/WhatsApp/ReplyWindows")) },

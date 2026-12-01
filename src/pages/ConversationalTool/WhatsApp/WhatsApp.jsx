@@ -1,15 +1,14 @@
 import { MessageCircle, MessagesSquare } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
 import { EmptyState, ErrorState } from "../../../components/ui/States";
 import { useConfirm } from "../../../context/ConfirmContext";
 import { useApiAction } from "../../../hooks/useApiAction";
+import { useWhatsAppSignup } from "../../../hooks/useWhatsAppSignup";
 import { useTenant } from "../../../hooks/useTenant";
 import { useGetWhatsAppTemplatesQuery } from "../../../redux/api/callsApi";
 import {
-  useConnectWhatsAppMutation,
   useDeleteConversationMutation,
   useDeleteConversationsMutation,
   useGetConversationsQuery,
@@ -17,45 +16,44 @@ import {
   useGetMessagesQuery,
   useMarkConversationReadMutation,
 } from "../../../redux/api/whatsappApi";
+import WhatsAppSignupOptions from "../../Channels/Whatsapp/components/WhatsAppSignupOptions";
+import { ChannelBar } from "../Inbox/ChannelTabs";
 import { getConversationTab, samePhone } from "./chatUtils";
 import ChatPanel from "./components/ChatPanel";
 import ChatSkeleton from "./components/ChatSkeleton";
 import ConversationList from "./components/ConversationList";
+import CoexistenceImportCard from "../../Channels/Whatsapp/components/CoexistenceImportCard";
 import NewContactModal from "./components/NewContactModal";
 import ProfilePanel from "./components/ProfilePanel";
 import { useChatCache } from "./hooks/useChatCache";
 import { useChatSocket } from "./hooks/useChatSocket";
 
 const NO_CONVERSATIONS = [];
-const PAGE_TITLE = "WhatsApp";
+const PAGE_TITLE = "Inbox · WhatsApp";
 
-const ConnectWhatsApp = ({ connecting, onConnect }) => (
-  <div className="flex w-full items-start justify-center overflow-y-auto px-4 py-10">
-    <div className="anim-enter w-full max-w-md rounded-2xl border border-app-border! bg-app-surface p-6 text-center sm:p-8">
-      <span className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-        <Icon icon={MessageCircle} size={28} />
-      </span>
-      <h2 className="text-xl font-semibold text-app-text">
-        Connect WhatsApp Business
-      </h2>
-      <p className="mt-2 text-sm leading-relaxed text-app-text-muted">
-        Connect your WhatsApp Business account to chat with guests, send
-        templates and automate replies, all from this dashboard.
-      </p>
-      <Button
-        size="lg"
-        className="mt-6 w-full"
-        loading={connecting}
-        onClick={onConnect}
-      >
-        Connect WhatsApp Business
-      </Button>
-      <p className="mt-4 text-xs text-app-text-faint">
-        Secure sign-in with Meta · Official WhatsApp Cloud API
-      </p>
+const ConnectWhatsApp = ({ onConnected }) => {
+  const signup = useWhatsAppSignup({ onConnected });
+  return (
+    <div className="flex min-h-0 w-full flex-1 items-start justify-center overflow-y-auto px-4 py-10">
+      <div className="anim-enter w-full max-w-md rounded-2xl border border-app-border! bg-app-surface p-6 text-center sm:p-8">
+        <span className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <Icon icon={MessageCircle} size={28} />
+        </span>
+        <h2 className="text-xl font-semibold text-app-text">
+          Connect WhatsApp Business
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-app-text-muted">
+          Connect your WhatsApp Business account to chat with guests, send
+          templates and automate replies, all from this dashboard.
+        </p>
+        <WhatsAppSignupOptions signup={signup} />
+        <p className="mt-4 text-xs text-app-text-faint">
+          Secure sign-in with Meta · Official WhatsApp Cloud API
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // WhatsApp live chat: the conversations, the open chat and the guest's
 // details. On a wide screen all three sit side by side; on a narrow one
@@ -84,7 +82,6 @@ const WhatsApp = () => {
   const templates = useGetWhatsAppTemplatesQuery(hid, {
     skip: !hid || !isNewOpen,
   });
-  const [connect, { isLoading: isConnecting }] = useConnectWhatsAppMutation();
   const [markRead] = useMarkConversationReadMutation();
   const [deleteOne, { isLoading: isDeletingOne }] =
     useDeleteConversationMutation();
@@ -195,15 +192,6 @@ const WhatsApp = () => {
     if (deleted) removeFromList([openConversation._id]);
   };
 
-  const handleConnect = async () => {
-    const signupUrl = await run(connect({ hid, ndid }), {
-      error: "Could not start the WhatsApp connection.",
-    });
-    if (typeof signupUrl === "string" && signupUrl) {
-      window.open(signupUrl, "_blank", "noopener");
-    }
-  };
-
   // after a reply the conversation is active again: keep it in view
   const handleSend = useCallback(
     () => setTab((current) => (current === "inactive" ? "active" : current)),
@@ -219,8 +207,9 @@ const WhatsApp = () => {
   if (integration.isError || conversationsQuery.isError) {
     const failed = integration.isError ? integration : conversationsQuery;
     return (
-      <div className={`${frameClassName} items-start p-4`}>
-        <div className="w-full">
+      <div className={`${frameClassName} flex-col`}>
+        <ChannelBar />
+        <div className="w-full p-4">
           <ErrorState
             message="Could not load your WhatsApp conversations."
             onRetry={failed.refetch}
@@ -232,8 +221,9 @@ const WhatsApp = () => {
 
   if (!isConnected) {
     return (
-      <div className={frameClassName}>
-        <ConnectWhatsApp connecting={isConnecting} onConnect={handleConnect} />
+      <div className={`${frameClassName} flex-col`}>
+        <ChannelBar />
+        <ConnectWhatsApp onConnected={integration.refetch} />
       </div>
     );
   }
@@ -245,17 +235,21 @@ const WhatsApp = () => {
   return (
     <div className={frameClassName}>
       <div
-        className={`${showOn("list")} min-h-0 w-full shrink-0 border-app-border! lg:flex lg:w-80 lg:border-r xl:w-96`}
+        className={`${showOn("list")} min-h-0 w-full shrink-0 flex-col border-app-border! lg:flex lg:w-80 lg:border-r xl:w-96`}
       >
-        <ConversationList
-          conversations={conversations}
-          openId={openId}
-          tab={tab}
-          onTabChange={setTab}
-          onOpen={handleOpen}
-          onNew={() => setIsNewOpen(true)}
-          onDelete={handleDeleteMany}
-        />
+        {/* coexistence numbers, first 24 hours: import from the WhatsApp Business app */}
+        <CoexistenceImportCard compact className="m-3 mb-0 shrink-0" />
+        <div className="flex min-h-0 w-full flex-1">
+          <ConversationList
+            conversations={conversations}
+            openId={openId}
+            tab={tab}
+            onTabChange={setTab}
+            onOpen={handleOpen}
+            onNew={() => setIsNewOpen(true)}
+            onDelete={handleDeleteMany}
+          />
+        </div>
       </div>
 
       {openConversation ? (
