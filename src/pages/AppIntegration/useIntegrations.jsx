@@ -17,7 +17,9 @@ import {
   useStartGmailAuthMutation,
   useStartGoogleAdsAuthMutation,
 } from "../../redux/api/integrationsApi";
-import { useConnectWhatsAppMutation, useGetWhatsAppAccountQuery } from "../../redux/api/whatsappApi";
+import { useGetWhatsAppAccountQuery } from "../../redux/api/whatsappApi";
+import { useWhatsAppSignup } from "../../hooks/useWhatsAppSignup";
+import { useWhatsAppDisconnect } from "../../hooks/useWhatsAppDisconnect";
 import { deleteSenderMailbox, deleteSesSender, emailMarketingApi } from "../../redux/api/emailMarketingApi";
 import SenderMailboxDialog from "../../components/Email/SenderMailboxDialog";
 import {
@@ -68,7 +70,6 @@ export const useIntegrations = () => {
   const [getGaStatus] = useGetAnalyticsStatusMutation();
   const [getGaProperties] = useLazyGetAnalyticsPropertiesQuery();
   const [disconnectGa] = useDisconnectAnalyticsMutation();
-  const [connectWhatsapp] = useConnectWhatsAppMutation();
   const [connectMetaLead] = useConnectMetaLeadMutation();
   const [startGoogleAdsAuth] = useStartGoogleAdsAuthMutation();
   const [startGmailAuth] = useStartGmailAuthMutation();
@@ -111,6 +112,11 @@ export const useIntegrations = () => {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // WhatsApp: Meta's signup popup (JS SDK, or the old signup in a popup), and
+  // a disconnect that also reaches Meta
+  const whatsappSignup = useWhatsAppSignup({ onConnected: refresh });
+  const whatsappDisconnect = useWhatsAppDisconnect({ onDisconnected: refresh });
 
   // back from a sign-in tab: show the new status without a reload
   useEffect(() => {
@@ -240,12 +246,8 @@ export const useIntegrations = () => {
     try {
       switch (app.id) {
         case "metaWhatsapp":
-          return await openInNewTab(
-            // resolves with the signup URL itself
-            () => connectWhatsapp(tenant()).unwrap(),
-            (url) => url,
-            app.name,
-          );
+          // the popup has to open on the click itself (no await before it)
+          return whatsappSignup.start();
         case "meta":
           return await openInNewTab(
             () => connectMetaLead(tenant()).unwrap(),
@@ -302,6 +304,9 @@ export const useIntegrations = () => {
   };
 
   const disconnect = async (app) => {
+    // asks, disconnects on Meta too and shows its own messages
+    if (app.id === "metaWhatsapp") return whatsappDisconnect.disconnect();
+
     const confirmed = await confirm(
       `${app.name} will stop syncing with your dashboard. You can connect it again any time.`,
       { title: `Disconnect ${app.name}?`, confirmText: "Disconnect" },

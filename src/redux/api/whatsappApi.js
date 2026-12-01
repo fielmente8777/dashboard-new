@@ -3,7 +3,12 @@ import { baseApi } from "./baseApi";
 const NODE = { service: "node" };
 
 const api = baseApi.enhanceEndpoints({
-  addTagTypes: ["WhatsAppConversation", "WhatsAppMessage", "QuickReply"],
+  addTagTypes: [
+    "WhatsAppConversation",
+    "WhatsAppMessage",
+    "QuickReply",
+    "CoexistenceImport",
+  ],
 });
 
 // The WhatsApp live chat. The conversation and message lists are also
@@ -20,14 +25,81 @@ export const whatsappApi = api.injectEndpoints({
 
     // starts the Meta signup; resolves with the URL to open
     connectWhatsApp: build.mutation({
-      query: ({ hid, ndid }) => ({
+      // popup: the signup ends on a page that closes itself, not on the dashboard
+      query: ({ hid, ndid, popup = false }) => ({
         url: "/api/v1/whatsapp/meta/connect",
         method: "POST",
-        params: { ndid, hid },
+        params: { ndid, hid, ...(popup && { popup: true }) },
         headers: { "x-ndid": ndid },
       }),
       transformResponse: (response) => response?.result?.docs?.signupUrl || "",
       extraOptions: { ...NODE, skipAuth: true },
+    }),
+
+    // finishes the Embedded Signup started with FB.login (useWhatsAppSignup):
+    // { hid, code, event, wabaId, phoneNumberId, businessId } ->
+    // { onboardingType: "cloud_api" | "coexistence", isOnBizApp, wabaId,
+    //   phoneNumberId, displayPhoneNumber }
+    completeWhatsAppSignup: build.mutation({
+      query: (body) => ({
+        url: "/api/v1/whatsapp/meta/callback",
+        method: "POST",
+        body,
+      }),
+      transformResponse: (response) => response?.result?.docs || null,
+      extraOptions: NODE,
+    }),
+
+    // Disconnects WhatsApp on Meta too: a normal number is deregistered and the
+    // webhooks stop. -> { onboardingType, disconnectInApp, alreadyDisconnected }
+    // disconnectInApp: a coexistence number must also be disconnected in the
+    // WhatsApp Business app (Settings > Account > Business Platform).
+    // Importing from the WhatsApp Business app (coexistence numbers, first 24
+    // hours after connecting). -> { available, open, deadlineAt, running,
+    // active, contacts, messages, can: { contacts, messages } }; contacts /
+    // messages: { status, paused, imported, received, waiting, percent,
+    // etaSeconds, error }
+    getCoexistenceImport: build.query({
+      query: (hid) => ({ url: "/api/v1/whatsapp/coexistence/import", params: { hid } }),
+      transformResponse: (response) => response?.result?.docs || null,
+      providesTags: ["CoexistenceImport"],
+      extraOptions: NODE,
+    }),
+
+    // starts it in the background; type: "contacts" | "messages"
+    startCoexistenceImport: build.mutation({
+      query: ({ hid, type }) => ({
+        url: "/api/v1/whatsapp/coexistence/import",
+        method: "POST",
+        params: { hid },
+        body: { type },
+      }),
+      transformResponse: (response) => response?.result?.docs || null,
+      invalidatesTags: ["CoexistenceImport"],
+      extraOptions: NODE,
+    }),
+
+    // pauses / resumes a running import; type: "contacts" | "messages"
+    pauseCoexistenceImport: build.mutation({
+      query: ({ hid, type, paused }) => ({
+        url: "/api/v1/whatsapp/coexistence/import/pause",
+        method: "POST",
+        params: { hid },
+        body: { type, paused },
+      }),
+      transformResponse: (response) => response?.result?.docs || null,
+      invalidatesTags: ["CoexistenceImport"],
+      extraOptions: NODE,
+    }),
+
+    disconnectWhatsApp: build.mutation({
+      query: (hid) => ({
+        url: "/api/v1/whatsapp/account/disconnect",
+        method: "POST",
+        params: { hid },
+      }),
+      transformResponse: (response) => response?.result?.docs || null,
+      extraOptions: NODE,
     }),
 
     // the connected account, including whether the AI replies ({ ai: { enabled } })
@@ -247,6 +319,11 @@ export const whatsappApi = api.injectEndpoints({
 export const {
   useGetIntegrationStatusQuery,
   useConnectWhatsAppMutation,
+  useCompleteWhatsAppSignupMutation,
+  useDisconnectWhatsAppMutation,
+  useGetCoexistenceImportQuery,
+  useStartCoexistenceImportMutation,
+  usePauseCoexistenceImportMutation,
   useGetWhatsAppAccountQuery,
   useGetConversationsQuery,
   useLazyGetConversationsQuery,

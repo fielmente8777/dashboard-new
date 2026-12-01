@@ -16,6 +16,7 @@ import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { EmptyState } from "../../../../components/ui/States";
 import { getStageTone } from "../../../Leads/leadUtils";
+import ChannelTabs from "../../Inbox/ChannelTabs";
 import ContactAvatar from "./ContactAvatar";
 import {
   CHAT_TABS,
@@ -197,9 +198,9 @@ const ConversationList = ({
       <div className="shrink-0 space-y-3 border-b border-app-border! p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-app-text">Chats</h2>
+            <h2 className="text-base font-semibold text-app-text">Inbox</h2>
             <p className="text-xs text-app-text-muted">
-              {conversations.length.toLocaleString()} conversations
+              {conversations.length.toLocaleString()} WhatsApp conversations
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -234,6 +235,8 @@ const ConversationList = ({
             className="rounded-full! bg-app-surface-secondary! pl-9!"
           />
         </div>
+
+        <ChannelTabs />
 
         {/* the three tabs as one segmented control */}
         <div

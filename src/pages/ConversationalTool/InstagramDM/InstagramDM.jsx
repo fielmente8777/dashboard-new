@@ -21,13 +21,14 @@ import {
 import { useConnectMetaLeadMutation } from "../../../redux/api/integrationsApi";
 import ChatSkeleton from "../WhatsApp/components/ChatSkeleton";
 import IgChatPanel from "./components/IgChatPanel";
+import { ChannelBar } from "../Inbox/ChannelTabs";
 import IgConversationList from "./components/IgConversationList";
 import IgProfilePanel from "./components/IgProfilePanel";
 import { useInstagramCache } from "./hooks/useInstagramCache";
 import { useInstagramSocket } from "./hooks/useInstagramSocket";
 
 const NO_CONVERSATIONS = [];
-const PAGE_TITLE = "Instagram";
+const PAGE_TITLE = "Inbox · Instagram";
 const FRAME = "flex h-[calc(100dvh-8vh)] overflow-hidden bg-app-surface";
 
 const InstagramBadge = ({ size = 28 }) => (
@@ -37,7 +38,7 @@ const InstagramBadge = ({ size = 28 }) => (
 );
 
 const ConnectInstagram = ({ connecting, onConnect }) => (
-  <div className="flex w-full items-start justify-center overflow-y-auto px-4 py-10">
+  <div className="flex min-h-0 w-full flex-1 items-start justify-center overflow-y-auto px-4 py-10">
     <div className="anim-enter w-full max-w-md rounded-2xl border border-app-border! bg-app-surface p-6 text-center sm:p-8">
       <InstagramBadge />
       <h2 className="mt-5 text-xl font-semibold text-app-text">
@@ -255,8 +256,9 @@ const InstagramDM = () => {
   if (accounts.isError || conversationsQuery.isError) {
     const failed = accounts.isError ? accounts : conversationsQuery;
     return (
-      <div className={`${FRAME} items-start p-4`}>
-        <div className="w-full">
+      <div className={`${FRAME} flex-col`}>
+        <ChannelBar />
+        <div className="w-full p-4">
           <ErrorState
             message="Could not load your Instagram conversations."
             onRetry={failed.refetch}
@@ -268,7 +270,8 @@ const InstagramDM = () => {
 
   if (!isConnected) {
     return (
-      <div className={FRAME}>
+      <div className={`${FRAME} flex-col`}>
+        <ChannelBar />
         <ConnectInstagram connecting={isConnecting} onConnect={handleConnect} />
       </div>
     );
