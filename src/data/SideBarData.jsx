@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   FileText,
   Hourglass,
+  Inbox,
   Globe,
   Hotel,
   Image,
@@ -76,9 +77,10 @@ export const SidebarData = [
     key: "WhatsApp",
     icon: top(MessagesSquare),
     subLinks: [
-      { name: "WhatsApp", link: `channel/wa/chat`, icon: brand(FaWhatsapp) },
+      // WhatsApp, Instagram and Chatbot are tabs inside the inbox
+      { name: "Inbox", link: `channel/inbox`, icon: sub(Inbox) },
+      // WhatsApp chats whose 24-hour reply window is closing
       { name: "Reply windows", link: `channel/wa/reply-windows`, icon: sub(Hourglass) },
-      // { name: "Instagram", link: `channel/ig/chat`, icon: brand(FaInstagram) },
     ],
   },
   {

@@ -16,6 +16,7 @@ import WhatsappBusinessSkelton from "../../../components/Skeltons/WhatsappBusine
 import { ErrorState } from "../../../components/ui/States";
 import FlowBuilder from "../../../components/WhatsappFlow/FlowBuilder";
 import { useIntegrationStatus } from "../../../hooks/useIntegrationStatus";
+import { useWhatsAppDisconnect } from "../../../hooks/useWhatsAppDisconnect";
 import { useToast } from "../../../context/ToastContext";
 import {
   getWhatsappAccountDetails,
@@ -25,6 +26,7 @@ import {
   updateWhatsAppProfile,
 } from "../../../redux/api/whatsappBusinessApi";
 import AccountCard from "./components/AccountCard";
+import CoexistenceImportCard from "./components/CoexistenceImportCard";
 import AIConfigurationCard from "./components/AIConfigurationCard";
 import AutoMessageCard from "./components/AutoMessageCard";
 import ConnectWhatsApp from "./components/ConnectWhatsApp";
@@ -185,6 +187,11 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     }
   };
 
+  // hooks before the early returns below
+  const { disconnect, disconnecting } = useWhatsAppDisconnect({
+    onDisconnected: recheckStatus,
+  });
+
   if (!statusChecked) return <WhatsappBusinessSkelton />;
 
   if (!isConnected) {
@@ -209,7 +216,7 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
 
   if (!account.data) return <WhatsappBusinessSkelton />;
 
-  const { waba, business, phoneNumber } = account.data;
+  const { waba, business, phoneNumber, onboardingType } = account.data;
 
   const open = (id) => {
     if (id === "create-template") setTemplateDraft({ data: null, mode: "create" });
@@ -228,8 +235,20 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
       <div className="min-w-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-hidden sm:px-5 sm:py-5">
         {active === "overview" && (
           <div className="grid gap-4 lg:grid-cols-2">
+            {/* coexistence numbers, first 24 hours: import from the WhatsApp Business app */}
+            <CoexistenceImportCard
+              className="lg:col-span-2"
+              enabled={onboardingType === "coexistence" || Boolean(phoneNumber?.isOnBizApp)}
+            />
             <div className="flex flex-col gap-4">
-              <AccountCard waba={waba} business={business} phoneNumber={phoneNumber} />
+              <AccountCard
+                waba={waba}
+                business={business}
+                phoneNumber={phoneNumber}
+                onboardingType={onboardingType}
+                onDisconnect={() => disconnect()}
+                disconnecting={disconnecting}
+              />
               <DisplayNameCard />
               <WhatsappWidgetCard phoneNumber={phoneNumber} />
             </div>

@@ -13,6 +13,10 @@ export const API_URLS = {
   core: trimSlash(env.VITE_CORE_API_URL || "https://nexon.eazotel.com"),
   node: trimSlash(env.VITE_NODE_API_URL || "https://gian-1eve.onrender.com"),
   // node: trimSlash(env.VITE_NODE_API_URL || "http://localhost:8000"),
+  // node: trimSlash(env.VITE_NODE_API_URL || "https://31f5nrqd-8000.inc1.devtunnels.ms/"),
+
+  
+  
 
   salesAgent: trimSlash(
     env.VITE_SALES_AGENT_API_URL || "https://ai-sales-agent-o4wi.onrender.com",
@@ -87,6 +91,16 @@ export const GEOCODING_API_URL = "https://nominatim.openstreetmap.org";
 // "Maps JavaScript API" + "Maps Embed API".
 export const GOOGLE_MAPS_API_KEY =
   env.VITE_GOOGLE_MAPS_API_KEY || "AIzaSyDuVL4di42wGAKroxfkR3wY1X34mWxBYrs";
+
+// --- Meta: WhatsApp Embedded Signup through the Facebook JS SDK ---
+// Public ids (not secrets): the Meta app id and the Facebook Login for Business
+// configuration id (WhatsApp Embedded Signup). Without both, "Connect WhatsApp"
+// falls back to the old redirect signup and the WhatsApp Business app
+// (coexistence) option is hidden.
+export const META_APP_ID = env.VITE_META_APP_ID || "795982533478808";
+export const META_WHATSAPP_CONFIG_ID = env.VITE_META_WHATSAPP_CONFIG_ID || "1693327515725998";
+export const META_GRAPH_VERSION = env.VITE_META_GRAPH_VERSION || "v23.0";
+export const FACEBOOK_SDK_URL = "https://connect.facebook.net/en_US/sdk.js";
 
 // --- Eazotel support, shown where a hotel has to contact us (e.g. to renew) ---
 export const SUPPORT = {
