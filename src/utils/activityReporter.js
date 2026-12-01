@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/env";
 import { getToken } from "./session";
+import { LEAD_ACTIONS, OPEN_AGAIN_AFTER_MS, short } from "./leadActivity.js";
 
 // Mutations that are not "a change someone made": reads, previews, AI drafts, chat messages
 // (far too many to log one by one), sign-in secrets, and notification housekeeping.
@@ -66,19 +67,6 @@ const TEAM_ACTIONS = {
     summary: `Removed ${arg} from the team`,
     details: { email: typeof arg === "string" ? arg : null },
   }),
-  updateLead: (arg) =>
-    arg?.status
-      ? {
-          action: "dashboard.action",
-          summary: `Moved a lead to ${arg.status}${arg.turnAwayCode ? ` (${arg.turnAwayCode})` : ""}`,
-          details: {
-            endpoint: "updateLead",
-            label: "Lead stage",
-            leadId: String(arg.leadId || arg.conversationId || ""),
-            status: String(arg.status),
-          },
-        }
-      : null,
   changePassword: () => ({ action: "dashboard.action", summary: "Changed their password", details: { endpoint: "changePassword" } }),
 };
 
@@ -114,6 +102,8 @@ class ActivityReporter {
     this.queue = [];
     this.timer = null;
     this.disabled = false;
+    // lead / chat id -> { name, assignee, status, openedAt } as last shown (at most 300)
+    this.known = new Map();
     if (typeof window !== "undefined") {
       // a closing tab still sends what is waiting
       window.addEventListener("pagehide", () => this.flush(true));
@@ -128,10 +118,47 @@ class ActivityReporter {
     else if (!this.timer) this.timer = setTimeout(() => this.flush(), 5000);
   }
 
+  remember(id, info) {
+    if (!id) return;
+    const key = String(id);
+    const merged = { ...this.known.get(key), ...info };
+    this.known.delete(key);
+    this.known.set(key, merged);
+    if (this.known.size > 300) this.known.delete(this.known.keys().next().value);
+  }
+
+  /**
+   * Someone opened a lead ("lead") or a WhatsApp chat ("chat"): logged once per record
+   * every 10 minutes, with who is set as Attempted by at that moment.
+   */
+  opened(kind, id, { name, assignee, status } = {}, hid = null) {
+    if (!id) return;
+    const before = this.known.get(String(id));
+    this.remember(id, { name, assignee, status });
+    if (before?.openedAt && Date.now() - before.openedAt < OPEN_AGAIN_AFTER_MS) return;
+    this.remember(id, { openedAt: Date.now() });
+    const chat = kind === "chat";
+    this.record({
+      action: "dashboard.action",
+      hid: hid ? String(hid) : null,
+      summary: `Opened ${chat ? "the WhatsApp chat with" : "lead"} ${short(name) || (chat ? "a guest" : "")}`.trim(),
+      details: {
+        endpoint: chat ? "openChat" : "openLead",
+        label: chat ? "Opened a chat" : "Opened a lead",
+        [chat ? "conversationId" : "leadId"]: String(id),
+        attemptedBy: short(assignee) || null,
+        status: status ? String(status) : null,
+      },
+    });
+  }
+
   /** From the RTK middleware: one fulfilled mutation. */
   mutationDone(endpoint, arg, hid) {
     if (NOT_LOGGED.has(endpoint)) return;
-    const special = TEAM_ACTIONS[endpoint]?.(arg);
+    const known = (id) => (id ? this.known.get(String(id)) : undefined);
+    const lead = LEAD_ACTIONS[endpoint]?.(arg, known);
+    if (lead?.after) for (const id of lead.ids || []) if (id) this.remember(id, lead.after);
+    const special = lead ? { action: lead.action, summary: lead.summary, details: lead.details } : TEAM_ACTIONS[endpoint]?.(arg);
     this.record({
       action: special?.action ?? "dashboard.action",
       hid: hid ? String(hid) : null,
