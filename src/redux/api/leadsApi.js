@@ -24,6 +24,8 @@ const toLeadParams = ({
   createdFrom,
   from,
   to,
+  assignee,
+  convertedBy,
 }) => ({
   hid,
   page,
@@ -33,6 +35,9 @@ const toLeadParams = ({
   source: toListParam(source),
   notes: notes || undefined,
   created_from: createdFrom || undefined,
+  // team members: who attempted it ("__none" = nobody yet), who converted it (email)
+  assignee: toListParam(assignee),
+  converted_by: convertedBy || undefined,
   // the range only applies when both ends are set
   from: from && to ? from : undefined,
   to: from && to ? to : undefined,
@@ -137,7 +142,8 @@ export const leadsApi = api.injectEndpoints({
         params: { hid },
         body: form ?? body,
       }),
-      invalidatesTags: ["Lead"],
+      // a new name also reaches the number's calls
+      invalidatesTags: ["Lead", "Call"],
       extraOptions: NODE,
     }),
 

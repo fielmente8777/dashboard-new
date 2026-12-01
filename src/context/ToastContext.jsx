@@ -45,31 +45,53 @@ const POSITIONS = {
 // title: optional bold first line; duration: ms, 0 keeps it until closed.
 // action: optional { label, onClick } button under the text (e.g. "View" on a notification);
 //         clicking it also closes the toast.
+// groupKey: a toast with the same key already showing is updated in place (new text,
+//         timer started again) instead of a second card: a burst stays one card.
+// count:  a number shown on the icon (e.g. 3 new leads); onClose: called once it is gone.
+// compact: a smaller card (notifications), so a few never cover a phone screen.
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const nextId = useRef(0);
+  const timers = useRef(new Map()); // toast id -> its close timer
+  const closers = useRef(new Map()); // toast id -> onClose
+  const groups = useRef(new Map()); // groupKey -> toast id
 
   const removeToast = useCallback((id) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    for (const [key, toastId] of groups.current) if (toastId === id) groups.current.delete(key);
+    const onClose = closers.current.get(id);
+    closers.current.delete(id);
+    onClose?.();
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
   const showToast = useCallback(
-    ({ message, title, type = "success", duration = 3000, position, action }) => {
-      const id = ++nextId.current;
-      setToasts((prev) => [
-        ...prev,
-        {
-          id,
-          message,
-          title,
-          type: TYPES[type] ? type : "success",
-          duration,
-          action: action?.label && typeof action.onClick === "function" ? action : null,
-          position: POSITIONS[position] ? position : "bottom-right",
-        },
-      ]);
+    ({ message, title, type = "success", duration = 3000, position, action, groupKey, count, compact, onClose }) => {
+      const existing = groupKey ? groups.current.get(groupKey) : null;
+      const id = existing ?? ++nextId.current;
+      const toast = {
+        id,
+        // a new version restarts the countdown bar of an updated toast
+        version: ++nextId.current,
+        message,
+        title,
+        type: TYPES[type] ? type : "success",
+        duration,
+        count: count > 1 ? count : null,
+        compact: Boolean(compact),
+        action: action?.label && typeof action.onClick === "function" ? action : null,
+        position: POSITIONS[position] ? position : "bottom-right",
+      };
+      if (groupKey) groups.current.set(groupKey, id);
+      if (onClose) closers.current.set(id, onClose);
 
-      if (duration !== 0) setTimeout(() => removeToast(id), duration);
+      setToasts((prev) =>
+        existing ? prev.map((t) => (t.id === id ? toast : t)) : [...prev, toast],
+      );
+
+      clearTimeout(timers.current.get(id));
+      if (duration !== 0) timers.current.set(id, setTimeout(() => removeToast(id), duration));
     },
     [removeToast],
   );
@@ -96,12 +118,20 @@ export const ToastProvider = ({ children }) => {
               <div
                 key={toast.id}
                 role={toast.type === "error" ? "alert" : "status"}
-                className="anim-pop pointer-events-auto relative flex w-[360px] max-w-[calc(100vw-2.5rem)] items-start gap-3 overflow-hidden rounded-xl border border-app-border! bg-app-surface py-3 pl-3 pr-2 text-app-text shadow-[0_10px_30px_-10px_rgba(15,23,42,0.35)]"
+                className={`anim-pop pointer-events-auto relative flex max-w-[calc(100vw-2rem)] items-start gap-3 overflow-hidden rounded-xl border border-app-border! bg-app-surface pr-2 text-app-text shadow-[0_10px_30px_-10px_rgba(15,23,42,0.35)] ${toast.compact ? "w-[320px] py-2 pl-2.5" : "w-[360px] py-3 pl-3"}`}
               >
                 <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${style.tile}`}
+                  className={`relative flex shrink-0 items-center justify-center rounded-lg ${toast.compact ? "size-7" : "size-8"} ${style.tile}`}
                 >
-                  <Icon icon={style.icon} size="lg" />
+                  <Icon icon={style.icon} size={toast.compact ? "md" : "lg"} />
+                  {toast.count && (
+                    <span
+                      key={toast.count}
+                      className="anim-pop absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-app-surface"
+                    >
+                      {toast.count > 99 ? "99+" : toast.count}
+                    </span>
+                  )}
                 </span>
 
                 <div className="min-w-0 flex-1 self-center py-0.5">
@@ -111,7 +141,7 @@ export const ToastProvider = ({ children }) => {
                     </p>
                   )}
                   <p
-                    className={`break-words text-sm leading-snug ${toast.title ? "mt-0.5 text-app-text-muted" : "font-medium"}`}
+                    className={`break-words text-sm leading-snug ${toast.title ? "mt-0.5 text-app-text-muted" : "font-medium"} ${toast.compact ? "line-clamp-1" : ""}`}
                   >
                     {toast.message}
                   </p>
@@ -141,6 +171,7 @@ export const ToastProvider = ({ children }) => {
                 {/* time left before it closes */}
                 {toast.duration > 0 && (
                   <span
+                    key={toast.version}
                     aria-hidden="true"
                     style={{
                       animation: `app-grow-x ${toast.duration}ms linear reverse forwards`,
