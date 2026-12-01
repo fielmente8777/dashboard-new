@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../../components/ui/States"
 import { useApiAction } from "../../../hooks/useApiAction";
 import { useCurrentMember } from "../../../hooks/useCurrentMember";
 import { activityReporter } from "../../../utils/activityReporter";
+import { isViewerSession } from "../../../utils/session";
 import { useTenant } from "../../../hooks/useTenant";
 import {
   useGetCallConnectionQuery,
@@ -300,7 +301,10 @@ const LeadDetails = () => {
             }
           />
 
-          <AttemptedByPrompt key={lead._id} lead={lead} me={me} onAssign={assignTo} />
+          {/* a view-only login changes nothing, so it isn't asked */}
+          {!isViewerSession() && (
+            <AttemptedByPrompt key={lead._id} lead={lead} me={me} onAssign={assignTo} />
+          )}
 
           <LeadStageTrack
             stage={lead.status}

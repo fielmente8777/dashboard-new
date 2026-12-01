@@ -16,6 +16,18 @@ export const authApi = baseApi.injectEndpoints({
       extraOptions: { skipAuth: true },
     }),
 
+    // A view-only login (Login ID such as spectra.northwellness, no mailbox), on gian-new.
+    // -> { token, expiresAt, viewer: { loginId, name, hotelName } }
+    viewerLogin: build.mutation({
+      query: ({ loginId, password }) => ({
+        url: "/api/v1/viewer/login",
+        method: "POST",
+        body: { loginId, password },
+      }),
+      transformResponse: (response) => response?.data ?? null,
+      extraOptions: { service: "app", skipAuth: true },
+    }),
+
     // `credential` is the ID token returned by Google Sign-In
     googleLogin: build.mutation({
       query: (credential) => ({
@@ -51,6 +63,7 @@ export const authApi = baseApi.injectEndpoints({
 export const {
   useLoginMutation,
   useGoogleLoginMutation,
+  useViewerLoginMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
 } = authApi;

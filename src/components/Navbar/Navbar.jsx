@@ -7,6 +7,7 @@ import { useBellRing } from "../Notifications/notificationAlert";
 import { useUnreadNotificationTotal } from "../Notifications/useNotificationFeed";
 import { open as openSidebar } from "../../redux/slice/SidebarToggle";
 import { selectCurrentLocation } from "../../redux/slice/UserSlice";
+import { isViewerSession } from "../../utils/session";
 import GlobalSearch from "../GlobalSearch/GlobalSearch";
 import Greeting from "../Greeting";
 import { PAGES, dashboardPath } from "../../routes/paths";
@@ -81,6 +82,7 @@ const Navbar = () => {
   const currentLocation = useSelector(selectCurrentLocation);
   // ended or paused subscription: no bell and no live notifications
   const { locked } = useSubscriptionLock();
+  const viewOnly = isViewerSession();
   const [isAppsOpen, setIsAppsOpen] = useState(false);
 
   // the account menu and the sidebar open EazStore on phones
@@ -117,8 +119,10 @@ const Navbar = () => {
 
           <ThemeToggle className="max-sm:hidden" />
 
-          {!locked && <NotificationBell />}
+          {/* a view-only login gets no notifications, and buys nothing */}
+          {!locked && !viewOnly && <NotificationBell />}
 
+          {!viewOnly && (
           <button
             type="button"
             aria-label="EazStore"
@@ -129,6 +133,7 @@ const Navbar = () => {
             <Icon icon={Store} size="md" />
             <span className="hidden lg:inline">EazStore</span>
           </button>
+          )}
 
           <div className="mx-1.5 hidden h-7 w-px bg-app-border sm:block" />
 

@@ -1,7 +1,7 @@
 import { Loader2, Play, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Button from "../../../components/ui/Button";
-import { API_URLS } from "../../../config/env";
+import { backendUrl } from "../../../utils/viewerAccess";
 import { getToken } from "../../../utils/session";
 import { voiceCleaner } from "../../../utils/voiceCleaner";
 import Icon from "../../../components/ui/Icon";
@@ -31,7 +31,8 @@ const RecordingPlayer = ({ callSid, autoLoad = false }) => {
     setOriginal(null);
     setFailed(false);
 
-    fetch(`${API_URLS.node}/api/v1/call/recording/${callSid}`, {
+    // a view-only login reads it through gian-new's gateway
+    fetch(backendUrl("node", `/api/v1/call/recording/${callSid}`), {
       headers: { Authorization: `Bearer ${getToken()}` },
       signal: controller.signal,
     })
