@@ -366,3 +366,13 @@ export const csvRowToLead = (row) => {
     other_details: row,
   };
 };
+
+// what useContactActions().callGuest needs to call a lead
+export const leadCallTarget = (lead) => ({
+  phone: getLeadPhone(lead),
+  name: getLeadName(lead) || undefined,
+  source: lead?.created_from || undefined,
+  leadId: lead?._id,
+  assignee: lead?.assignee,
+  assigneeNumber: lead?.assigneeNumber,
+});

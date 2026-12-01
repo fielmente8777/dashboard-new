@@ -41,6 +41,7 @@ import {
   useUpdateLeadMutation,
 } from "../../redux/api/leadsApi";
 import { leadViewPath } from "../../routes/paths";
+import ConvertToBookingDialog from "./LeadDetails/ConvertToBookingDialog";
 import AddLeadDialog from "./components/AddLeadDialog";
 import ExportLeadsDialog from "./components/ExportLeadsDialog";
 import ImportLeadsDialog from "./components/ImportLeadsDialog";
@@ -78,6 +79,8 @@ const LeadsList = ({ source }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   // one piece of state per dialog
   const [dialog, setDialog] = useState(null); // "add" | "import" | "export"
+  // a lead just added with "Add & confirm booking", waiting for its booking
+  const [bookingLead, setBookingLead] = useState(null);
   const [followUpLead, setFollowUpLead] = useState(null);
 
   const query = {
@@ -489,7 +492,16 @@ const LeadsList = ({ source }) => {
         }}
       />
       <QuickResponsePopup {...whatsApp.popupProps} />
-      <AddLeadDialog open={dialog === "add"} onClose={() => setDialog(null)} />
+      <AddLeadDialog
+        open={dialog === "add"}
+        onClose={() => setDialog(null)}
+        onConvertToBooking={setBookingLead}
+      />
+      <ConvertToBookingDialog
+        open={Boolean(bookingLead)}
+        lead={bookingLead}
+        onClose={() => setBookingLead(null)}
+      />
       <ImportLeadsDialog
         open={dialog === "import"}
         onClose={() => setDialog(null)}

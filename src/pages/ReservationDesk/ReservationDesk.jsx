@@ -1,13 +1,16 @@
 import {
   CalendarCheck,
   ChevronRight,
+  Download,
   IndianRupee,
   LogIn,
   LogOut,
+  Plus,
   RefreshCw,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import ServiceReportButton from "../../components/reports/ServiceReportButton";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -17,7 +20,12 @@ import { ErrorState } from "../../components/ui/States";
 import TablePagination from "../../components/ui/TablePagination";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { useGetBookingsQuery } from "../../redux/api/bookingApi";
+import { useGetTeamUsersQuery } from "../../redux/api/callsApi";
 import { selectHid } from "../../redux/slice/UserSlice";
+import ConvertToBookingDialog from "../Leads/LeadDetails/ConvertToBookingDialog";
+import { BookingReport } from "./bookingReport";
+import BookingAnalytics from "./components/BookingAnalytics";
+import ExportBookingsDialog from "./components/ExportBookingsDialog";
 import BookingCardList from "./components/BookingCardList";
 import BookingDetailsDrawer from "./components/BookingDetailsDrawer";
 import BookingFilters from "./components/BookingFilters";
@@ -90,6 +98,13 @@ const COLUMNS = [
           {rooms.length > 0 && (
             <p className="max-w-44 truncate text-xs text-app-text-muted">
               {rooms.map((room) => `${room.RoomType} ×${room.Qty}`).join(", ")}
+            </p>
+          )}
+          {booking.createdVia && (
+            <p className="max-w-44 truncate text-xs text-app-text-faint">
+              {BookingReport.madeVia(booking)}
+              {(booking.createdBy?.name || booking.createdBy?.email) &&
+                ` · ${booking.createdBy.name || booking.createdBy.email}`}
             </p>
           )}
         </div>
@@ -175,6 +190,21 @@ const ReservationDesk = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [openBooking, setOpenBooking] = useState(null);
+  const [dialog, setDialog] = useState(null); // "new" | "export"
+  const authUser = useSelector((state) => state.userProfile.authUser);
+  const users = useGetTeamUsersQuery();
+
+  // team members' emails -> names, for "converted / booked by" in the analytics
+  const names = useMemo(() => {
+    const map = {};
+    for (const user of users.data || []) {
+      if (user?.emailId) map[String(user.emailId).toLowerCase()] = user.userName || user.displayName || user.emailId;
+    }
+    if (authUser?.emailId) {
+      map[String(authUser.emailId).toLowerCase()] ||= authUser.userName || authUser.displayName || authUser.emailId;
+    }
+    return map;
+  }, [users.data, authUser]);
 
   const bookings = useGetBookingsQuery(
     { hid, filter },
@@ -229,7 +259,7 @@ const ReservationDesk = () => {
         <Icon icon={CalendarCheck} size={28} className="text-app-text-faint" />
         <span className="font-medium text-app-text">No bookings yet</span>
         <span className="text-xs">
-          Bookings made on your booking engine will appear here.
+          Bookings from your booking engine, from leads and from New booking appear here.
         </span>
       </span>
     );
@@ -237,16 +267,25 @@ const ReservationDesk = () => {
   return (
     <PageShell
       title="Reservation Desk"
-      description="Every booking from your booking engine, with today's arrivals and departures."
+      description="Every booking, from your booking engine, leads and the front desk, with today's arrivals and departures."
       actions={
-        <Button
-          variant="secondary"
-          icon={RefreshCw}
-          loading={bookings.isFetching && !bookings.isUninitialized}
-          onClick={bookings.refetch}
-        >
-          Refresh
-        </Button>
+        <>
+          <Button
+            variant="secondary"
+            icon={RefreshCw}
+            loading={bookings.isFetching && !bookings.isUninitialized}
+            onClick={bookings.refetch}
+          >
+            Refresh
+          </Button>
+          <ServiceReportButton part="bookings" label="Report" />
+          <Button variant="secondary" icon={Download} onClick={() => setDialog("export")}>
+            Export bookings
+          </Button>
+          <Button icon={Plus} onClick={() => setDialog("new")}>
+            New booking
+          </Button>
+        </>
       }
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -283,6 +322,13 @@ const ReservationDesk = () => {
           caption={`${plural(all.length - summary.cancelled, "booking")} ${scope}`}
         />
       </div>
+
+      <BookingAnalytics
+        bookings={all}
+        names={names}
+        loading={loading}
+        scope={filter ? "in this view" : "across all bookings"}
+      />
 
       <div className="space-y-3">
         <BookingFilters
@@ -355,6 +401,17 @@ const ReservationDesk = () => {
       <BookingDetailsDrawer
         booking={openBooking}
         onClose={() => setOpenBooking(null)}
+      />
+
+      <ConvertToBookingDialog
+        open={dialog === "new"}
+        lead={null}
+        onClose={() => setDialog(null)}
+      />
+      <ExportBookingsDialog
+        open={dialog === "export"}
+        hid={hid}
+        onClose={() => setDialog(null)}
       />
     </PageShell>
   );

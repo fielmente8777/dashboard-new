@@ -1,5 +1,6 @@
 import { Loader2, MessageSquareQuote, Phone } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa6";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
 import Badge from "../../../components/ui/Badge";
 import Drawer from "../../../components/ui/Drawer";
 import Icon from "../../../components/ui/Icon";
@@ -16,6 +17,7 @@ const contactClassName =
 
 // Everything about one guest request, and changing its status.
 const RequestDetailsDrawer = ({ request, updating, onClose, onChangeStatus }) => {
+  const { callGuest } = useContactActions();
   if (!request) return null;
 
   const status = getStatus(request.status);
@@ -131,9 +133,13 @@ const RequestDetailsDrawer = ({ request, updating, onClose, onChangeStatus }) =>
           </div>
           {phone && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <a href={`tel:+${phone}`} className={contactClassName}>
+              <button
+                type="button"
+                className={contactClassName}
+                onClick={() => callGuest({ phone: `+${phone}`, name: request.guestName, source: "grm" })}
+              >
                 <Icon icon={Phone} size="sm" /> Call
-              </a>
+              </button>
               <a
                 href={`https://wa.me/${phone}`}
                 target="_blank"

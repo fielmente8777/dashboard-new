@@ -24,7 +24,9 @@ import {
   getLeadSourceLabel,
   getSourceStyle,
   getStageTone,
+  leadCallTarget,
 } from "../leadUtils";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
 
 const FOLLOW_UP_BADGES = {
   overdue: { tone: "red", label: "Overdue" },
@@ -65,6 +67,7 @@ const LeadCard = ({
   onToggleSelect,
   onWhatsApp,
 }) => {
+  const { callGuest } = useContactActions();
   const phone = getLeadPhone(lead);
   const email = getLeadEmail(lead);
   const note = getLatestNote(lead);
@@ -157,7 +160,7 @@ const LeadCard = ({
               icon={Phone}
               label="Call"
               className="bg-app-surface-secondary text-app-text hover:bg-app-surface-secondary/70"
-              onClick={() => window.location.assign(`tel:${phone}`)}
+              onClick={() => callGuest(leadCallTarget(lead))}
             />
           </>
         )}
