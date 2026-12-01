@@ -1,6 +1,7 @@
 import { ROUTES } from "../routes/paths";
 import { Navigate, Outlet } from "react-router-dom";
 import DashboardLayout from "../layout/DashboardLayout";
+import { ContactActionsProvider } from "../components/ContactActions/ContactActionsProvider";
 import { useSelector } from "react-redux";
 import { selectNeedsOnboarding } from "../redux/slice/UserSlice";
 
@@ -15,8 +16,11 @@ export default function ProtectedRoute() {
   }
 
   return (
-    <DashboardLayout>
-      <Outlet />
-    </DashboardLayout>
+    // every Call / Email button about a guest goes through here
+    <ContactActionsProvider>
+      <DashboardLayout>
+        <Outlet />
+      </DashboardLayout>
+    </ContactActionsProvider>
   );
 }

@@ -19,6 +19,8 @@ import IconButton from "../../../components/ui/IconButton";
 import PageShell from "../../../components/ui/PageShell";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/ui/States";
 import { useApiAction } from "../../../hooks/useApiAction";
+import { useCurrentMember } from "../../../hooks/useCurrentMember";
+import { activityReporter } from "../../../utils/activityReporter";
 import { useTenant } from "../../../hooks/useTenant";
 import {
   useGetCallConnectionQuery,
@@ -39,6 +41,7 @@ import {
   parseMessageFields,
   toLabel,
 } from "../leadUtils";
+import AttemptedByPrompt from "./AttemptedByPrompt";
 import ConvertToBookingDialog from "./ConvertToBookingDialog";
 import LeadHeader from "./LeadHeader";
 import LeadInfoCard from "./LeadInfoCard";
@@ -137,6 +140,30 @@ const LeadDetails = () => {
   useEffect(() => {
     setLead(loadedLead);
   }, [loadedLead]);
+
+  const me = useCurrentMember(users.data || []);
+
+  // the team activity log: who opened which lead (once per lead every few minutes)
+  useEffect(() => {
+    if (!loadedLead?._id) return;
+    activityReporter.opened("lead", loadedLead._id, {
+      name: loadedLead.Name || loadedLead.name,
+      assignee: loadedLead.assignee,
+      status: loadedLead.status,
+    }, hid);
+  }, [loadedLead, hid]);
+
+  // Attempted by: the lead and the guest's WhatsApp chat get the same person
+  const assignTo = async (user) => {
+    const fields = {
+      assignee: user.userName,
+      assigneeNumber: user.phone || null,
+      assigneeEmail: user.emailId || null,
+    };
+    const saved = await handleUpdate(fields, `Attempted by: ${user.userName}`);
+    if (saved) syncAssignee(lead, fields);
+    return Boolean(saved);
+  };
 
   const savedFollowUp = toInputValue(lead?.followUpDate || lead?.followUp);
 
@@ -267,6 +294,8 @@ const LeadDetails = () => {
             onConvert={() => setDialog("convert")}
           />
 
+          <AttemptedByPrompt key={lead._id} lead={lead} me={me} onAssign={assignTo} />
+
           <LeadStageTrack
             stage={lead.status}
             disabled={isSaving}
@@ -364,15 +393,7 @@ const LeadDetails = () => {
                     turnAwayCode,
                   })
                 }
-                onAssign={async (user) => {
-                  const fields = {
-                    assignee: user.userName,
-                    assigneeNumber: user.phone || null,
-                    assigneeEmail: user.emailId || null,
-                  };
-                  // the guest's WhatsApp chat gets the same assignee
-                  if (await handleUpdate(fields)) syncAssignee(lead, fields);
-                }}
+                onAssign={assignTo}
               />
               <div className="order-first lg:order-none">
                 <LeadInfoCard lead={lead} />

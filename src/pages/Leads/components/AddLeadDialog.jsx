@@ -1,4 +1,4 @@
-import { CalendarDays, Megaphone, NotebookPen, Plus, User, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, Megaphone, NotebookPen, Plus, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import Button from "../../../components/ui/Button";
@@ -48,8 +48,10 @@ const isEmail = (text) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
 // at least 7 digits, allowing +, spaces, dashes and brackets around them
 const isPhone = (text) => /^\+?[\d\s()-]+$/.test(text) && text.replace(/\D/g, "").length >= 7;
 
-// Adds a lead by hand.
-const AddLeadDialog = ({ open, onClose }) => {
+// Adds a lead by hand. "Add & confirm booking" saves it and hands it to
+// onConvertToBooking(lead), which opens the booking form for it; saving that
+// booking marks the lead Converted (gian, with who did it).
+const AddLeadDialog = ({ open, onClose, onConvertToBooking }) => {
   const run = useApiAction();
   const { hid, ndid } = useTenant();
   const domain = useSelector((state) => state.userProfile.user?.Profile?.domain);
@@ -102,8 +104,7 @@ const AddLeadDialog = ({ open, onClose }) => {
     setNoteEditor(null);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const save = async (withBooking) => {
     setSubmitted(true);
     if (missing.length) return;
 
@@ -126,7 +127,26 @@ const AddLeadDialog = ({ open, onClose }) => {
       }),
       { success: "Lead added", error: "Could not add the lead." },
     );
-    if (created) onClose();
+    if (!created) return;
+    onClose();
+    if (withBooking) {
+      // the fields the booking form reads from a lead; nexon answers with the
+      // new lead's guest_id, which gian uses to find it
+      onConvertToBooking?.({
+        guest_id: created?.id,
+        Name: name,
+        Contact: phone,
+        Email: email,
+        check_in: form.checkIn,
+        check_out: form.checkOut,
+        number_of_guest: form.guests,
+      });
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    save(false);
   };
 
   const showError = (field) => (submitted ? errors[field] || undefined : undefined);
@@ -272,10 +292,20 @@ const AddLeadDialog = ({ open, onClose }) => {
           <p className="text-xs text-app-text-muted">
             {submitted && missing.length > 0 ? `Still needed: ${missing.join(", ")}` : "* required"}
           </p>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
+            {onConvertToBooking && (
+              <Button
+                variant="secondary"
+                icon={CalendarCheck}
+                disabled={isLoading}
+                onClick={() => save(true)}
+              >
+                Add &amp; confirm booking
+              </Button>
+            )}
             <Button type="submit" icon={Plus} loading={isLoading}>
               Add lead
             </Button>

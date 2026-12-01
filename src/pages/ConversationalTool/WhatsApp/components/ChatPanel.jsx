@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { activityReporter } from "../../../../utils/activityReporter";
 import { useSelector } from "react-redux";
 import CallLeadDialog from "../../../../components/CallLeadDialog";
 import Button from "../../../../components/ui/Button";
@@ -221,6 +222,17 @@ const ChatPanel = ({
       `Assigned to ${user.userName}`,
     );
 
+  // the team activity log: who opened which chat (once per chat every few minutes)
+  useEffect(() => {
+    if (!conversation?._id) return;
+    activityReporter.opened(
+      "chat",
+      conversation._id,
+      { name: conversation.name, assignee: getConversationAssignee(conversation), status: conversation.status },
+      hid,
+    );
+  }, [conversation, hid]);
+
   // the signed-in person as a team member, for "Assign to me"
   const me = useMemo(() => {
     if (!userEmail) return null;
@@ -321,7 +333,7 @@ const ChatPanel = ({
         onClearSelection={() => setSelectedKeys([])}
       />
 
-      <AssignPrompt conversation={conversation} me={me} onAssign={handleAssign} />
+      <AssignPrompt key={conversation._id} conversation={conversation} me={me} onAssign={handleAssign} />
 
       {messages.isError ? (
         <div className="min-h-0 flex-1 p-4">

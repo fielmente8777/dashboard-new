@@ -19,8 +19,11 @@ import {
   getSourceStyle,
   getStageTone,
   getStayDetails,
+  leadCallTarget,
 } from "../leadUtils";
 import LeadCardList from "./LeadCardList";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
+
 
 // cells with their own controls must not open the row
 const stopRowClick = (e) => e.stopPropagation();
@@ -76,6 +79,8 @@ const LeadsTable = ({
       users.map((user) => ({ value: user.userName, label: user.userName })),
     [users],
   );
+
+  const { callGuest } = useContactActions();
 
   const columns = useMemo(() => {
     const available = {
@@ -264,7 +269,7 @@ const LeadsTable = ({
                   <IconButton
                     icon={Phone}
                     label="Call"
-                    onClick={() => window.location.assign(`tel:${phone}`)}
+                    onClick={() => callGuest(leadCallTarget(lead))}
                   />
                 </>
               )}
@@ -276,6 +281,7 @@ const LeadsTable = ({
     ];
   }, [
     columnKeys,
+    callGuest,
     users,
     userOptions,
     firstIndex,

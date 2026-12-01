@@ -362,6 +362,7 @@ export const Sources = [
   { label: "Front desk", value: "front_desk" },
   { label: "Booking Engine", value: "booking_engine" },
   { label: "Email", value: "email" },
+  { label: "Other", value: "other" },
 ];
 
 // PRE BOOKING

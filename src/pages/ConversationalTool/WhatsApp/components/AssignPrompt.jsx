@@ -2,6 +2,7 @@ import { UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import Button from "../../../../components/ui/Button";
 import IconButton from "../../../../components/ui/IconButton";
+import { isAssignedTo } from "../../../../hooks/useCurrentMember";
 import { getConversationAssignee } from "../chatUtils";
 
 const dismissKey = (id) => `wa:assign-prompt-dismissed:${id}`;
@@ -13,20 +14,20 @@ const wasDismissed = (id) => {
   }
 };
 
-// Shown when a team member opens a chat that isn't theirs: "Handling this
-// chat? Assign it to yourself", so the team knows who is replying (and the
-// follow-up reminders go to the right person). "Not now" hides it for this
-// chat until the browser tab is closed.
+// Attempted by on a chat (the same person as on the guest's leads), so the team
+// knows who is replying and the follow-up reminders reach the right person:
+//   - nobody set: "Are you handling this chat? Set yourself as Attempted by"
+//   - someone else: "<name> is set as Attempted by. If you are handling it now, change it to you"
+//   - you: nothing
+// A banner, not a pop-up, so switching between chats stays quick. "Not now"
+// hides it for this chat until the browser tab is closed. Give it key={chat id}.
 //   me             the signed-in team member: { userName, emailId, phone }
 //   onAssign(me)   saves the assignee (chat and its leads)
 const AssignPrompt = ({ conversation, me, onAssign }) => {
   const [hidden, setHidden] = useState(() => wasDismissed(conversation._id));
   const [saving, setSaving] = useState(false);
   const assignee = getConversationAssignee(conversation);
-  const mine =
-    Boolean(me) &&
-    (assignee === me.userName ||
-      (conversation.assigneeEmail && conversation.assigneeEmail === me.emailId));
+  const mine = isAssignedTo(me, assignee, conversation.assigneeEmail);
 
   if (!me?.userName || mine || hidden) return null;
 
@@ -57,17 +58,17 @@ const AssignPrompt = ({ conversation, me, onAssign }) => {
       <p className="min-w-0 flex-1 basis-48 text-[13px] leading-snug">
         {assignee ? (
           <>
-            <b className="font-semibold">{assignee}</b> is assigned to this chat. If you are handling it now, assign it to yourself.
+            <b className="font-semibold">{assignee}</b> is set as Attempted by. If you are handling this chat now, change it to you for better tracking.
           </>
         ) : (
           <>
-            <b className="font-semibold">Handling this chat?</b> Assign it to yourself so the team knows who is replying.
+            <b className="font-semibold">Handling this chat?</b> Set yourself as Attempted by so the team knows who is replying.
           </>
         )}
       </p>
       <div className="ml-auto flex items-center gap-1.5">
         <Button size="sm" icon={UserPlus} loading={saving} onClick={assign}>
-          Assign to me
+          {assignee ? "Change to me" : "Set me"}
         </Button>
         <IconButton icon={X} label="Not now" onClick={dismiss} disabled={saving} />
       </div>

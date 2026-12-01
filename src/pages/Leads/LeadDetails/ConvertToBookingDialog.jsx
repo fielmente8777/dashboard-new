@@ -1,9 +1,21 @@
-import { BedDouble, CalendarDays, Check, User } from "lucide-react";
+import {
+  ArrowRight,
+  BedDouble,
+  CalendarDays,
+  Check,
+  IndianRupee,
+  Lightbulb,
+  MessageSquareText,
+  User,
+} from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
+import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import DatePicker from "../../../components/ui/DatePicker";
 import Dialog from "../../../components/ui/Dialog";
-import { Field, Input, Textarea } from "../../../components/ui/Field";
+import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import Icon from "../../../components/ui/Icon";
 import { Skeleton } from "../../../components/ui/States";
 import { useApiAction } from "../../../hooks/useApiAction";
@@ -12,13 +24,34 @@ import {
   useCreateReservationMutation,
   useGetRoomsQuery,
 } from "../../../redux/api/bookingApi";
-import { Counter, Section } from "../components/formParts";
+import { PAGES, dashboardPath } from "../../../routes/paths";
+import { Counter } from "../components/formParts";
 
 const DAY = 24 * 60 * 60 * 1000;
 // CGST and SGST, each on the room charge
 const GST_RATE = 0.06;
 
-const formatAmount = (amount) => `₹${amount.toLocaleString("en-IN")}`;
+// the payment.Status values the Reservation desk and Front desk read
+const PAYMENT_STATUSES = [
+  { label: "Not paid yet", value: "PENDING", dot: "bg-red-500", tone: "red" },
+  { label: "Pay at hotel", value: "PAY_AT_HOTEL", dot: "bg-slate-400", tone: "gray" },
+  { label: "Advance paid", value: "ADVANCED", dot: "bg-amber-500", tone: "amber" },
+  { label: "Fully paid", value: "SUCCESS", dot: "bg-emerald-500", tone: "green" },
+];
+
+const PAYMENT_MODES = [
+  { label: "Not set", value: "" },
+  { label: "Cash", value: "Cash" },
+  { label: "UPI", value: "UPI" },
+  { label: "Card", value: "Card" },
+  { label: "Bank transfer", value: "Bank Transfer" },
+  { label: "Other", value: "Other" },
+];
+
+const formatAmount = (amount) =>
+  `₹${Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // "2026-10-12" -> "Mon, 12 Oct"
 const formatDay = (value) =>
@@ -41,6 +74,53 @@ const toDateValue = (text) => {
   const [day, month, year] = text.split(/[-/]/);
   return year?.length === 4 ? `${year}-${month}-${day}` : "";
 };
+
+// "" -> null, "1,200.5" -> 1200.5, "abc" -> NaN
+const parseAmount = (text) => {
+  const clean = String(text ?? "").replace(/,/g, "").trim();
+  return clean === "" ? null : Number(clean);
+};
+
+// keeps digits and one dot, so the field never holds letters
+const cleanAmountInput = (text) => {
+  const [whole, ...rest] = text.replace(/[^\d.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+};
+
+// A titled white card for one part of the form.
+const FormCard = ({ icon, title, subtitle, children }) => (
+  <section className="rounded-xl border border-app-border! bg-app-surface p-4 sm:p-5">
+    <header className="mb-4 flex items-start gap-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+        <Icon icon={icon} size="sm" />
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-sm font-semibold text-app-text">{title}</h3>
+        {subtitle && <p className="mt-0.5 text-xs text-app-text-muted">{subtitle}</p>}
+      </div>
+    </header>
+    {children}
+  </section>
+);
+
+// A money field: ₹ in front, plain text inside (no up/down arrows).
+const MoneyInput = ({ value, onChange, invalid, ...props }) => (
+  <div className="relative">
+    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-app-text-muted">
+      ₹
+    </span>
+    <Input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      className="pl-7 tabular-nums"
+      value={value}
+      onChange={(e) => onChange(cleanAmountInput(e.target.value))}
+      aria-invalid={invalid}
+      {...props}
+    />
+  </div>
+);
 
 const RoomOption = ({ room, selected, onSelect }) => (
   <button
@@ -70,20 +150,64 @@ const RoomOption = ({ room, selected, onSelect }) => (
   </button>
 );
 
-const BillRow = ({ label, strong, children }) => (
-  <div
-    className={`flex justify-between gap-3 ${strong ? "border-t border-app-border! pt-3 text-base font-semibold text-app-text" : "text-app-text-muted"}`}
-  >
-    <dt>{label}</dt>
-    <dd className="tabular-nums">{children}</dd>
+// Payment status as four buttons, each with its colour dot.
+const StatusPicker = ({ value, onChange }) => (
+  <div role="radiogroup" aria-label="Payment status" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    {PAYMENT_STATUSES.map((status) => {
+      const active = status.value === value;
+      return (
+        <button
+          key={status.value}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          onClick={() => onChange(status.value)}
+          className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
+            active
+              ? "border-blue-500! bg-blue-500/10 font-medium text-app-text ring-1 ring-blue-500"
+              : "border-app-border! text-app-text-muted hover:border-app-text-faint! hover:text-app-text"
+          }`}
+        >
+          <span className={`size-2 shrink-0 rounded-full ${status.dot}`} />
+          {status.label}
+        </button>
+      );
+    })}
   </div>
 );
 
-// Turns a lead into a reservation: the guest, the stay, the room, and the
-// bill that follows from them.
-const ConvertToBookingDialog = ({ open, lead, onClose }) => {
+const BillRow = ({ label, tone, children }) => (
+  <div className="flex justify-between gap-3">
+    <dt className="text-app-text-muted">{label}</dt>
+    <dd
+      className={`tabular-nums ${tone === "good" ? "text-emerald-600 dark:text-emerald-400" : "text-app-text"}`}
+    >
+      {children}
+    </dd>
+  </div>
+);
+
+const SummaryLine = ({ label, children }) => (
+  <div className="flex justify-between gap-3 text-sm">
+    <span className="text-app-text-muted">{label}</span>
+    <span className="text-right font-medium text-app-text">{children}</span>
+  </div>
+);
+
+// Turns a lead into a reservation, or (without `lead`) makes a new booking
+// from the Reservation desk. Only the guest name and the stay dates are
+// needed. A room fills the price in by itself, and the team can still sell it
+// for less; without a room the team types the total, or leaves it empty.
+// gian records who saved it; for a lead it also marks the lead Converted and
+// keeps the lead's source and assignee on the booking.
+//   lead       - { _id?, guest_id?, Name, Contact, Email, check_in, check_out,
+//                number_of_guest, assignee? } or null for a new booking
+//   onCreated  - (bookingId) after it is saved
+const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
   const run = useApiAction();
   const { hid, ndid } = useTenant();
+  const authUser = useSelector((state) => state.userProfile.authUser);
+  const fromLead = Boolean(lead);
   const rooms = useGetRoomsQuery(hid, { skip: !hid || !open });
   const [createReservation, { isLoading }] = useCreateReservationMutation();
 
@@ -102,6 +226,12 @@ const ConvertToBookingDialog = ({ open, lead, onClose }) => {
       guests: Math.max(1, parseInt(lead?.number_of_guest, 10) || 1),
       rooms: 1,
       roomType: "",
+      // the price a night the room is sold at; null = the room's own price
+      rate: null,
+      // the total, typed when no room is picked
+      amount: "",
+      paymentStatus: "PENDING",
+      paymentMode: "",
       specialRequests: "",
     });
   }, [open, lead]);
@@ -115,24 +245,48 @@ const ConvertToBookingDialog = ({ open, lead, onClose }) => {
   const room = roomList.find((item) => item.roomType === form.roomType);
   const nights =
     form.checkIn && form.checkOut
-      ? Math.max(
-          0,
-          Math.round((new Date(form.checkOut) - new Date(form.checkIn)) / DAY),
-        )
+      ? Math.max(0, Math.round((new Date(form.checkOut) - new Date(form.checkIn)) / DAY))
       : 0;
 
-  const subtotal = room ? (Number(room.price) || 0) * form.rooms * nights : 0;
+  // --- price ---
+  const listRate = Number(room?.price) || 0;
+  const rateText = form.rate ?? String(listRate);
+  const rate = parseAmount(rateText);
+  const rateInvalid = Boolean(room) && (rate === null || !Number.isFinite(rate) || rate < 0);
+  const specialRate = Boolean(room) && !rateInvalid && rate !== listRate;
+
+  const amount = parseAmount(form.amount);
+  const amountInvalid = !room && amount !== null && (!Number.isFinite(amount) || amount < 0);
+
+  const units = form.rooms * nights;
+  const hasRoomBill = Boolean(room) && nights > 0 && !rateInvalid;
+  const listCharges = listRate * units;
+  const subtotal = hasRoomBill ? rate * units : 0;
+  const discount = hasRoomBill ? Math.max(0, listCharges - subtotal) : 0;
   const cgst = Math.round(subtotal * GST_RATE);
   const sgst = Math.round(subtotal * GST_RATE);
-  const total = subtotal + cgst + sgst;
+
+  const price = hasRoomBill
+    ? { principal: subtotal, tax: cgst + sgst, total: subtotal + cgst + sgst }
+    : !room && amount !== null && !amountInvalid
+      ? { principal: amount, tax: 0, total: amount }
+      : { principal: 0, tax: null, total: null };
 
   // what is still missing, so a disabled button is never a mystery
   const missing = [
     !form.name.trim() && "guest name",
-    !form.phone.trim() && "phone number",
     !(form.checkIn && form.checkOut && nights > 0) && "stay dates",
-    !form.roomType && "room",
+    rateInvalid && "a valid price a night",
+    amountInvalid && "a valid amount",
   ].filter(Boolean);
+
+  // the same room again clears it: a room is optional. A new room starts at
+  // its own price.
+  const pickRoom = (roomType) =>
+    setForm({ ...form, roomType: form.roomType === roomType ? "" : roomType, rate: null });
+
+  const status = PAYMENT_STATUSES.find((item) => item.value === form.paymentStatus);
+  const roomsSetupPath = dashboardPath(PAGES.BOOKING_ROOMS_SETUP, { hid });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -160,108 +314,136 @@ const ConvertToBookingDialog = ({ open, lead, onClose }) => {
         package_type: "",
         code: "",
         promo_id: "",
-        discount: 0,
+        // how much under the room's own price it was sold for
+        discount,
         ref_no: "",
-        payment_provider: "Stripe",
-        mode: "Credit Card",
-        status: "Pending",
+        payment_provider: "",
+        mode: form.paymentMode,
+        status: form.paymentStatus,
         pay_id: "",
-        total: subtotal,
-        tax: cgst + sgst,
-        amountPay: total,
+        principal: price.principal,
+        total: price.total,
+        tax: price.tax,
+        amountPay: price.total,
         special_request: form.specialRequests,
         checked_in: false,
         checked_out: false,
+        // the team records the booking; gian sends the guest nothing
+        sendPaymentLink: false,
+        // where it was made and by whom (gian takes the email from the login)
+        createdVia: fromLead ? "lead" : "reservation_desk",
+        createdByName: authUser?.userName || authUser?.displayName || "",
+        ...(lead?._id && { leadId: String(lead._id) }),
+        ...(lead?.guest_id && { guestId: String(lead.guest_id) }),
       }),
-      {
-        success: "Booking created",
-        error: "Could not create the booking.",
-      },
+      { success: "Booking created", error: "Could not create the booking." },
     );
-    if (created) onClose();
+    if (created) {
+      onCreated?.(created?.result?.data?.bookingId || created?.data?.bookingId || null);
+      onClose();
+    }
   };
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      size="lg"
-      title="Convert to booking"
-      description="Create a reservation for this lead."
+      size="wide"
+      title={fromLead ? "Convert to booking" : "New booking"}
+      description="Only the guest name and the stay dates are needed. Everything else can be added now or later."
     >
       <form
         onSubmit={handleSubmit}
-        className="grid gap-6 md:grid-cols-[minmax(0,1fr)_16rem]"
+        noValidate
+        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]"
       >
-        <div className="space-y-6">
-          <Section icon={User} title="Guest">
+        <div className="space-y-4">
+          <FormCard icon={User} title="Guest" subtitle={fromLead ? "Filled in from the lead." : "Who is staying."}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Guest name">
-                <Input value={form.name} onChange={setField("name")} />
+              <Field label="Guest name *">
+                <Input value={form.name} onChange={setField("name")} placeholder="Full name" />
               </Field>
               <Field label="Phone number">
-                <Input type="tel" value={form.phone} onChange={setField("phone")} />
+                <Input type="tel" value={form.phone} onChange={setField("phone")} placeholder="+91 98765 43210" />
               </Field>
               <Field label="Email">
-                <Input type="email" value={form.email} onChange={setField("email")} />
+                <Input type="email" value={form.email} onChange={setField("email")} placeholder="name@example.com" />
               </Field>
               <Field label="Address">
-                <Input value={form.address} onChange={setField("address")} />
+                <Input value={form.address} onChange={setField("address")} placeholder="City or full address" />
               </Field>
             </div>
-          </Section>
+          </FormCard>
 
-          <Section icon={CalendarDays} title="Stay">
-            <Field
-              label="Check-in → check-out"
-              as="div"
-              hint={
-                nights > 0
-                  ? `${formatDay(form.checkIn)} → ${formatDay(form.checkOut)} · ${nights} ${nights === 1 ? "night" : "nights"}`
-                  : form.checkIn
-                    ? "Now pick the check-out day."
-                    : "Pick the check-in day, then the check-out day."
-              }
-            >
-              <DatePicker
-                mode="range"
-                aria-label="Stay dates"
-                placeholder="Select check-in and check-out"
-                min={today()}
-                value={{ start: form.checkIn, end: form.checkOut }}
-                onChange={({ start, end }) =>
-                  setForm({
-                    ...form,
-                    checkIn: start,
-                    // the same day twice is not a stay
-                    checkOut: end && end !== start ? end : "",
-                  })
+          <FormCard icon={CalendarDays} title="Stay">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
+              <Field
+                label="Check-in → check-out *"
+                as="div"
+                hint={
+                  nights > 0
+                    ? `${formatDay(form.checkIn)} → ${formatDay(form.checkOut)} · ${plural(nights, "night")}`
+                    : form.checkIn
+                      ? "Now pick the check-out day."
+                      : "Pick the check-in day, then the check-out day."
                 }
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
+              >
+                <DatePicker
+                  mode="range"
+                  aria-label="Stay dates"
+                  placeholder="Select check-in and check-out"
+                  min={today()}
+                  value={{ start: form.checkIn, end: form.checkOut }}
+                  onChange={({ start, end }) =>
+                    setForm({
+                      ...form,
+                      checkIn: start,
+                      // the same day twice is not a stay
+                      checkOut: end && end !== start ? end : "",
+                    })
+                  }
+                />
+              </Field>
               <Counter label="Guests" value={form.guests} onChange={setValue("guests")} />
               <Counter label="Rooms" value={form.rooms} onChange={setValue("rooms")} />
             </div>
-          </Section>
+          </FormCard>
 
-          <Section icon={BedDouble} title="Room">
+          <FormCard
+            icon={BedDouble}
+            title="Room"
+            subtitle="Pick a room and its price fills in by itself, so nobody has to type it."
+          >
             {rooms.isLoading ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 <Skeleton className="h-16" />
                 <Skeleton className="h-16" />
               </div>
             ) : rooms.isError ? (
-              <p className="text-sm text-red-500">
-                Could not load your rooms.{" "}
-                <button type="button" onClick={rooms.refetch} className="underline">
+              <p className="text-sm text-app-text-muted">
+                Could not load your rooms. You can still save the booking without one.{" "}
+                <button type="button" onClick={rooms.refetch} className="font-medium text-blue-600 underline dark:text-blue-400">
                   Try again
                 </button>
               </p>
             ) : roomList.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-app-border! p-4 text-sm text-app-text-muted">
-                No rooms are set up yet. Add them under Booking Engine → Rooms &amp; inventory.
-              </p>
+              <div className="flex gap-3 rounded-lg border border-blue-500/20! bg-blue-500/5 p-4">
+                <Icon icon={Lightbulb} size="sm" className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <div className="space-y-1.5 text-sm">
+                  <p className="font-medium text-app-text">Add your rooms once, save time on every booking</p>
+                  <p className="text-app-text-muted">
+                    With your rooms set up, the price fills in by itself and the
+                    Front desk can show which room each guest is in. For now, you
+                    can enter the amount below.
+                  </p>
+                  <Link
+                    to={roomsSetupPath}
+                    className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Set up rooms <Icon icon={ArrowRight} size={14} />
+                  </Link>
+                </div>
+              </div>
             ) : (
               <div
                 role="radiogroup"
@@ -273,60 +455,166 @@ const ConvertToBookingDialog = ({ open, lead, onClose }) => {
                     key={item.roomType}
                     room={item}
                     selected={item.roomType === form.roomType}
-                    onSelect={() => setValue("roomType")(item.roomType)}
+                    onSelect={() => pickRoom(item.roomType)}
                   />
                 ))}
               </div>
             )}
-          </Section>
+          </FormCard>
 
-          <Field label="Special requests">
+          <FormCard
+            icon={IndianRupee}
+            title="Price & payment"
+            subtitle={
+              room
+                ? "Selling for less than the room price? Change the price a night."
+                : "Enter the total if you know it, or leave it empty."
+            }
+          >
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {room ? (
+                  <Field
+                    label="Price a night"
+                    error={rateInvalid ? "Enter a price of 0 or more." : undefined}
+                    hint={
+                      specialRate ? (
+                        <span>
+                          Room price {formatAmount(listRate)}.{" "}
+                          <button
+                            type="button"
+                            className="font-medium text-blue-600 underline dark:text-blue-400"
+                            onClick={() => setForm({ ...form, rate: null })}
+                          >
+                            Use room price
+                          </button>
+                        </span>
+                      ) : (
+                        "The room price. GST is added on top."
+                      )
+                    }
+                  >
+                    <MoneyInput
+                      value={rateText}
+                      onChange={setValue("rate")}
+                      invalid={rateInvalid}
+                      placeholder={String(listRate)}
+                    />
+                  </Field>
+                ) : (
+                  <Field
+                    label="Total amount"
+                    error={amountInvalid ? "Enter an amount of 0 or more." : undefined}
+                    hint="Including taxes. Optional."
+                  >
+                    <MoneyInput
+                      value={form.amount}
+                      onChange={setValue("amount")}
+                      invalid={amountInvalid}
+                      placeholder="e.g. 12,000"
+                    />
+                  </Field>
+                )}
+                <Field label="Payment mode">
+                  <Select
+                    aria-label="Payment mode"
+                    options={PAYMENT_MODES}
+                    value={form.paymentMode}
+                    onChange={setField("paymentMode")}
+                  />
+                </Field>
+              </div>
+              <div>
+                <span className="mb-1.5 block text-xs font-medium text-app-text-muted">
+                  Payment status
+                </span>
+                <StatusPicker value={form.paymentStatus} onChange={setValue("paymentStatus")} />
+              </div>
+            </div>
+          </FormCard>
+
+          <FormCard icon={MessageSquareText} title="Special requests">
             <Textarea
               rows={2}
+              aria-label="Special requests"
               value={form.specialRequests}
               onChange={setField("specialRequests")}
               placeholder="Early check-in, extra bed, airport pickup…"
             />
-          </Field>
+          </FormCard>
         </div>
 
-        <aside className="h-fit space-y-4 rounded-xl bg-app-surface-secondary p-4 md:sticky md:top-0">
-          <h3 className="text-sm font-semibold text-app-text">Booking summary</h3>
-
-          {room && nights > 0 ? (
-            <dl className="space-y-2 text-sm">
-              <BillRow label={`${room.roomName} × ${form.rooms}`}>
-                {formatAmount((Number(room.price) || 0) * form.rooms)}
-              </BillRow>
-              <BillRow label={`× ${nights} ${nights === 1 ? "night" : "nights"}`}>
-                {formatAmount(subtotal)}
-              </BillRow>
-              <BillRow label="CGST @ 6%">{formatAmount(cgst)}</BillRow>
-              <BillRow label="SGST @ 6%">{formatAmount(sgst)}</BillRow>
-              <BillRow label="Total" strong>
-                {formatAmount(total)}
-              </BillRow>
-            </dl>
-          ) : (
-            <p className="text-sm text-app-text-muted">
-              Pick the dates and a room to see the bill.
+        <aside className="h-fit space-y-4 rounded-xl border border-app-border! bg-app-surface-secondary p-5 lg:sticky lg:top-0">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-app-text-muted">
+              Booking summary
             </p>
-          )}
+            <p className="mt-1 truncate text-base font-semibold text-app-text">
+              {form.name.trim() || "New guest"}
+            </p>
+          </div>
+
+          <div className="space-y-2 border-t border-app-border! pt-4">
+            <SummaryLine label="Stay">
+              {nights > 0
+                ? `${formatDay(form.checkIn)} → ${formatDay(form.checkOut)}`
+                : "Dates not picked"}
+            </SummaryLine>
+            {nights > 0 && <SummaryLine label="Nights">{nights}</SummaryLine>}
+            <SummaryLine label="Guests">
+              {`${plural(form.guests, "guest")} · ${plural(form.rooms, "room")}`}
+            </SummaryLine>
+            <SummaryLine label="Room">{room?.roomName || "Not assigned"}</SummaryLine>
+            {lead?.assignee && <SummaryLine label="Lead assigned to">{lead.assignee}</SummaryLine>}
+            {(authUser?.userName || authUser?.displayName) && (
+              <SummaryLine label={fromLead ? "Converted by" : "Booked by"}>
+                {authUser.userName || authUser.displayName}
+              </SummaryLine>
+            )}
+          </div>
+
+          <div className="border-t border-app-border! pt-4">
+            {hasRoomBill ? (
+              <dl className="space-y-2 text-sm">
+                <BillRow label={`Room charges (${plural(units, "room night")})`}>
+                  {formatAmount(listCharges)}
+                </BillRow>
+                {discount > 0 && (
+                  <BillRow label="Special price" tone="good">
+                    −{formatAmount(discount)}
+                  </BillRow>
+                )}
+                <BillRow label="CGST @ 6%">{formatAmount(cgst)}</BillRow>
+                <BillRow label="SGST @ 6%">{formatAmount(sgst)}</BillRow>
+              </dl>
+            ) : (
+              <p className="text-sm text-app-text-muted">
+                {room
+                  ? "Pick the dates to see the bill."
+                  : "No room picked. The total you enter is saved as it is."}
+              </p>
+            )}
+
+            <div className="mt-4 flex items-end justify-between gap-3 rounded-lg bg-app-surface p-3">
+              <div>
+                <p className="text-xs text-app-text-muted">Total</p>
+                <p className="text-xl font-semibold tabular-nums text-app-text">
+                  {price.total !== null ? formatAmount(price.total) : "—"}
+                </p>
+              </div>
+              <Badge tone={status?.tone}>{status?.label}</Badge>
+            </div>
+          </div>
 
           <div className="space-y-2">
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={missing.length > 0}
-              loading={isLoading}
-            >
+            <Button type="submit" className="w-full" disabled={missing.length > 0} loading={isLoading}>
               Create booking
             </Button>
             <Button variant="secondary" className="w-full" onClick={onClose}>
               Cancel
             </Button>
             {missing.length > 0 && (
-              <p className="text-xs text-app-text-muted">
+              <p className="text-center text-xs text-app-text-muted">
                 Still needed: {missing.join(", ")}
               </p>
             )}

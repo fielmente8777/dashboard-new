@@ -10,6 +10,7 @@ import Badge from "../../../components/ui/Badge";
 import { turnAwayLabel } from "../../../data/constant";
 import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
 import {
   getFollowUpState,
@@ -35,6 +36,7 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) =
   const phone = getLeadPhone(lead);
   const email = getLeadEmail(lead);
   const createdAt = getLeadCreatedAt(lead);
+  const { emailGuest } = useContactActions();
   const followUp = FOLLOW_UP_BADGES[getFollowUpState(lead)];
 
   return (
@@ -107,7 +109,7 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) =
             <Button
               variant="secondary"
               icon={Mail}
-              onClick={() => window.location.assign(`mailto:${email}`)}
+              onClick={() => emailGuest({ email, name: getLeadName(lead) })}
             >
               Email
             </Button>
