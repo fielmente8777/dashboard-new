@@ -44,6 +44,7 @@ import {
 import AttemptedByPrompt from "./AttemptedByPrompt";
 import ConvertToBookingDialog from "./ConvertToBookingDialog";
 import LeadHeader from "./LeadHeader";
+import LeadCallHistory from "./LeadCallHistory";
 import LeadInfoCard from "./LeadInfoCard";
 import LeadManageCard from "./LeadManageCard";
 import LeadSourceCard from "./LeadSourceCard";
@@ -114,6 +115,8 @@ const LeadDetails = () => {
       search: searchParams.get("search") || "",
       stage: searchParams.get("stage") || "",
       source: (searchParams.get("source") || "").split(",").filter(Boolean),
+      assignee: (searchParams.get("by") || "").split(",").filter(Boolean),
+      convertedBy: searchParams.get("convertedBy") || "",
       from: searchParams.get("startDate") || "",
       to: searchParams.get("endDate") || "",
     },
@@ -292,6 +295,9 @@ const LeadDetails = () => {
             onWhatsApp={() => whatsApp.openWhatsApp(lead)}
             onCall={handleCallClick}
             onConvert={() => setDialog("convert")}
+            onRename={async (Name) =>
+              Boolean(await handleUpdate({ Name }, `Saved: ${Name}`))
+            }
           />
 
           <AttemptedByPrompt key={lead._id} lead={lead} me={me} onAssign={assignTo} />
@@ -356,6 +362,11 @@ const LeadDetails = () => {
               )}
 
               <NotesCard lead={lead} setLead={setLead} />
+
+              {/* earlier calls with this number, from any source */}
+              {(callConnection.data === true || lead.calls?.count > 0) && (
+                <LeadCallHistory lead={lead} hid={hid} />
+              )}
 
               {otherDetails.length > 0 && (
                 <Card

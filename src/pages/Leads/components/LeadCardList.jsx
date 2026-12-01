@@ -18,7 +18,6 @@ import {
   getLatestNote,
   getLeadCreatedAt,
   getLeadEmail,
-  getLeadInitials,
   getLeadName,
   getLeadPhone,
   getLeadSourceLabel,
@@ -27,6 +26,9 @@ import {
   leadCallTarget,
 } from "../leadUtils";
 import { useContactActions } from "../../../components/ContactActions/useContactActions";
+import LeadAvatar from "./LeadAvatar";
+import LeadCallsCell from "./LeadCallsCell";
+import LeadNameEditor from "./LeadNameEditor";
 
 const FOLLOW_UP_BADGES = {
   overdue: { tone: "red", label: "Overdue" },
@@ -66,6 +68,7 @@ const LeadCard = ({
   onStageChange,
   onToggleSelect,
   onWhatsApp,
+  onRename,
 }) => {
   const { callGuest } = useContactActions();
   const phone = getLeadPhone(lead);
@@ -79,18 +82,16 @@ const LeadCard = ({
       className={`anim-fade relative cursor-pointer overflow-hidden rounded-xl border border-app-border! bg-app-surface p-4 pl-5 transition before:absolute before:inset-y-0 before:left-0 before:w-1 hover:shadow-md active:scale-[0.99] ${STAGE_EDGES[getStageTone(lead.status)]} ${selected ? "ring-2 ring-blue-500/50" : ""}`}
     >
       <div className="flex items-start gap-3">
-        <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${getSourceStyle(lead)}`}
-          aria-hidden="true"
-        >
-          {getLeadInitials(lead) || "?"}
-        </span>
+        <LeadAvatar lead={lead} size="md" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate font-semibold text-app-text">
-              {getLeadName(lead)}
-            </h3>
-            {followUp && <Badge tone={followUp.tone}>{followUp.label}</Badge>}
+          <div onClick={stop}>
+            <LeadNameEditor
+              lead={lead}
+              size="card"
+              onSave={(name) => onRename(lead, name)}
+            >
+              {followUp && <Badge tone={followUp.tone}>{followUp.label}</Badge>}
+            </LeadNameEditor>
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-app-text-muted">
             <span
@@ -123,6 +124,11 @@ const LeadCard = ({
             <Icon icon={Mail} size="sm" tone="faint" />
             <span className="truncate">{email}</span>
           </p>
+        )}
+        {lead.calls?.count > 0 && (
+          <div className="text-xs">
+            <LeadCallsCell calls={lead.calls} />
+          </div>
         )}
         {note && (
           <p className="flex min-w-0 items-center gap-2 text-app-text-muted">
@@ -187,6 +193,7 @@ const LeadCardList = ({
   onStageChange,
   onToggleSelect,
   onWhatsApp,
+  onRename,
   whatsAppCheckingId,
 }) => {
   if (loading) {
@@ -221,6 +228,7 @@ const LeadCardList = ({
           onStageChange={onStageChange}
           onToggleSelect={onToggleSelect}
           onWhatsApp={onWhatsApp}
+          onRename={onRename}
         />
       ))}
     </div>

@@ -27,6 +27,9 @@ const toDraft = (filters) => ({
   stage: filters.stage ? [filters.stage] : [],
   source: filters.source || [],
   notes: filters.notes || "",
+  // the page's team member filters go along unchanged
+  assignee: filters.assignee || [],
+  convertedBy: filters.convertedBy || "",
 });
 
 // Export with filters. Opens with the filters in use on the page; any of them

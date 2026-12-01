@@ -8,10 +8,15 @@
 //   exportNeedsOtp - confirm the export with a one-time password on WhatsApp
 //                    (every page exports through the filters dialog)
 //   live           - refresh when a new lead arrives over the websocket
+//   backfillCalls  - on opening, ask gian to turn past Exotel callers into leads
+//                    (once per property; later visits answer straight away)
+// The "calls" column (the lead's Exotel calls) is dropped by LeadsList when
+// Exotel is not connected.
 const BASE_COLUMNS = [
   "created",
   "name",
   "phone",
+  "calls",
   "email",
   "notes",
   "assignee",
@@ -88,6 +93,19 @@ export const LEAD_SOURCES = {
     description: "Enquiries collected by your Eazbot chatbot.",
     createdFrom: "eazbot",
     columns: BASE_COLUMNS,
+  },
+  // Guests who rang the hotel's Exotel number: gian makes one lead per new
+  // number (services/callContacts/exotelLeads.ts). A caller who is already a
+  // lead from another source stays there, with the calls shown on it.
+  exotel: {
+    key: "exotel",
+    title: "Exotel Leads",
+    description:
+      "Guests who called your Exotel number. Add a name to any caller; it shows on the Calls page too.",
+    createdFrom: "exotel",
+    columns: BASE_COLUMNS,
+    live: true,
+    backfillCalls: true,
   },
   visitors: {
     key: "visitors",

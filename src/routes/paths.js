@@ -49,6 +49,7 @@ export const PAGES = {
   LEADS_GOOGLE_ADS: "leads-management/google-ads-leads",
   LEADS_WEBFORM: "leads-management/webform-leads",
   LEADS_EAZBOT: "leads-management/eazbot-leads",
+  LEADS_EXOTEL: "leads-management/exotel-leads",
   LEADS_VISITORS: "leads-management/all-visitors",
   LEADS_IMPORT: "leads-management/import-convert",
   LEADS_GEN_FORM_TABLE: "leads-management/lead-gen-form",
