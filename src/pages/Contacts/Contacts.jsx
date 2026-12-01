@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useDebounce from "../../hooks/useDebounce";
 import SendCampaignPopup from "../../components/Popup/SendCampaignPopup";
 import { useContactActions } from "../../components/ContactActions/useContactActions";
@@ -104,7 +105,9 @@ const Contacts = () => {
   const [deleteContact] = useDeleteContactMutation();
 
   const [search, setSearch] = useState("");
-  const [source, setSource] = useState("");
+  // ?source=… opens the page filtered (e.g. from the WhatsApp import card)
+  const [searchParams] = useSearchParams();
+  const [source, setSource] = useState(() => searchParams.get("source") || "");
   const [page, setPage] = useState(1);
   // the server pages, searches and filters (lakhs of contacts never come down at once)
   const term = useDebounce(search.trim(), 350);

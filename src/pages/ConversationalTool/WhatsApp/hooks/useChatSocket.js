@@ -95,9 +95,31 @@ export const useChatSocket = ({ hid, ndid, openConversation }) => {
           return;
         }
 
+        // a message sent by the business: an AI / auto reply, or one typed
+        // in the WhatsApp Business app on the phone (source "business_app")
         case WEBSOCKET_EVENTS.WHATSAPP_AUTO_NEW_MESSAGE: {
-          if (data.ndid !== ndid || !openConversation) return;
-          if (samePhone(data.to, openConversation.phone)) appendToOpenChat(data);
+          if (data.ndid !== ndid) return;
+          const time = data.createdAt || new Date().toISOString();
+
+          cache.patchConversations((conversations) => {
+            const conversation = conversations.find((item) =>
+              samePhone(item.phone, data.to),
+            );
+            if (!conversation) return;
+            conversation.last_message = {
+              text: data.body || data.text || data.messageType,
+              sender: "me",
+              created_at: time,
+              updated_at: data.updatedAt || time,
+            };
+            conversation.updatedAt = time;
+            // answered on the phone: read there
+            if (data.source === "business_app") conversation.unread_count = 0;
+          });
+
+          if (openConversation && samePhone(data.to, openConversation.phone)) {
+            appendToOpenChat(data);
+          }
           return;
         }
 
