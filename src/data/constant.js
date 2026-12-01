@@ -59,6 +59,8 @@ export const WEBSOCKET_EVENTS = {
   EXOTEL_CALL: "NEW_EXOTEL_CALL",
   EXOTEL_CALL_ANSWERED: "CALL_ANSWERED",
   EXOTEL_CALL_MISSED: "MISSED_CALL",
+  // a caller became a lead (gian exotelLeads): { ndid, hId, leadId }
+  EXOTEL_NEW_LEAD: "EXOTEL_NEW_LEAD",
 };
 
 export const countriesCode = [

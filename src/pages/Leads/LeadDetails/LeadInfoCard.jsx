@@ -101,6 +101,11 @@ const LeadInfoCard = ({ lead }) => {
         <Detail label="Converted">
           {lead.is_converted ? "Yes" : "No"}
         </Detail>
+        {lead.calls?.count > 0 && (
+          <Detail label="Calls">
+            {`${lead.calls.count} · ${lead.calls.incoming} from the guest, ${lead.calls.outgoing} by the team`}
+          </Detail>
+        )}
         {lead._id && (
           <div className="col-span-2 min-w-0">
             <dt className="text-xs text-app-text-muted">Lead ID</dt>

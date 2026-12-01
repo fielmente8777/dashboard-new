@@ -13,7 +13,7 @@ import { PAGES, dashboardPath } from "../../routes/paths";
 import NotificationPanel from "../Notifications/NotificationPanel";
 import AppsPopup from "../Popup/AppsPopup";
 import { onOpenEazStore } from "../Popup/eazStore";
-import { useNotifications } from "./hooks/useNotifications";
+import { OPEN_NOTIFICATIONS_EVENT, useNotifications } from "./hooks/useNotifications";
 import ThemeToggle from "./ThemeToggle";
 import UserMenu from "./UserMenu";
 import Icon from "../ui/Icon";
@@ -37,10 +37,16 @@ const NotificationBell = () => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const closeNotifications = useCallback(() => setIsNotificationsOpen(false), []);
 
-  const openNotifications = () => {
+  const openNotifications = useCallback(() => {
     if (isPhone) navigate(dashboardPath(PAGES.NOTIFICATIONS));
     else setIsNotificationsOpen(true);
-  };
+  }, [isPhone, navigate]);
+
+  // "See all in notifications" on a grouped pop-up (useNotifications)
+  useEffect(() => {
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, openNotifications);
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, openNotifications);
+  }, [openNotifications]);
 
   return (
     <>

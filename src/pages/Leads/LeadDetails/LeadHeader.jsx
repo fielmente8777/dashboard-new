@@ -12,11 +12,12 @@ import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
 import { useContactActions } from "../../../components/ContactActions/useContactActions";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
+import LeadAvatar from "../components/LeadAvatar";
+import LeadNameEditor from "../components/LeadNameEditor";
 import {
   getFollowUpState,
   getLeadCreatedAt,
   getLeadEmail,
-  getLeadInitials,
   getLeadName,
   getLeadPhone,
   getLeadSourceLabel,
@@ -31,8 +32,8 @@ const FOLLOW_UP_BADGES = {
 };
 
 // The top of a lead: who it is, where it stands, and the ways to reach them.
-// Actions are passed in: onWhatsApp()  onCall()  onConvert()
-const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) => {
+// Actions are passed in: onWhatsApp()  onCall()  onConvert()  onRename(name)
+const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert, onRename }) => {
   const phone = getLeadPhone(lead);
   const email = getLeadEmail(lead);
   const createdAt = getLeadCreatedAt(lead);
@@ -52,15 +53,11 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert }) =
             className="shrink-0 rounded-2xl bg-app-surface p-1 shadow-sm"
             aria-hidden="true"
           >
-            <span
-              className={`flex size-14 items-center justify-center rounded-xl text-xl font-semibold ${getSourceStyle(lead)}`}
-            >
-              {getLeadInitials(lead) || "?"}
-            </span>
+            <LeadAvatar lead={lead} size="lg" />
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold text-app-text">
-              {getLeadName(lead)}
+            <h1 className="min-w-0">
+              <LeadNameEditor lead={lead} size="header" onSave={onRename} />
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {lead.status && (

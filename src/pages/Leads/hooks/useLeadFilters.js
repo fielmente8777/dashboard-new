@@ -11,6 +11,8 @@ const PARAMS = {
   stage: "stage",
   source: "source",
   notes: "notes",
+  assignee: "by", // "Attempted by": team member names
+  convertedBy: "convertedBy", // the email of who converted it
   from: "from",
   to: "to",
 };
@@ -32,6 +34,8 @@ export const useLeadFilters = () => {
       stage: params.get(PARAMS.stage) || "",
       source: params.get(PARAMS.source)?.split(",").filter(Boolean) || [],
       notes: params.get(PARAMS.notes) || "",
+      assignee: params.get(PARAMS.assignee)?.split(",").filter(Boolean) || [],
+      convertedBy: params.get(PARAMS.convertedBy) || "",
       from: params.get(PARAMS.from) || "",
       to: params.get(PARAMS.to) || "",
     }),
