@@ -10,6 +10,7 @@ import {
   Timer,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useContactActions } from "../../components/ContactActions/useContactActions";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -177,6 +178,8 @@ const AllRequest = () => {
     }
   };
 
+  const { callGuest } = useContactActions();
+
   const columns = [
     {
       key: "guest",
@@ -193,13 +196,16 @@ const AllRequest = () => {
                 {request.guestName || "Guest"}
               </p>
               {phone && (
-                <a
-                  href={`tel:+${phone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-xs text-app-text-muted hover:text-blue-500 hover:underline"
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    callGuest({ phone: `+${phone}`, name: request.guestName, source: "grm" });
+                  }}
+                  className="block text-xs text-app-text-muted hover:text-blue-500 hover:underline"
                 >
                   +{phone}
-                </a>
+                </button>
               )}
             </div>
           </div>

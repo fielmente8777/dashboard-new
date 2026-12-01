@@ -19,6 +19,8 @@ import IconButton from "../../../components/ui/IconButton";
 import PageShell from "../../../components/ui/PageShell";
 import { EmptyState, ErrorState, Skeleton } from "../../../components/ui/States";
 import { useApiAction } from "../../../hooks/useApiAction";
+import { useCurrentMember } from "../../../hooks/useCurrentMember";
+import { activityReporter } from "../../../utils/activityReporter";
 import { useTenant } from "../../../hooks/useTenant";
 import {
   useGetCallConnectionQuery,
@@ -39,8 +41,10 @@ import {
   parseMessageFields,
   toLabel,
 } from "../leadUtils";
+import AttemptedByPrompt from "./AttemptedByPrompt";
 import ConvertToBookingDialog from "./ConvertToBookingDialog";
 import LeadHeader from "./LeadHeader";
+import LeadCallHistory from "./LeadCallHistory";
 import LeadInfoCard from "./LeadInfoCard";
 import LeadManageCard from "./LeadManageCard";
 import LeadSourceCard from "./LeadSourceCard";
@@ -111,6 +115,8 @@ const LeadDetails = () => {
       search: searchParams.get("search") || "",
       stage: searchParams.get("stage") || "",
       source: (searchParams.get("source") || "").split(",").filter(Boolean),
+      assignee: (searchParams.get("by") || "").split(",").filter(Boolean),
+      convertedBy: searchParams.get("convertedBy") || "",
       from: searchParams.get("startDate") || "",
       to: searchParams.get("endDate") || "",
     },
@@ -137,6 +143,30 @@ const LeadDetails = () => {
   useEffect(() => {
     setLead(loadedLead);
   }, [loadedLead]);
+
+  const me = useCurrentMember(users.data || []);
+
+  // the team activity log: who opened which lead (once per lead every few minutes)
+  useEffect(() => {
+    if (!loadedLead?._id) return;
+    activityReporter.opened("lead", loadedLead._id, {
+      name: loadedLead.Name || loadedLead.name,
+      assignee: loadedLead.assignee,
+      status: loadedLead.status,
+    }, hid);
+  }, [loadedLead, hid]);
+
+  // Attempted by: the lead and the guest's WhatsApp chat get the same person
+  const assignTo = async (user) => {
+    const fields = {
+      assignee: user.userName,
+      assigneeNumber: user.phone || null,
+      assigneeEmail: user.emailId || null,
+    };
+    const saved = await handleUpdate(fields, `Attempted by: ${user.userName}`);
+    if (saved) syncAssignee(lead, fields);
+    return Boolean(saved);
+  };
 
   const savedFollowUp = toInputValue(lead?.followUpDate || lead?.followUp);
 
@@ -265,7 +295,12 @@ const LeadDetails = () => {
             onWhatsApp={() => whatsApp.openWhatsApp(lead)}
             onCall={handleCallClick}
             onConvert={() => setDialog("convert")}
+            onRename={async (Name) =>
+              Boolean(await handleUpdate({ Name }, `Saved: ${Name}`))
+            }
           />
+
+          <AttemptedByPrompt key={lead._id} lead={lead} me={me} onAssign={assignTo} />
 
           <LeadStageTrack
             stage={lead.status}
@@ -328,6 +363,11 @@ const LeadDetails = () => {
 
               <NotesCard lead={lead} setLead={setLead} />
 
+              {/* earlier calls with this number, from any source */}
+              {(callConnection.data === true || lead.calls?.count > 0) && (
+                <LeadCallHistory lead={lead} hid={hid} />
+              )}
+
               {otherDetails.length > 0 && (
                 <Card
                   title="Form answers"
@@ -364,15 +404,7 @@ const LeadDetails = () => {
                     turnAwayCode,
                   })
                 }
-                onAssign={async (user) => {
-                  const fields = {
-                    assignee: user.userName,
-                    assigneeNumber: user.phone || null,
-                    assigneeEmail: user.emailId || null,
-                  };
-                  // the guest's WhatsApp chat gets the same assignee
-                  if (await handleUpdate(fields)) syncAssignee(lead, fields);
-                }}
+                onAssign={assignTo}
               />
               <div className="order-first lg:order-none">
                 <LeadInfoCard lead={lead} />

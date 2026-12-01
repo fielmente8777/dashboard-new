@@ -12,6 +12,7 @@ const APP_FOR_PATH = [
   ["leads-management/meta-analytics", "meta"],
   ["leads-management/whatsapp", "whatsapp"],
   ["leads-management/eazbot-leads", "eazbot"],
+  ["leads-management/exotel-leads", "exotel"],
   ["leads-management/google-ads-leads", "googleadsinsights"],
   ["leads-management", "lead_management"],
   ["marketing/whatsapp-marketing", "whatsapp"],
