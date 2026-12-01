@@ -54,7 +54,17 @@ export const callsApi = api.injectEndpoints({
     // directly); every call of that number shows it from now on
     saveGuestName: build.mutation({
       query: ({ hid, phone, name }) => ({ url: "/api/v1/call/guest-name", method: "PUT", params: { hid }, body: { phone, name } }),
-      invalidatesTags: ["Call"],
+      // the number's Exotel lead (and its leads without a name) get the name too
+      invalidatesTags: ["Call", "Lead"],
+      extraOptions: NODE,
+    }),
+
+    // hid -> { callers, created, alreadyLeads, skipped }. Past callers of the Exotel
+    // number who are not leads yet become leads (no alerts for them). gian runs it once
+    // per property; later calls answer { skipped: true } straight away.
+    backfillExotelLeads: build.mutation({
+      query: (hid) => ({ url: "/api/v1/call/leads/backfill", method: "POST", params: { hid } }),
+      transformResponse: (response) => response?.result?.docs || null,
       extraOptions: NODE,
     }),
 
@@ -112,6 +122,7 @@ export const {
   useImportCallsMutation,
   useMakeCallMutation,
   useSaveGuestNameMutation,
+  useBackfillExotelLeadsMutation,
   useUpdateCallMutation,
   useGetCallAnalyticsQuery,
   useGetWhatsAppTemplatesQuery,

@@ -59,6 +59,8 @@ export const WEBSOCKET_EVENTS = {
   EXOTEL_CALL: "NEW_EXOTEL_CALL",
   EXOTEL_CALL_ANSWERED: "CALL_ANSWERED",
   EXOTEL_CALL_MISSED: "MISSED_CALL",
+  // a caller became a lead (gian exotelLeads): { ndid, hId, leadId }
+  EXOTEL_NEW_LEAD: "EXOTEL_NEW_LEAD",
 };
 
 export const countriesCode = [
@@ -316,20 +318,37 @@ export const Property = [
   },
 ];
 
-export const TurnAwayCode = [
-  { label: "GD", value: "GD" },
-  { label: "JE", value: "JE" },
-  { label: "LC", value: "LC" },
-  { label: "NR", value: "NR" },
-  { label: "Others", value: "Others" },
-  { label: "DD", value: "DD" },
-  { label: "CRP", value: "CRP" },
-  { label: "TA", value: "TA" },
-  { label: "CP", value: "CP" },
-  { label: "LOS", value: "LOS" },
-  { label: "GE", value: "GE" },
-  { label: "RX", value: "RX" },
+// Why a lead was turned away: the code is what is saved on the lead (turnAwayCode).
+// The client's codes first, then the older ones (kept: leads already carry them).
+// "Location issue" is LI because LO already means "Lost to other hotel".
+export const TURN_AWAY_CODES = [
+  { code: "GE", meaning: "General Enquiry" },
+  { code: "DP", meaning: "Deposit Pending" },
+  { code: "DC", meaning: "Date in change" },
+  { code: "NA", meaning: "Not Available" },
+  { code: "NR", meaning: "No Response" },
+  { code: "LO", meaning: "Lost to other hotel" },
+  { code: "FP", meaning: "Future Plan" },
+  { code: "WC", meaning: "Wrong Contact" },
+  { code: "GR", meaning: "Group Requirements" },
+  { code: "AP", meaning: "Approval Pending" },
+  { code: "FU", meaning: "Follow up required" },
+  { code: "LI", meaning: "Location Issue" },
+  { code: "RE", meaning: "Rate Expectations" },
 ];
+
+// "GE - General Enquiry"; a code from the old list (GD, JE, LC...) still on
+// some leads is shown as it is
+export const turnAwayLabel = (code) => {
+  if (!code) return "";
+  const known = TURN_AWAY_CODES.find((item) => item.code === code);
+  return known?.meaning ? `${known.code} - ${known.meaning}` : code;
+};
+
+export const TurnAwayCode = TURN_AWAY_CODES.map(({ code }) => ({
+  label: turnAwayLabel(code),
+  value: code,
+}));
 
 export const Sources = [
   // { label: "All Sources", value: "" },
@@ -345,6 +364,7 @@ export const Sources = [
   { label: "Front desk", value: "front_desk" },
   { label: "Booking Engine", value: "booking_engine" },
   { label: "Email", value: "email" },
+  { label: "Other", value: "other" },
 ];
 
 // PRE BOOKING

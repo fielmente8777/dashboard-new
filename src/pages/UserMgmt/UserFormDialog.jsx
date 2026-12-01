@@ -7,10 +7,13 @@ import { Field, Input, Select } from "../../components/ui/Field";
 import Icon from "../../components/ui/Icon";
 import IconButton from "../../components/ui/IconButton";
 import { useApiAction } from "../../hooks/useApiAction";
+import { useRequestTeamWelcomeEmailMutation } from "../../redux/api/teamApi";
 import {
   useCreateUserMutation,
+  useGetTeamUsersQuery,
   useUpdateUserMutation,
 } from "../../redux/api/usersApi";
+import { useToast } from "../../context/ToastContext";
 import {
   NO_PERMISSIONS,
   accessRoles,
@@ -30,7 +33,11 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
   const hotels = useSelector((state) => state.userProfile.user?.Profile?.hotels);
   const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
+  const [requestWelcomeEmail] = useRequestTeamWelcomeEmailMutation();
+  const { showToast } = useToast();
   const isEdit = Boolean(user);
+  // email the new member the sign-in link and their login email (never the password)
+  const [sendWelcome, setSendWelcome] = useState(true);
 
   const [form, setForm] = useState(EMPTY_FORM);
   // [{ hid, disPlayLocation, accessScope: { [permission]: granted } }]
@@ -48,9 +55,33 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
     setLocations(
       Array.isArray(user?.assigned_location) ? user.assigned_location : [],
     );
+    setSendWelcome(true);
   }, [open, user]);
 
   const setField = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+
+  // other team members whose locations and access can be copied ("inherit")
+  const { data: teamUsers = [] } = useGetTeamUsersQuery(undefined, { skip: !open });
+  const copySources = teamUsers.filter(
+    (u) =>
+      !isGranted(u.isAdmin) &&
+      u.emailId !== user?.emailId &&
+      Array.isArray(u.assigned_location) &&
+      u.assigned_location.some((l) => hotels?.[String(l?.hid)]),
+  );
+  const copyAccessFrom = (emailId) => {
+    const source = copySources.find((u) => u.emailId === emailId);
+    if (!source) return;
+    setLocations(
+      source.assigned_location
+        .filter((l) => hotels?.[String(l?.hid)])
+        .map((l) => ({
+          hid: String(l.hid),
+          disPlayLocation: hotels[String(l.hid)]?.city || l.disPlayLocation,
+          accessScope: { ...NO_PERMISSIONS, ...(l.accessScope || {}) },
+        })),
+    );
+  };
 
   const grantableRoles = accessRoles.filter(
     (role) => accessScope?.[accessScopeMap[role]],
@@ -122,6 +153,19 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
     });
     if (!saved) return;
 
+    // nexon created the login; gian-new sends the "your account is ready" email in the
+    // background. A failure here never undoes the new member: it only means no email.
+    if (!isEdit && sendWelcome) {
+      requestWelcomeEmail({ email: body.emailId })
+        .unwrap()
+        .then((outcome) => {
+          if (outcome === "queued") showToast({ message: `Sign-in email sent to ${body.emailId}`, type: "success" });
+        })
+        .catch(() =>
+          showToast({ message: "The user was created, but the sign-in email could not be sent.", type: "error" }),
+        );
+    }
+
     onSaved?.();
     onClose();
   };
@@ -183,6 +227,24 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
             )}
           </div>
 
+          {copySources.length > 0 && (
+            <label className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-app-border! bg-app-surface-secondary px-3 py-2 text-sm">
+              <span className="font-medium">Copy access from</span>
+              <select
+                value=""
+                onChange={(e) => copyAccessFrom(e.target.value)}
+                className="h-8 min-w-48 flex-1 rounded-md border border-app-border! bg-app-surface px-2 text-sm outline-none focus:border-primary!"
+              >
+                <option value="">An existing team member...</option>
+                {copySources.map((u) => (
+                  <option key={u.emailId} value={u.emailId}>
+                    {u.displayName || u.userName || u.emailId}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
           {locations.length === 0 && (
             <p className="rounded-lg border border-dashed border-app-border! px-4 py-6 text-center text-sm text-app-text-muted">
               Add at least one location for this user.
@@ -236,6 +298,23 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
             </div>
           ))}
         </div>
+
+        {!isEdit && (
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-app-border! p-3 text-sm text-app-text">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 cursor-pointer accent-primary"
+              checked={sendWelcome}
+              onChange={(e) => setSendWelcome(e.target.checked)}
+            />
+            <span>
+              Email them that their account is ready
+              <span className="block text-xs text-app-text-muted">
+                The sign-in link and their login email. The password is never included: share it with them yourself.
+              </span>
+            </span>
+          </label>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>

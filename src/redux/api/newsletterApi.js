@@ -112,6 +112,35 @@ export const newsletterApi = baseApi
         extraOptions: APP,
       }),
 
+      // { groups: [names] } -> { total, counts: { good, unsubscribed, bounced, cant_receive, risky },
+      //   rows: [{ email, name, groups, state, reason, suggestion }], partial }
+      checkNewsletterGroups: build.mutation({
+        query: (body) => ({ url: `${BASE}/groups/check`, method: "POST", body }),
+        transformResponse: data,
+        extraOptions: APP,
+      }),
+      // { groups, states? } -> { removed }: bounced / can't-receive members go on the do-not-email list
+      cleanNewsletterGroups: build.mutation({
+        query: (body) => ({ url: `${BASE}/groups/clean`, method: "POST", body }),
+        transformResponse: data,
+        invalidatesTags: ["NewsletterList", "NewsletterStats", "NewsletterTags"],
+        extraOptions: APP,
+      }),
+      // { groups } ([] = whole list) -> { job, plan }: Amazon's paid "does this mailbox still
+      // exist" check of the good addresses not proven lately (US$0.01 each), in the background
+      startMailboxCheck: build.mutation({
+        query: (body) => ({ url: `${BASE}/groups/mailbox-check`, method: "POST", body }),
+        transformResponse: data,
+        extraOptions: APP,
+      }),
+      // -> { job }: the latest run, polled while it runs
+      getMailboxCheck: build.query({
+        query: () => `${BASE}/groups/mailbox-check`,
+        transformResponse: data,
+        keepUnusedDataFor: 0,
+        extraOptions: APP,
+      }),
+
       // { url } -> { fileName, base64, size }: a CSV / Excel / Google Sheet from a link, downloaded by
       // the server and then read here exactly like an uploaded file
       fetchSheetLink: build.mutation({
@@ -158,6 +187,10 @@ export const {
   useEditSubscriberMutation,
   useBulkSubscribersMutation,
   useImportSubscribersMutation,
+  useCheckNewsletterGroupsMutation,
+  useCleanNewsletterGroupsMutation,
+  useStartMailboxCheckMutation,
+  useGetMailboxCheckQuery,
   useFetchSheetLinkMutation,
   useLazyGetNewsletterAudienceQuery,
   useGetNewsletterSettingsQuery,
@@ -185,5 +218,16 @@ export async function downloadSubscribersCsv(filter = {}) {
 }
 
 // The server's message (gian-new's `error.message`), for toasts.
-export const newsletterError = (error, fallback = "Something went wrong. Please try again.") =>
-  error?.data?.error?.message || fallback;
+// The server's own words when it gave any: a newsletter error ({ error: { message } }), else the
+// text of an unexpected failure (gian's error handler answers { responseMessage }), so a failure
+// can be traced instead of every one reading "Something went wrong".
+export const newsletterError = (error, fallback = "Something went wrong. Please try again.") => {
+  const data = error?.data;
+  if (data?.error?.message) return data.error.message;
+  if (error?.status === "FETCH_ERROR") return "Couldn't reach the server, or it stopped answering. Please try again.";
+  // a gateway page (HTML) instead of an answer: RTK keeps the real status in originalStatus
+  const status = error?.originalStatus ?? error?.status;
+  if ([502, 503, 504, 524].includes(status)) return "The server took too long to answer. Please try again in a minute.";
+  const detail = typeof data?.responseMessage === "string" ? data.responseMessage.trim().slice(0, 160) : "";
+  return detail ? `${fallback} (${detail})` : fallback;
+};

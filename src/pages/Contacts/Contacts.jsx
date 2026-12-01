@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import useDebounce from "../../hooks/useDebounce";
 import SendCampaignPopup from "../../components/Popup/SendCampaignPopup";
+import { useContactActions } from "../../components/ContactActions/useContactActions";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Chip from "../../components/ui/Chip";
@@ -99,6 +100,7 @@ const GroupNames = ({ groups }) =>
 
 const Contacts = () => {
   const { confirm } = useConfirm();
+  const { callGuest, emailGuest } = useContactActions();
   const run = useApiAction();
   const [deleteContact] = useDeleteContactMutation();
 
@@ -311,13 +313,16 @@ const Contacts = () => {
                           {contact.name || "Unnamed"}
                         </p>
                         {contact.email ? (
-                          <a
-                            href={`mailto:${contact.email}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="block max-w-64 truncate text-xs text-app-text-muted hover:text-blue-500"
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              emailGuest({ email: contact.email, name: contact.name });
+                            }}
+                            className="block max-w-64 truncate text-left text-xs text-app-text-muted hover:text-blue-500"
                           >
                             {contact.email}
-                          </a>
+                          </button>
                         ) : (
                           <p className="text-xs text-app-text-faint">No email</p>
                         )}
@@ -326,13 +331,16 @@ const Contacts = () => {
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
                     {contact.phone ? (
-                      <a
-                        href={`tel:${contact.phone}`}
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          callGuest({ phone: contact.phone, name: contact.name, source: "contacts" });
+                        }}
                         className="font-mono text-xs text-app-text hover:text-blue-500"
                       >
                         {contact.phone}
-                      </a>
+                      </button>
                     ) : (
                       <span className="text-app-text-faint">—</span>
                     )}

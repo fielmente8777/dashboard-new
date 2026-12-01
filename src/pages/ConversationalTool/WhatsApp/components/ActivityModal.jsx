@@ -1,13 +1,22 @@
 // src/components/Notes/ActivityModal.jsx
-import { Check, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import VoiceRecorder from "../../../../components/VoiceRecorder";
+import { Check, Loader2, Mic, Square, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import VoiceRecorder, { formatDuration } from "../../../../components/VoiceRecorder";
+import { isVoiceInputSupported, useVoiceInput } from "../../../../hooks/useVoiceInput";
+import { transcribeAudio } from "../../../../services/chatbot.service";
 import Button from "../../../../components/ui/Button";
 import Icon from "../../../../components/ui/Icon";
 import { NOTE_ACTIVITIES } from "./noteActivities";
 
+// gian's speech-to-text takes about 30 seconds of audio at a time
+const MAX_TEXT_SECONDS = 30;
+
 // The form to add or edit one note: its kind, the text and / or a voice
 // recording. Shown inline (not as a pop-up) while `open`.
+// Voice becomes text two ways (gian /chatbot/transcribe, which uses AI credits):
+//   - a voice recording up to 30 seconds is turned into text by itself (the
+//     recording is kept too)
+//   - "Speak to type" fills the text in as you speak, 30 seconds at a time
 export default function ActivityModal({ open, onClose, onSave, initialData }) {
   const [activitySource, setActivitySource] = useState("phone_call");
   const [message, setMessage] = useState("");
@@ -17,6 +26,43 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
   const [isRecording, setIsRecording] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // a voice recording being turned into text
+  const [transcribing, setTranscribing] = useState(false);
+  // why a voice note was not turned into text (shown under the box)
+  const [voiceInfo, setVoiceInfo] = useState("");
+
+  // spoken words go after what is already written
+  const appendText = useCallback((text) => {
+    const words = String(text || "").trim();
+    if (!words) return;
+    setMessage((current) => (current.trim() ? `${current.trimEnd()} ${words}` : words));
+    setError("");
+  }, []);
+
+  const dictation = useVoiceInput({
+    onText: appendText,
+    onError: useCallback((message) => setVoiceInfo(message), []),
+  });
+  const dictating = dictation.status !== "idle";
+
+  const turnIntoText = async (recording) => {
+    if (recording.duration > MAX_TEXT_SECONDS) {
+      setVoiceInfo(
+        `Voice notes up to ${MAX_TEXT_SECONDS} seconds turn into text by themselves. This one is kept as a recording; use "Speak to type" for longer notes.`,
+      );
+      return;
+    }
+    setTranscribing(true);
+    setVoiceInfo("");
+    try {
+      const { text } = await transcribeAudio(recording.blob);
+      appendText(text);
+    } catch (err) {
+      setVoiceInfo(`${err?.message || "Could not turn the voice note into text."} The recording is kept.`);
+    } finally {
+      setTranscribing(false);
+    }
+  };
 
   useEffect(() => {
     if (open) {
@@ -30,13 +76,16 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
       setIsRecording(false);
       setSaving(false);
       setError("");
+      setVoiceInfo("");
+      setTranscribing(false);
     }
   }, [open, initialData]);
 
   if (!open) return null;
 
   const hasText = message.trim().length > 0;
-  const canSave = (hasText || !!audio) && !isRecording && !saving;
+  const busyWithVoice = isRecording || dictating || transcribing;
+  const canSave = (hasText || !!audio) && !busyWithVoice && !saving;
 
   const handleSave = async () => {
     if (!hasText && !audio) {
@@ -118,7 +167,7 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
       <div className="relative mt-3 rounded-lg border border-app-border! bg-app-surface transition-colors focus-within:border-blue-500! focus-within:ring-2 focus-within:ring-blue-500/20">
         <textarea
           rows={4}
-          placeholder="Add details... or tap the mic to record"
+          placeholder="Add details... or tap the mic to record (short voice notes turn into text)"
           value={message}
           onChange={(e) => {
             setMessage(e.target.value);
@@ -132,11 +181,52 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
             onChange={(rec) => {
               setAudio(rec);
               if (error) setError("");
+              if (rec?.blob) turnIntoText(rec);
+              else setVoiceInfo("");
             }}
             onRecordingChange={setIsRecording}
-            disabled={saving}
+            disabled={saving || dictating}
           />
         </div>
+      </div>
+
+      {/* voice to text: what is happening, and "Speak to type" */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-app-text-muted" aria-live="polite">
+          {transcribing ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Icon icon={Loader2} size="xs" className="animate-spin" />
+              Turning your voice note into text…
+            </span>
+          ) : dictation.status === "recording" ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-red-600">
+              <span className="size-2 animate-pulse rounded-full bg-red-500" />
+              Listening {formatDuration(dictation.seconds)} / {formatDuration(dictation.maxSeconds)}
+            </span>
+          ) : dictation.status === "transcribing" ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Icon icon={Loader2} size="xs" className="animate-spin" />
+              Writing what you said…
+            </span>
+          ) : (
+            voiceInfo
+          )}
+        </p>
+        {isVoiceInputSupported() && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={dictation.status === "recording" ? Square : Mic}
+            disabled={saving || isRecording || transcribing || dictation.status === "transcribing"}
+            onClick={() => {
+              setVoiceInfo("");
+              if (dictation.status === "recording") dictation.stop();
+              else dictation.start();
+            }}
+          >
+            {dictation.status === "recording" ? "Stop" : "Speak to type"}
+          </Button>
+        )}
       </div>
 
       {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
@@ -160,6 +250,8 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
         >
           {isRecording
             ? "Stop recording to save"
+            : transcribing || dictating
+              ? "Writing text…"
             : initialData
               ? "Update note"
               : "Save note"}
