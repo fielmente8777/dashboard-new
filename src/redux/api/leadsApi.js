@@ -24,6 +24,8 @@ const toLeadParams = ({
   createdFrom,
   from,
   to,
+  assignee,
+  convertedBy,
 }) => ({
   hid,
   page,
@@ -33,6 +35,9 @@ const toLeadParams = ({
   source: toListParam(source),
   notes: notes || undefined,
   created_from: createdFrom || undefined,
+  // team members: who attempted it ("__none" = nobody yet), who converted it (email)
+  assignee: toListParam(assignee),
+  converted_by: convertedBy || undefined,
   // the range only applies when both ends are set
   from: from && to ? from : undefined,
   to: from && to ? to : undefined,
@@ -137,7 +142,8 @@ export const leadsApi = api.injectEndpoints({
         params: { hid },
         body: form ?? body,
       }),
-      invalidatesTags: ["Lead"],
+      // a new name also reaches the number's calls
+      invalidatesTags: ["Lead", "Call"],
       extraOptions: NODE,
     }),
 
@@ -212,12 +218,21 @@ syncMetaLeads: build.mutation({
 
     // --- one-time password that guards the export ---
     // sends the code to the account's WhatsApp number
+    // { hid, channel: "whatsapp" | "email" }. Email goes only to the owner's login email and the
+    // marketing email; the answer's result.docs.sentTo lists them masked.
     sendExportOtp: build.mutation({
-      query: (hid) => ({
+      query: ({ hid, channel = "whatsapp" }) => ({
         url: "/api/v1/otp/send-otp",
         method: "POST",
-        params: { hid },
+        params: { hid, channel },
       }),
+      extraOptions: NODE,
+    }),
+
+    // where the export code can be emailed, masked: { email: ["ow***@hotel.com", ...] }
+    getExportOtpTargets: build.query({
+      query: () => "/api/v1/otp/targets",
+      transformResponse: (response) => response?.result ?? response?.data ?? response,
       extraOptions: NODE,
     }),
 
@@ -255,5 +270,6 @@ export const {
   usePreviewLeadsImportMutation,
   useSyncMetaLeadsMutation,
   useSendExportOtpMutation,
+  useGetExportOtpTargetsQuery,
   useVerifyExportOtpMutation,
 } = leadsApi;

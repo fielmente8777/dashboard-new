@@ -70,6 +70,7 @@ export const dashboardRoutes = [
   { path: PAGES.LEADS_GOOGLE_ADS, lazy: leadsList(LEAD_SOURCES.googleAds) },
   { path: PAGES.LEADS_WEBFORM, lazy: leadsList(LEAD_SOURCES.webform) },
   { path: PAGES.LEADS_EAZBOT, lazy: leadsList(LEAD_SOURCES.eazbot) },
+  { path: PAGES.LEADS_EXOTEL, lazy: leadsList(LEAD_SOURCES.exotel) },
   { path: PAGES.LEADS_VISITORS, lazy: leadsList(LEAD_SOURCES.visitors) },
   { path: PAGES.LEADS_IMPORT, lazy: page(() => import("../pages/Enquiry/ImportAndConvertLeads/ImportAndConvertLeads")) },
   { path: PAGES.LEADS_GEN_FORM_TABLE, lazy: page(() => import("../pages/MetaLeads/LeadGenFormTable")) },
@@ -145,6 +146,7 @@ export const dashboardRoutes = [
   { path: PAGES.CMS_TERMS, lazy: page(() => import("../pages/CMS/Tandc")) },
   { path: PAGES.CMS_CANCELLATION, lazy: page(() => import("../pages/CMS/Cancellationrefund")) },
   { path: PAGES.NEWSLETTER, lazy: page(() => import("../pages/Newsletter/Newsletter")) },
+  { path: PAGES.TRADE_DIRECTORY, lazy: page(() => import("../pages/TradeDirectory/TradeDirectory")) },
 
   // AI
   { path: PAGES.KNOWLEDGE_BASE, lazy: page(() => import("../pages/KnowledgeBase/KnowledgeBase")) },

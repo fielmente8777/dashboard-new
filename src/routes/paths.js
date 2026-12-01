@@ -55,6 +55,7 @@ export const PAGES = {
   LEADS_GOOGLE_ADS: "leads-management/google-ads-leads",
   LEADS_WEBFORM: "leads-management/webform-leads",
   LEADS_EAZBOT: "leads-management/eazbot-leads",
+  LEADS_EXOTEL: "leads-management/exotel-leads",
   LEADS_VISITORS: "leads-management/all-visitors",
   LEADS_IMPORT: "leads-management/import-convert",
   LEADS_GEN_FORM_TABLE: "leads-management/lead-gen-form",
@@ -129,6 +130,7 @@ export const PAGES = {
   CMS_TERMS: "cms/terms-and-conditions",
   CMS_CANCELLATION: "cms/cancellation-and-refund-policy",
   NEWSLETTER: "newsletter",
+  TRADE_DIRECTORY: "trade-directory",
 
   // AI
   KNOWLEDGE_BASE: "knowledge-base",
