@@ -12,15 +12,20 @@ import {
   getLatestNote,
   getLeadCreatedAt,
   getLeadEmail,
-  getLeadInitials,
   getLeadName,
   getLeadPhone,
   getLeadSourceLabel,
   getSourceStyle,
   getStageTone,
   getStayDetails,
+  leadCallTarget,
 } from "../leadUtils";
 import LeadCardList from "./LeadCardList";
+import LeadAvatar from "./LeadAvatar";
+import LeadCallsCell from "./LeadCallsCell";
+import LeadNameEditor from "./LeadNameEditor";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
+
 
 // cells with their own controls must not open the row
 const stopRowClick = (e) => e.stopPropagation();
@@ -41,20 +46,12 @@ const FOLLOW_UP_BADGES = {
   today: { tone: "amber", label: "Follow up today" },
 };
 
-const LeadAvatar = ({ lead }) => (
-  <span
-    className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getSourceStyle(lead)}`}
-    aria-hidden="true"
-  >
-    {getLeadInitials(lead) || "?"}
-  </span>
-);
-
 // The leads list. `columnKeys` picks and orders the columns (see
 // leadSources.js). Actions are passed in:
 //   onOpen(lead, position)   onStageChange(lead, stage)
 //   onTurnAway(lead, code)   onAssign(lead, user)   onToggleSelect(lead)
 //   onWhatsApp(lead)         (`whatsAppCheckingId`: the lead being looked up)
+//   onRename(lead, name)     -> resolves true once the name is saved
 const LeadsTable = ({
   leads,
   columnKeys,
@@ -69,6 +66,7 @@ const LeadsTable = ({
   onAssign,
   onToggleSelect,
   onWhatsApp,
+  onRename,
   whatsAppCheckingId,
 }) => {
   const userOptions = useMemo(
@@ -76,6 +74,8 @@ const LeadsTable = ({
       users.map((user) => ({ value: user.userName, label: user.userName })),
     [users],
   );
+
+  const { callGuest } = useContactActions();
 
   const columns = useMemo(() => {
     const available = {
@@ -113,11 +113,15 @@ const LeadsTable = ({
             <span className="flex items-center gap-3">
               <LeadAvatar lead={lead} />
               <span className="min-w-0 leading-tight">
-                <span className="flex items-center gap-2 font-medium text-app-text">
-                  {getLeadName(lead)}
-                  {followUp && (
-                    <Badge tone={followUp.tone}>{followUp.label}</Badge>
-                  )}
+                <span onClick={stopRowClick} className="block">
+                  <LeadNameEditor
+                    lead={lead}
+                    onSave={(name) => onRename(lead, name)}
+                  >
+                    {followUp && (
+                      <Badge tone={followUp.tone}>{followUp.label}</Badge>
+                    )}
+                  </LeadNameEditor>
                 </span>
                 {stay.checkIn && (
                   <span className="text-xs text-app-text-faint">
@@ -134,6 +138,10 @@ const LeadsTable = ({
         header: "Phone number",
         className: "whitespace-nowrap tabular-nums",
         render: (lead) => getLeadPhone(lead) || "—",
+      },
+      calls: {
+        header: "Calls",
+        render: (lead) => <LeadCallsCell calls={lead.calls} />,
       },
       email: {
         header: "Email",
@@ -217,6 +225,56 @@ const LeadsTable = ({
       },
     };
 
+    // WhatsApp, Call and open: right after the calls (or the number), so the
+    // ways to reach the guest sit next to the number
+    const actions = {
+      key: "actions",
+      header: "",
+      className: "w-px whitespace-nowrap",
+      render: (lead) => {
+        const phone = getLeadPhone(lead);
+        const checking = whatsAppCheckingId === lead._id;
+        return (
+          <span
+            className="flex items-center justify-start gap-0.5"
+            onClick={stopRowClick}
+          >
+            {phone && (
+              <>
+                <IconButton
+                  icon={checking ? Loader2 : MessageCircle}
+                  label="WhatsApp"
+                  tone="success"
+                  disabled={checking}
+                  className={checking ? "[&_svg]:animate-spin" : ""}
+                  onClick={() => onWhatsApp(lead)}
+                />
+                <IconButton
+                  icon={Phone}
+                  label="Call"
+                  onClick={() => callGuest(leadCallTarget(lead))}
+                />
+              </>
+            )}
+            <IconButton
+              icon={ChevronRight}
+              label="Open lead"
+              onClick={() =>
+                onOpen(lead, firstIndex + leads.indexOf(lead) + 1)
+              }
+            />
+          </span>
+        );
+      },
+    };
+    const dataColumns = columnKeys.map((key) => ({ key, ...available[key] }));
+    const after = columnKeys.includes("calls")
+      ? "calls"
+      : columnKeys.includes("phone")
+        ? "phone"
+        : columnKeys.at(-1);
+    dataColumns.splice(columnKeys.indexOf(after) + 1, 0, actions);
+
     return [
       {
         key: "select",
@@ -238,44 +296,13 @@ const LeadsTable = ({
         className: "tabular-nums text-app-text-muted",
         render: (_, index) => String(firstIndex + index + 1).padStart(2, "0"),
       },
-      ...columnKeys.map((key) => ({ key, ...available[key] })),
-      {
-        key: "actions",
-        header: "",
-        className: "w-px whitespace-nowrap",
-        render: (lead) => {
-          const phone = getLeadPhone(lead);
-          const checking = whatsAppCheckingId === lead._id;
-          return (
-            <span
-              className="flex items-center justify-end gap-0.5"
-              onClick={stopRowClick}
-            >
-              {phone && (
-                <>
-                  <IconButton
-                    icon={checking ? Loader2 : MessageCircle}
-                    label="WhatsApp"
-                    tone="success"
-                    disabled={checking}
-                    className={checking ? "[&_svg]:animate-spin" : ""}
-                    onClick={() => onWhatsApp(lead)}
-                  />
-                  <IconButton
-                    icon={Phone}
-                    label="Call"
-                    onClick={() => window.location.assign(`tel:${phone}`)}
-                  />
-                </>
-              )}
-              <Icon icon={ChevronRight} tone="faint" className="ml-1" />
-            </span>
-          );
-        },
-      },
+      ...dataColumns,
     ];
   }, [
     columnKeys,
+    leads,
+    onOpen,
+    callGuest,
     users,
     userOptions,
     firstIndex,
@@ -285,6 +312,7 @@ const LeadsTable = ({
     onAssign,
     onToggleSelect,
     onWhatsApp,
+    onRename,
     whatsAppCheckingId,
   ]);
 
@@ -315,6 +343,7 @@ const LeadsTable = ({
           onStageChange={onStageChange}
           onToggleSelect={onToggleSelect}
           onWhatsApp={onWhatsApp}
+          onRename={onRename}
           whatsAppCheckingId={whatsAppCheckingId}
         />
       </div>

@@ -3,10 +3,15 @@ import { useCallback, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import GroupCampaignDialog from "../../components/Email/GroupCampaignDialog";
 import ComposeEmail from "../../components/Email/ComposeEmail";
+import UndoSendBar from "../../components/Email/UndoSendBar";
+import { composeFromRestore, useOnUndone } from "../../components/Email/undoSend";
 import SentEmailsPanel from "../../components/Email/SentEmailsPanel";
 import DraftsPanel from "../../components/Email/DraftsPanel";
 import PerformancePanel from "../../components/Email/PerformancePanel";
 import EmailQuotaPanel from "../../components/Email/EmailQuotaPanel";
+import ServiceReportButton from "../../components/reports/ServiceReportButton";
+import SenderHealthPanel from "../../components/Email/SenderHealthPanel";
+import WrongEmailsPanel from "./components/WrongEmailsPanel.jsx";
 import Button from "../../components/ui/Button";
 import PageShell from "../../components/ui/PageShell";
 import Tabs from "../../components/ui/Tabs";
@@ -141,6 +146,14 @@ export function EmailMarketingManagement() {
 
   /* compose / send */
   const [compose, setCompose] = useState(null); // { batchId, count, template, label }
+  // a campaign just sent, in its few minutes before it starts: { campaignId, scheduledAt, count, label }
+  const [queued, setQueued] = useState(null);
+  // Undo (the bar or a campaign's card): nothing was sent, the email opens again as it was
+  useOnUndone((restore) => {
+    setQueued(null);
+    setCompose(composeFromRestore(restore));
+    setReloadSent((n) => n + 1);
+  });
   const { send, sending, defaultFrom } = useCampaignSender();
   // the "N selected people" chip in the email reviews who gets it (groups and imported lists)
   const review = useRecipientReview(compose, setCompose);
@@ -172,9 +185,9 @@ export function EmailMarketingManagement() {
 
   // After sending, the page stays where it was, so the next group can go out
   // straight away; the toast links to the email's numbers.
-  const handleSend = async ({ toEmails, subject, html, text, from, attachments }) => {
+  const handleSend = async ({ toEmails, subject, html, text, from, attachments, restore }) => {
     try {
-      const campaignId = await send({
+      const { campaignId, scheduledAt } = await send({
         batchIds: compose?.batchId ? [compose.batchId] : [],
         toEmails,
         subject,
@@ -184,23 +197,29 @@ export function EmailMarketingManagement() {
         attachments,
         // "Past guests", "selected leads"… shown in the Sent list
         audienceLabel: compose?.label || "",
+        restore,
       });
 
       const count = (compose?.count || 0) + toEmails.length;
-      const to = compose?.label ? ` (${compose.label})` : "";
-      showToast({
-        message: `Sending to ${formatNumber(count)} ${count === 1 ? "person" : "people"}${to}.`,
-        duration: 6000,
-        action: campaignId
-          ? {
-              label: "View",
-              onClick: () => {
-                setView("sent");
-                setOpenCampaignId(campaignId);
-              },
-            }
-          : undefined,
-      });
+      if (scheduledAt) {
+        // waits a few minutes first: the bar offers Undo / Send now
+        setQueued({ campaignId, scheduledAt, count, label: compose?.label || "" });
+      } else {
+        const to = compose?.label ? ` (${compose.label})` : "";
+        showToast({
+          message: `Sending to ${formatNumber(count)} ${count === 1 ? "person" : "people"}${to}.`,
+          duration: 6000,
+          action: campaignId
+            ? {
+                label: "View",
+                onClick: () => {
+                  setView("sent");
+                  setOpenCampaignId(campaignId);
+                },
+              }
+            : undefined,
+        });
+      }
       setCompose(null);
       setClearSignal((n) => n + 1);
       setReloadSent((n) => n + 1);
@@ -245,6 +264,14 @@ export function EmailMarketingManagement() {
       if (!batchId) throw new Error();
       setExcelEmails(null);
       setCompose({ key: Date.now(), batchId, count: res?.doc?.count ?? emails.length, template: null, emails, label });
+      // the server leaves out addresses that would only bounce (no such domain, "gmial.com")
+      const dropped = res?.doc?.undeliverableCount || 0;
+      if (dropped)
+        showToast({
+          message: `${dropped.toLocaleString("en-IN")} ${dropped === 1 ? "address was" : "addresses were"} left out: ${dropped === 1 ? "its" : "their"} domain can't receive email.`,
+          type: "info",
+          duration: 6000,
+        });
     } catch {
       showToast({ message: "Could not prepare the recipients. Please try again.", type: "error" });
     } finally {
@@ -288,7 +315,9 @@ export function EmailMarketingManagement() {
     { value: "groups", label: "Groups" },
     { value: "leads", label: "Leads" },
     { value: "templates", label: "Templates" },
-    { value: "quota", label: "Email quota" },
+    // "quota" kept as the value: old links (?tab=quota) still open it
+    { value: "quota", label: "Sender health" },
+    { value: "wrong", label: "Wrong emails" },
   ];
 
   return (
@@ -312,6 +341,7 @@ export function EmailMarketingManagement() {
           <Button icon={Plus} onClick={() => openCompose()} className="max-sm:hidden">
             New email
           </Button>
+          <ServiceReportButton part="emailMarketing" />
         </>
       }
     >
@@ -369,11 +399,17 @@ export function EmailMarketingManagement() {
       )}
 
       {view === "groups" && (
-        <GroupsPanel kind="email" onSend={(name) => setPicking(name)} onImport={(name) => setGroupImport(name)} />
+        <GroupsPanel kind="email" onSend={(names) => setPicking(names)} onImport={(name) => setGroupImport(name)} />
       )}
 
       {view === "templates" && <TemplatesList onUseTemplate={(template) => openCompose(template)} />}
-      {view === "quota" && <EmailQuotaPanel />}
+      {view === "quota" && (
+        <div className="space-y-8">
+          <SenderHealthPanel />
+          <EmailQuotaPanel />
+        </div>
+      )}
+      {view === "wrong" && <WrongEmailsPanel />}
       <div className="h-14" aria-hidden="true" />
 
       <GroupCampaignDialog
@@ -418,6 +454,13 @@ export function EmailMarketingManagement() {
         />
       )}
       {review.dialog}
+      <UndoSendBar
+        queued={queued}
+        onDone={() => {
+          setQueued(null);
+          setReloadSent((n) => n + 1);
+        }}
+      />
     </PageShell>
   );
 }

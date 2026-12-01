@@ -1,3 +1,4 @@
+import { turnAwayLabel } from "../../data/constant";
 import { downloadCsv } from "../../utils/csv";
 
 export const getLeadName = (lead) =>
@@ -163,6 +164,7 @@ const SOURCE_STYLES = {
   visitors: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
   insta_ad_dm: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
   instagram: "bg-pink-500/10 text-pink-600 dark:text-pink-400",
+  exotel: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
 };
 
 export const getSourceStyle = (lead) =>
@@ -269,7 +271,10 @@ const EXPORT_COLUMNS = [
   ["Stage", (lead) => cleanValue(lead.status) || "Open"],
   ["Assignee", (lead) => cleanValue(lead.assignee)],
   ["Follow up", (lead) => formatExportDate(lead.followUpDate || lead.followUp)],
-  ["Turn away code", (lead) => cleanValue(lead.turnAwayCode)],
+  ["Turn away code", (lead) => turnAwayLabel(cleanValue(lead.turnAwayCode))],
+  // when it became Converted (gian sets it from 2026-12; older conversions have none)
+  ["Converted at", (lead) => (lead.status === "Converted" ? formatExportDate(lead.convertedAt) : "")],
+  ["Converted by", (lead) => (lead.status === "Converted" ? cleanValue(lead.convertedBy) : "")],
   ["Latest note", getLatestNote],
   [
     "All notes",
@@ -362,3 +367,13 @@ export const csvRowToLead = (row) => {
     other_details: row,
   };
 };
+
+// what useContactActions().callGuest needs to call a lead
+export const leadCallTarget = (lead) => ({
+  phone: getLeadPhone(lead),
+  name: getLeadName(lead) || undefined,
+  source: lead?.created_from || undefined,
+  leadId: lead?._id,
+  assignee: lead?.assignee,
+  assigneeNumber: lead?.assigneeNumber,
+});

@@ -32,7 +32,11 @@ import {
 import { useApiAction } from "../../hooks/useApiAction";
 import useDebounce from "../../hooks/useDebounce";
 import { useTenant } from "../../hooks/useTenant";
-import { useGetTeamUsersQuery } from "../../redux/api/callsApi";
+import {
+  useBackfillExotelLeadsMutation,
+  useGetCallConnectionQuery,
+  useGetTeamUsersQuery,
+} from "../../redux/api/callsApi";
 import {
   useDeleteLeadsMutation,
   useExportLeadsMutation,
@@ -41,6 +45,7 @@ import {
   useUpdateLeadMutation,
 } from "../../redux/api/leadsApi";
 import { leadViewPath } from "../../routes/paths";
+import ConvertToBookingDialog from "./LeadDetails/ConvertToBookingDialog";
 import AddLeadDialog from "./components/AddLeadDialog";
 import ExportLeadsDialog from "./components/ExportLeadsDialog";
 import ImportLeadsDialog from "./components/ImportLeadsDialog";
@@ -53,6 +58,9 @@ import { useLeadWhatsApp } from "./hooks/useLeadWhatsApp";
 import { useNewLeadRefresh } from "./hooks/useNewLeadRefresh";
 import { MAX_SELECTED_LEADS, NOTES_FILTERS } from "./leadSources";
 import { exportLeadsToCsv, toApiDate } from "./leadUtils";
+
+// the "Attempted by" filter's value for leads nobody has picked up yet (gian)
+const NO_ASSIGNEE = "__none";
 
 const STAGE_OPTIONS = [
   { value: "", label: "All stages" },
@@ -78,6 +86,8 @@ const LeadsList = ({ source }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   // one piece of state per dialog
   const [dialog, setDialog] = useState(null); // "add" | "import" | "export"
+  // a lead just added with "Add & confirm booking", waiting for its booking
+  const [bookingLead, setBookingLead] = useState(null);
   const [followUpLead, setFollowUpLead] = useState(null);
 
   const query = {
@@ -88,6 +98,8 @@ const LeadsList = ({ source }) => {
     stage: filters.stage,
     source: filters.source,
     notes: filters.notes,
+    assignee: filters.assignee,
+    convertedBy: filters.convertedBy,
     createdFrom: source.createdFrom,
     from: toApiDate(filters.from),
     to: toApiDate(filters.to),
@@ -97,6 +109,13 @@ const LeadsList = ({ source }) => {
     refetchOnMountOrArgChange: true,
   });
   const users = useGetTeamUsersQuery();
+  // the Calls column only means something with Exotel connected
+  const callConnection = useGetCallConnectionQuery();
+  const columnKeys =
+    callConnection.data === true
+      ? source.columns
+      : source.columns.filter((key) => key !== "calls");
+  const [backfillExotelLeads] = useBackfillExotelLeadsMutation();
   const [updateLead] = useUpdateLeadMutation();
   const [deleteLeads, { isLoading: isDeleting }] = useDeleteLeadsMutation();
   const [exportLeads, { isLoading: isExporting }] = useExportLeadsMutation();
@@ -106,11 +125,47 @@ const LeadsList = ({ source }) => {
 
   useNewLeadRefresh(tenant, Boolean(source.live));
 
+  // Exotel leads: past callers become leads the first time the page is opened
+  // (gian does it once per property, without alerts)
+  useEffect(() => {
+    if (!source.backfillCalls || !hid || callConnection.data !== true) return;
+    backfillExotelLeads(hid)
+      .unwrap()
+      .then((result) => {
+        if (result?.created > 0) {
+          showToast({
+            message: `${result.created.toLocaleString()} past ${result.created === 1 ? "caller was" : "callers were"} added to your leads.`,
+            type: "success",
+          });
+        }
+      })
+      .catch(() => {});
+  }, [source.backfillCalls, hid, callConnection.data, backfillExotelLeads, showToast]);
+
   const rows = leads.currentData?.leads || [];
   const total = leads.currentData?.total || 0;
   const campaigns = leads.data?.campaigns || [];
+  // the team, for the "Attempted by" and "Converted by" filters
+  const team = users.data || [];
+  const attemptedOptions = [
+    { value: NO_ASSIGNEE, label: "Not attempted yet" },
+    ...team
+      .filter((user) => user.userName)
+      .map((user) => ({ value: user.userName, label: user.userName })),
+  ];
+  const convertedOptions = [
+    { value: "", label: "Converted by: anyone" },
+    ...team
+      .filter((user) => user.emailId)
+      .map((user) => ({
+        value: user.emailId,
+        label: user.userName || user.emailId,
+      })),
+  ];
   const hasFilters = Boolean(
     filters.search ||
+      filters.assignee.length ||
+      filters.convertedBy ||
       filters.stage ||
       filters.source.length ||
       filters.notes ||
@@ -158,6 +213,23 @@ const LeadsList = ({ source }) => {
       handleUpdate(lead, { status: stage, followUpDate: null });
     },
     [handleUpdate],
+  );
+
+  // the name typed in the table; gian also shows it on the Calls page
+  const handleRename = useCallback(
+    async (lead, Name) =>
+      Boolean(
+        await run(
+          updateLead({
+            hid: lead.hId,
+            leadId: lead._id,
+            ...(lead.conversationId && { conversationId: lead.conversationId }),
+            Name,
+          }),
+          { success: `Saved: ${Name}`, error: "Could not save the name." },
+        ),
+      ),
+    [run, updateLead],
   );
 
   const handleTurnAway = useCallback(
@@ -262,6 +334,8 @@ const LeadsList = ({ source }) => {
       stage: "",
       source: [],
       notes: "",
+      assignee: [],
+      convertedBy: "",
       from: "",
       to: "",
     });
@@ -277,6 +351,8 @@ const LeadsList = ({ source }) => {
       search: filters.search,
       stage: filters.stage,
       source: filters.source.join(","),
+      by: filters.assignee.join(","),
+      convertedBy: filters.convertedBy,
       startDate: hasDateRange ? query.from : "",
       endDate: hasDateRange ? query.to : "",
     };
@@ -376,6 +452,25 @@ const LeadsList = ({ source }) => {
             onChange={(stage) => setFilters({ stage })}
           />
         </div>
+        <div className="w-full sm:w-56">
+          <CustomDropdown
+            multiple
+            label={filters.assignee}
+            options={attemptedOptions}
+            placeholder="Attempted by"
+            onChange={(value) => setFilters({ assignee: value })}
+          />
+        </div>
+        <div className="w-full sm:w-52">
+          <CustomDropdown
+            // back to "anyone" when the filters are cleared
+            key={filters.convertedBy || "anyone"}
+            label={filters.convertedBy}
+            options={convertedOptions}
+            placeholder="Converted by: anyone"
+            onChange={(convertedBy) => setFilters({ convertedBy })}
+          />
+        </div>
         {source.campaignFilter && campaigns.length > 0 && (
           <div className="w-full sm:w-56">
             <CustomDropdown
@@ -448,7 +543,7 @@ const LeadsList = ({ source }) => {
       ) : (
         <LeadsTable
           leads={rows}
-          columnKeys={source.columns}
+          columnKeys={columnKeys}
           users={users.data || []}
           loading={!leads.currentData}
           firstIndex={(page - 1) * limit}
@@ -460,6 +555,7 @@ const LeadsList = ({ source }) => {
           onAssign={handleAssign}
           onToggleSelect={handleToggleSelect}
           onWhatsApp={whatsApp.openWhatsApp}
+          onRename={handleRename}
           whatsAppCheckingId={whatsApp.checkingId}
         />
       )}
@@ -489,7 +585,16 @@ const LeadsList = ({ source }) => {
         }}
       />
       <QuickResponsePopup {...whatsApp.popupProps} />
-      <AddLeadDialog open={dialog === "add"} onClose={() => setDialog(null)} />
+      <AddLeadDialog
+        open={dialog === "add"}
+        onClose={() => setDialog(null)}
+        onConvertToBooking={setBookingLead}
+      />
+      <ConvertToBookingDialog
+        open={Boolean(bookingLead)}
+        lead={bookingLead}
+        onClose={() => setBookingLead(null)}
+      />
       <ImportLeadsDialog
         open={dialog === "import"}
         onClose={() => setDialog(null)}

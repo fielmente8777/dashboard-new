@@ -1,4 +1,5 @@
 import {
+  BookUser,
   BadgePercent,
   BedDouble,
   BookOpen,
@@ -96,6 +97,7 @@ export const SidebarData = [
       // { name: "Instagram", link: `leads-management/instagram`, icon: brand(FaInstagram) },
       { name: "Webform", link: `leads-management/webform-leads`, icon: sub(FileSpreadsheet) },
       { name: "Eazbot", link: `leads-management/eazbot-leads`, icon: sub(Bot) },
+      { name: "Exotel", link: `leads-management/exotel-leads`, icon: sub(PhoneCall) },
       { name: "Visitors", link: `leads-management/all-visitors`, icon: sub(Eye) },
     ],
   },
@@ -104,6 +106,12 @@ export const SidebarData = [
     section: "Engage",
     link: `contacts`,
     icon: top(Contact),
+  },
+  {
+    name: "Trade Directory",
+    section: "Engage",
+    link: `trade-directory`,
+    icon: top(BookUser),
   },
   {
     name: "Marketing",

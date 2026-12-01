@@ -47,7 +47,7 @@ const frontDeskMutation = (build, url) =>
     extraOptions: NO_HEADER,
   });
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Booking", "Room"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Booking", "Room", "Lead"] });
 
 export const bookingApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -68,15 +68,16 @@ export const bookingApi = api.injectEndpoints({
       extraOptions: NO_HEADER,
     }),
 
-    // Creates a reservation and its payment link (used to turn a lead into
-    // a booking). { hid, ndid, ...the reservation }
+    // Saves a booking made in the dashboard. { hid, ndid, ...the reservation }
+    // With leadId / guestId, gian also marks that lead Converted (by the
+    // signed-in person) and keeps its source and assignee on the booking.
     createReservation: build.mutation({
       query: ({ hid, ndid, ...reservation }) => ({
         url: `/api/v1/reservation/create/${ndid}/${hid}`,
         method: "POST",
         body: reservation,
       }),
-      invalidatesTags: ["Booking"],
+      invalidatesTags: ["Booking", "Lead"],
       extraOptions: { service: "node" },
     }),
 

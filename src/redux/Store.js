@@ -9,6 +9,7 @@ import subscriptionReducer from "./slice/subscriptionDataSlice.js";
 import themeReducer from "./slice/themeSlice.js";
 import notificationsReducer from "./slice/notificationsSlice.js";
 import { baseApi } from "./api/baseApi.js";
+import { activityMiddleware } from "../utils/activityReporter.js";
 
 const store = configureStore({
   reducer: {
@@ -26,7 +27,7 @@ const store = configureStore({
     getDefaultMiddleware({
       // upload mutations keep the File they were called with in this slice
       serializableCheck: { ignoredPaths: [`${baseApi.reducerPath}.mutations`] },
-    }).concat(baseApi.middleware),
+    }).concat(baseApi.middleware, activityMiddleware),
 });
 
 // lets queries that opt in (refetchOnFocus / refetchOnReconnect) refresh,

@@ -33,21 +33,29 @@ const formatWhen = (value) => {
 // The guest's calls made or taken through Eazotel (Exotel): who called whom,
 // how it went, when, the talk time, and the recording to play right here.
 // Shown only to accounts with Exotel connected (the panel decides).
-const GuestCalls = ({ hid, phone }) => {
+// Also on the lead page (LeadCallHistory), with its own frame, more calls and
+// its own empty text.
+const GuestCalls = ({
+  hid,
+  phone,
+  shown = SHOWN,
+  className = "space-y-3 border-b border-app-border! p-4",
+  emptyText = "No calls with this guest yet. Calls you make from the chat show up here with their recording.",
+}) => {
   const digits = lastDigits(phone);
   const [playing, setPlaying] = useState(null);
   const calls = useGetCallsQuery(
-    { hid, page: 1, limit: SHOWN * 2, search: digits },
+    { hid, page: 1, limit: shown * 2, search: digits },
     { skip: !hid || digits.length < 10 },
   );
   // the search also matches call ids and statuses: keep this guest's calls only
   const list = (calls.data?.calls || [])
     .filter((call) => samePhone(call.guest?.number || getGuestNumber(call), phone))
-    .slice(0, SHOWN);
+    .slice(0, shown);
   const total = calls.data?.total || 0;
 
   return (
-    <section className="space-y-3 border-b border-app-border! p-4">
+    <section className={className}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-app-text">
           Calls &amp; recordings
@@ -69,8 +77,7 @@ const GuestCalls = ({ hid, phone }) => {
         <p className="text-xs text-red-500">Could not load the calls.</p>
       ) : list.length === 0 ? (
         <p className="rounded-lg border border-dashed border-app-border! px-3 py-4 text-center text-xs text-app-text-muted">
-          No calls with this guest yet. Calls you make from the chat show up
-          here with their recording.
+          {emptyText}
         </p>
       ) : (
         <ul className="space-y-2">
