@@ -1,4 +1,4 @@
-import { PhoneCall } from "lucide-react";
+import { PhoneCall, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import Button from "./ui/Button";
 import Dialog from "./ui/Dialog";
@@ -7,7 +7,9 @@ import { Field, Input, Select } from "./ui/Field";
 // Calls a guest through the calling provider: the chosen team member's phone
 // rings first and is then connected to the guest. onCall(fromNumber, toNumber).
 // `lead` only needs { Contact, assignee?, assigneeNumber? }.
-const CallLeadDialog = ({ open, lead, users, calling, onCall, onClose }) => {
+// Without onDirectCall, "Call from this device" hands the number to the
+// device's phone app (tel:); pass onDirectCall(number) to do something else.
+const CallLeadDialog = ({ open, lead, users, calling, onCall, onClose, onDirectCall }) => {
   const [fromNumber, setFromNumber] = useState("");
   const [toNumber, setToNumber] = useState("");
 
@@ -34,8 +36,8 @@ const CallLeadDialog = ({ open, lead, users, calling, onCall, onClose }) => {
     <Dialog
       open={open}
       onClose={onClose}
-      title="Call this guest"
-      description="The team member's phone rings first. Once answered, we connect it to the guest."
+      title={lead?.Name ? `Call ${lead.Name}` : "Call this guest"}
+      description="Through Exotel: the team member's phone rings first, then it is connected to the guest and the call shows on the Calls page."
     >
       <form
         className="space-y-4"
@@ -60,7 +62,21 @@ const CallLeadDialog = ({ open, lead, users, calling, onCall, onClose }) => {
           />
         </Field>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            variant="ghost"
+            icon={Smartphone}
+            disabled={!toNumber.trim()}
+            onClick={() => {
+              const number = toNumber.trim();
+              if (onDirectCall) onDirectCall(number);
+              else window.location.assign(`tel:${number.replace(/[^\d+]/g, "")}`);
+              onClose();
+            }}
+          >
+            Call from this device
+          </Button>
+          <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -70,8 +86,9 @@ const CallLeadDialog = ({ open, lead, users, calling, onCall, onClose }) => {
             loading={calling}
             disabled={!fromNumber || !toNumber.trim()}
           >
-            Call now
+            Call through Exotel
           </Button>
+          </div>
         </div>
       </form>
     </Dialog>

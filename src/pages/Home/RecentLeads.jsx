@@ -1,6 +1,7 @@
 import { ArrowRight, Phone, Sparkles } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useContactActions } from "../../components/ContactActions/useContactActions";
 import Badge from "../../components/ui/Badge";
 import Icon from "../../components/ui/Icon";
 import { useTenant } from "../../hooks/useTenant";
@@ -12,6 +13,7 @@ import {
   getLeadCreatedAt,
   getLeadName,
   getLeadSourceLabel,
+  leadCallTarget,
 } from "../Leads/leadUtils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +43,7 @@ const getPhone = (lead) =>
 // page only gains the section when there is something new.
 const RecentLeads = () => {
   const navigate = useNavigate();
+  const { callGuest } = useContactActions();
   const tenant = useTenant();
   const { hid } = tenant;
   const leads = useGetLeadsQuery(
@@ -144,14 +147,17 @@ const RecentLeads = () => {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-app-text-muted">
                     {phone ? (
-                      <a
-                        href={`tel:${phone}`}
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          callGuest(leadCallTarget(lead));
+                        }}
                         className="inline-flex items-center gap-1.5 hover:text-blue-500"
                       >
                         <Icon icon={Phone} size="xs" />
                         {phone}
-                      </a>
+                      </button>
                     ) : (
                       "—"
                     )}

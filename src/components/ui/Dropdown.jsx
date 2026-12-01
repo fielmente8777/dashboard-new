@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IoChevronDown, IoClose } from "react-icons/io5";
+
+const GAP = 6;
+const EDGE = 8;
 
 export default function CustomDropdown({
   label,
@@ -24,15 +27,20 @@ export default function CustomDropdown({
     if (!buttonRef.current) return;
 
     const rect = buttonRef.current.getBoundingClientRect();
+    // the menu's real height: it is drawn (hidden) before it is placed, so a
+    // short list sits right on the box instead of a guessed 260px away
     const dropdownHeight = dropdownRef.current?.offsetHeight || 260;
 
     const spaceBelow = window.innerHeight - rect.bottom;
-    const openUpwards = spaceBelow < dropdownHeight;
+    // above only when it doesn't fit below and there is more room above
+    const openUpwards = spaceBelow < dropdownHeight + GAP && rect.top > spaceBelow;
+    const top = openUpwards ? rect.top - dropdownHeight - GAP : rect.bottom + GAP;
 
     setPosition({
       width: rect.width,
-      left: rect.left,
-      top: openUpwards ? rect.top - dropdownHeight - 6 : rect.bottom + 6,
+      // never off the left or right edge of the screen
+      left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 160) - EDGE)),
+      top: Math.max(EDGE, top),
     });
   };
 
@@ -40,8 +48,8 @@ export default function CustomDropdown({
     if (disabled) return;
 
     if (!open) {
+      setPosition(null);
       setOpen(true);
-      setTimeout(updatePosition, 0);
     } else {
       setOpen(false);
     }
@@ -125,6 +133,11 @@ export default function CustomDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // placed once the menu is drawn, before the browser paints it
+  useLayoutEffect(() => {
+    if (open) updatePosition();
+  }, [open, options?.length]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -185,16 +198,17 @@ export default function CustomDropdown({
 
       {/* DROPDOWN */}
       {open &&
-        position &&
         !disabled &&
         createPortal(
           <div
             ref={dropdownRef}
             style={{
               position: "fixed", // 🔥 IMPORTANT
-              width: position.width,
-              left: position.left,
-              top: position.top,
+              width: position?.width,
+              left: position?.left ?? -9999,
+              top: position?.top ?? -9999,
+              // drawn hidden first so its height can be measured
+              visibility: position ? "visible" : "hidden",
               zIndex,
             }}
             className="rounded-lg bg-app-surface border border-gray-200 shadow-xl min-w-40 max-h-64 overflow-y-auto"

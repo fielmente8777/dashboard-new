@@ -1,7 +1,11 @@
 import { ArrowRight, BedDouble, Check, Copy, Mail, MapPin, Phone } from "lucide-react";
 import { useState } from "react";
 import { FaWhatsapp } from "react-icons/fa6";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
 import Badge from "../../../components/ui/Badge";
+import { Sources } from "../../../data/constant";
+import { useGetTeamUsersQuery } from "../../../redux/api/callsApi";
+import { BookingReport } from "../bookingReport";
 import Drawer from "../../../components/ui/Drawer";
 import Icon from "../../../components/ui/Icon";
 import {
@@ -41,9 +45,20 @@ const ReceiptRow = ({ label, value, strong = false }) => (
   </div>
 );
 
+const SOURCE_LABELS = Object.fromEntries(Sources.map((s) => [s.value, s.label]));
+
+// team list -> { email: name }
+const teamNames = (users = []) =>
+  Object.fromEntries(
+    users.filter((u) => u?.emailId).map((u) => [String(u.emailId).toLowerCase(), u.userName || u.displayName || u.emailId]),
+  );
+
 // Everything about one booking, in a panel over the page. Closed when `booking` is null.
 const BookingDetailsDrawer = ({ booking, onClose }) => {
   const [copied, setCopied] = useState(false);
+  const { callGuest, emailGuest } = useContactActions();
+  // team members' names for "Converted by" / "Booked by" (only for dashboard bookings)
+  const users = useGetTeamUsersQuery(undefined, { skip: !booking?.createdVia });
   if (!booking) return null;
 
   const guest = booking.guestInfo || {};
@@ -187,9 +202,13 @@ const BookingDetailsDrawer = ({ booking, onClose }) => {
           {(phone || guest.EmailId) && (
             <div className="mt-4 flex flex-wrap gap-2">
               {phone && (
-                <a href={`tel:+${phone}`} className={contactClassName}>
+                <button
+                  type="button"
+                  className={contactClassName}
+                  onClick={() => callGuest({ phone: `+${phone}`, name: guest.guestName, source: "booking" })}
+                >
                   <Icon icon={Phone} size="sm" /> Call
-                </a>
+                </button>
               )}
               {phone && (
                 <a
@@ -202,13 +221,47 @@ const BookingDetailsDrawer = ({ booking, onClose }) => {
                 </a>
               )}
               {guest.EmailId && (
-                <a href={`mailto:${guest.EmailId}`} className={contactClassName}>
+                <button
+                  type="button"
+                  className={contactClassName}
+                  onClick={() => {
+                    // the email window opens over the page, so the drawer closes
+                    onClose();
+                    emailGuest({
+                      email: guest.EmailId,
+                      name: guest.guestName,
+                      subject: `Your booking ${booking.bookingId}`,
+                    });
+                  }}
+                >
                   <Icon icon={Mail} size="sm" /> Email
-                </a>
+                </button>
               )}
             </div>
           )}
         </section>
+
+        {booking.createdVia && (
+          <section className={sectionClassName}>
+            <h3 className={sectionTitleClassName}>Booked by</h3>
+            <dl className="space-y-2.5 text-sm">
+              {[
+                ["Made via", BookingReport.madeVia(booking)],
+                ["Lead source", BookingReport.leadSource(booking, SOURCE_LABELS)],
+                ["Lead assigned to", BookingReport.assignedTo(booking)],
+                ["Converted by", BookingReport.convertedBy(booking, teamNames(users.data))],
+                ["Booked by", BookingReport.bookedBy(booking, teamNames(users.data))],
+              ]
+                .filter(([, value]) => value)
+                .map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-3">
+                    <dt className="text-app-text-muted">{label}</dt>
+                    <dd className="min-w-0 truncate text-right font-medium text-app-text">{value}</dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        )}
 
         <section className={sectionClassName}>
           <h3 className={sectionTitleClassName}>Payment</h3>

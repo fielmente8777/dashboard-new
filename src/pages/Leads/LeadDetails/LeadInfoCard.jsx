@@ -6,7 +6,8 @@ import Icon from "../../../components/ui/Icon";
 import IconButton from "../../../components/ui/IconButton";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
 import { normalizePhoneNumber } from "../../../utils/normalizePhoneNumber";
-import { getLeadCreatedAt, getLeadEmail, getLeadPhone } from "../leadUtils";
+import { useContactActions } from "../../../components/ContactActions/useContactActions";
+import { getLeadCreatedAt, getLeadEmail, getLeadName, getLeadPhone, leadCallTarget } from "../leadUtils";
 
 // A value with a button that copies it.
 const CopyButton = ({ text, label }) => {
@@ -28,18 +29,20 @@ const CopyButton = ({ text, label }) => {
   );
 };
 
-const ContactRow = ({ icon, href, text, copyLabel }) => (
+// onClick calls or emails through the dashboard (useContactActions)
+const ContactRow = ({ icon, onClick, text, copyLabel }) => (
   <div className="flex min-w-0 items-center gap-3 rounded-lg bg-app-surface-secondary/60 px-3 py-2">
     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-app-surface text-app-text-muted">
       <Icon icon={icon} size="sm" />
     </span>
-    <a
-      href={href}
-      className="min-w-0 flex-1 truncate text-sm font-medium text-app-text hover:text-blue-500"
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-w-0 flex-1 truncate text-left text-sm font-medium text-app-text hover:text-blue-500"
       title={text}
     >
       {text}
-    </a>
+    </button>
     <CopyButton text={text} label={copyLabel} />
   </div>
 );
@@ -53,6 +56,7 @@ const LeadInfoCard = ({ lead }) => {
   const followUpAt = lead.followUpDate || lead.followUp;
   const notes = Array.isArray(lead.notes) ? lead.notes : [];
   const lastNoteAt = notes.at(-1)?.createdAt;
+  const { callGuest, emailGuest } = useContactActions();
 
   return (
     <Card title="Contact & overview">
@@ -60,7 +64,7 @@ const LeadInfoCard = ({ lead }) => {
         {phone && (
           <ContactRow
             icon={Phone}
-            href={`tel:${phone}`}
+            onClick={() => callGuest(leadCallTarget(lead))}
             text={normalizePhoneNumber(phone)}
             copyLabel="Copy number"
           />
@@ -68,7 +72,7 @@ const LeadInfoCard = ({ lead }) => {
         {email && (
           <ContactRow
             icon={Mail}
-            href={`mailto:${email}`}
+            onClick={() => emailGuest({ email, name: getLeadName(lead) })}
             text={email}
             copyLabel="Copy email"
           />
