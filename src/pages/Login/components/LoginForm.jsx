@@ -10,7 +10,9 @@ import {
 } from "./formStyles";
 import PasswordInput from "./PasswordInput";
 
-const LoginForm = ({ onSubmit, isSubmitting, onForgotPassword }) => {
+// `remember` / onRememberChange: the "Remember me" box, owned by the page so Google
+// sign-in follows it too (see useLogin).
+const LoginForm = ({ onSubmit, isSubmitting, onForgotPassword, remember, onRememberChange }) => {
   const {
     register,
     handleSubmit,
@@ -22,11 +24,15 @@ const LoginForm = ({ onSubmit, isSubmitting, onForgotPassword }) => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      <FormField label="Email" htmlFor="email" error={errors.email?.message}>
+      <FormField label="Email or Login ID" htmlFor="email" error={errors.email?.message}>
         <input
           id="email"
-          type="email"
-          autoComplete="email"
+          // text, not email: a view-only Login ID (spectra.northwellness) has no "@"
+          type="text"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoComplete="username"
           placeholder="you@hotel.com"
           aria-invalid={Boolean(errors.email)}
           className={inputClassName}
@@ -57,6 +63,8 @@ const LoginForm = ({ onSubmit, isSubmitting, onForgotPassword }) => {
             type="checkbox"
             id="remember"
             className="size-4 accent-ternary"
+            checked={remember}
+            onChange={(e) => onRememberChange(e.target.checked)}
           />
           Remember me
         </label>

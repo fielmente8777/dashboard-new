@@ -1,4 +1,4 @@
-import { Activity, LogIn, MousePointerClick, UserCog } from "lucide-react";
+import { Activity, ChevronRight, Eye, LogIn, MousePointerClick, UserCog } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -7,6 +7,8 @@ import { ErrorState } from "../../../components/ui/States";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useGetTeamActivityQuery } from "../../../redux/api/teamApi";
 import { useGetTeamUsersQuery } from "../../../redux/api/usersApi";
+import { useGetViewersQuery } from "../../../redux/api/viewersApi";
+import ActivityDetailDialog from "./ActivityDetailDialog";
 
 const ACTION_TEXT = {
   "member.signed_in": "Signed in",
@@ -15,6 +17,11 @@ const ACTION_TEXT = {
   "team.member_updated": "Changed a team member",
   "team.member_removed": "Removed a team member",
   "team.welcome_email_requested": "Sent a sign-in email",
+  "viewer.page_opened": "Opened a page",
+  "viewer.leads_exported": "Exported leads",
+  "viewer.lead_opened": "Opened a lead",
+  "viewer.recording_played": "Played a call recording",
+  "viewer.export_code_requested": "Asked for the export code",
 };
 
 const dayFormat = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -32,7 +39,9 @@ const who = (actor) => (actor?.name ? `${actor.name} · ${actor.email || ""}` : 
 const userId = (user) => String(user?._id?.$oid || user?._id || "");
 
 const iconFor = (item) =>
-  item.action === "member.signed_in"
+  item.action.startsWith("viewer.") || item.details?.viewer
+    ? Eye
+    : item.action === "member.signed_in"
       ? LogIn
       : item.action.startsWith("team.")
         ? UserCog
@@ -48,6 +57,11 @@ const TeamActivity = () => {
   const [search, setSearch] = useState("");
   const [member, setMember] = useState("");
   const { data: teamUsers = [] } = useGetTeamUsersQuery();
+  // view-only logins: their own entries in the person filter, and property names for the details
+  const viewersPage = useGetViewersQuery();
+  const viewers = viewersPage.data?.viewers || [];
+  const properties = viewersPage.data?.properties || [];
+  const [open, setOpen] = useState(null); // the line shown in detail
   const page = useGetTeamActivityQuery({ before, member, limit: 50 });
 
   const pickMember = (id) => {
@@ -102,6 +116,15 @@ const TeamActivity = () => {
                 {u.displayName || u.userName || u.emailId}
               </option>
             ))}
+          {viewers.length > 0 && (
+            <optgroup label="View-only logins">
+              {viewers.map((v) => (
+                <option key={v.userId} value={v.userId}>
+                  {v.name} ({v.loginId})
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <div className="w-full sm:w-72">
           <Input
@@ -132,17 +155,25 @@ const TeamActivity = () => {
                 {group.items.map((item) => {
                   const ItemIcon = iconFor(item);
                   return (
-                    <li key={item.id} className="relative rounded-lg px-2 py-1.5 hover:bg-app-surface-secondary">
+                    <li key={item.id} className="relative">
                       <span className="absolute -left-[27px] top-2 flex size-5 items-center justify-center rounded-full bg-app-surface ring-1 ring-app-border">
                         <ItemIcon size={11} className="text-primary" />
                       </span>
-                      <div className="flex items-start gap-3">
-                        <p className="flex-1 text-sm">{describe(item)}</p>
-                        <span className="shrink-0 text-xs tabular-nums text-app-text-muted">
-                          {timeFormat.format(new Date(item.at))}
+                      {/* the whole line opens its details */}
+                      <button
+                        type="button"
+                        onClick={() => setOpen(item)}
+                        className="group block w-full rounded-lg px-2 py-1.5 text-left hover:bg-app-surface-secondary focus-visible:outline-2 focus-visible:outline-app-focus"
+                      >
+                        <span className="flex items-start gap-3">
+                          <span className="flex-1 text-sm text-app-text">{describe(item)}</span>
+                          <span className="shrink-0 text-xs tabular-nums text-app-text-muted">
+                            {timeFormat.format(new Date(item.at))}
+                          </span>
+                          <ChevronRight size={14} className="mt-0.5 shrink-0 text-app-text-faint opacity-0 transition group-hover:opacity-100" />
                         </span>
-                      </div>
-                      <p className="text-xs text-app-text-muted">{who(item.actor)}</p>
+                        <span className="block text-xs text-app-text-muted">{who(item.actor)}</span>
+                      </button>
                     </li>
                   );
                 })}
@@ -158,6 +189,7 @@ const TeamActivity = () => {
           )}
         </div>
       )}
+      <ActivityDetailDialog item={open} describe={describe} properties={properties} onClose={() => setOpen(null)} />
     </Card>
   );
 };
