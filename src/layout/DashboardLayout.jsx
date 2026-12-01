@@ -10,6 +10,12 @@ import Sidebar from "../components/Sidebar/Sidebar";
 import SubscriptionLock from "../components/SubscriptionLock/SubscriptionLock";
 import { useSubscriptionLock } from "../components/SubscriptionLock/useSubscriptionLock";
 import { usePageScroll } from "./usePageScroll";
+import ViewOnlyBanner from "../components/ViewOnly/ViewOnlyBanner";
+import ViewOnlyPageNotice from "../components/ViewOnly/ViewOnlyPageNotice";
+import { isHiddenForViewer } from "../components/ViewOnly/viewOnlyPages";
+import { isViewerSession } from "../utils/session";
+import { reportViewerPage } from "../utils/viewerPageReporter";
+import { useEffect } from "react";
 
 export default function DashboardLayout({ children }) {
   // an ended or paused subscription shows the renew screen in place of every page
@@ -25,6 +31,13 @@ export default function DashboardLayout({ children }) {
   const missingApp = app && !hasApp(subscription, app) ? app : null;
   // a new page opens at the top; Back returns to where it was
   const scrollRef = usePageScroll();
+  // a view-only login: a banner over every page, and the account-management pages closed
+  const viewOnly = isViewerSession();
+  const closedForViewer = viewOnly && isHiddenForViewer(page);
+  // what a view-only login looks at goes to the account's Activity (utils/viewerPageReporter.js)
+  useEffect(() => {
+    if (viewOnly) reportViewerPage(page || "dashboard", hid);
+  }, [viewOnly, page, hid]);
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -33,10 +46,13 @@ export default function DashboardLayout({ children }) {
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden scrollbar-hidden bg-app-bg transition-colors duration-200">
         <div>
           <Navbar />
+          {viewOnly && <ViewOnlyBanner />}
         </div>
 
         <div ref={scrollRef} className="flex-1 h-full overflow-y-auto overflow-x-hidden scrollbar-hidden">
-          {lock.locked && !onPlans ? (
+          {closedForViewer ? (
+            <ViewOnlyPageNotice />
+          ) : lock.locked && !onPlans ? (
             <SubscriptionLock lock={lock} />
           ) : missingApp ? (
             <FeatureLock app={missingApp} />
@@ -52,7 +68,7 @@ export default function DashboardLayout({ children }) {
 
       {/* calling balance low / used up: once a day, only for admins and people who can call;
           not while the subscription has ended - the renew screen comes first */}
-      {!lock.locked && <BalanceAlertDialog />}
+      {!lock.locked && !viewOnly && <BalanceAlertDialog />}
     </div>
   );
 }

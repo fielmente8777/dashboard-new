@@ -10,7 +10,9 @@ export const usersApi = api.injectEndpoints({
   endpoints: (build) => ({
     getTeamUsers: build.query({
       query: () => `/user/${getToken()}`,
-      transformResponse: (response) => response?.data || [],
+      // view-only logins (role "viewer") are not team members: they never appear in
+      // team lists or "Attempted by"; Team Management lists them on their own
+      transformResponse: (response) => (response?.data || []).filter((user) => user?.role !== "viewer"),
       providesTags: ["TeamUsers"],
       extraOptions: { skipAuth: true },
     }),
