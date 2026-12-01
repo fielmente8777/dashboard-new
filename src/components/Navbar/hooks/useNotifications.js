@@ -29,6 +29,34 @@ const storageKey = (ndid) => `notifications:${ndid}`;
 // how long a new notification stays in the corner before it slides away
 const TOAST_MS = 6000;
 const TOAST_TYPE = { urgent: "error", high: "warning" };
+// at most this many notification cards at once (one per kind and source); the
+// rest go into one "more" card, so a burst never covers the page
+const MAX_GROUPS = 2;
+const MORE = "more";
+
+// Opens the notifications panel (desktop) or page (phone): the navbar bell listens.
+export const OPEN_NOTIFICATIONS_EVENT = "eazotel:open-notifications";
+export const openNotifications = () => window.dispatchEvent(new Event(OPEN_NOTIFICATIONS_EVENT));
+
+// one card per kind and source: every new Exotel lead is one card, every new Meta lead another
+const groupOf = (n) => `${n.type || n.category || "other"}:${n.data?.source || ""}`;
+const isLead = (n) => n.type === "lead.created";
+
+// the card's text for a group of `count` notifications, `latest` the newest
+const describeGroup = (key, count, latest) => {
+  if (key === MORE) {
+    return {
+      title: `${count} more new ${count === 1 ? "notification" : "notifications"}`,
+      message: latest.title,
+    };
+  }
+  if (count === 1) return { title: latest.body ? latest.title : undefined, message: latest.body || latest.title };
+  if (isLead(latest)) {
+    const from = latest.data?.sourceLabel || latest.data?.source || "your sources";
+    return { title: `${count} new leads from ${from}`, message: `Latest: ${latest.body || latest.title}` };
+  }
+  return { title: latest.title, message: `${latest.body || ""}${latest.body ? " · " : ""}and ${count - 1} more` };
+};
 
 const readSaved = (ndid) => {
   try {
@@ -73,16 +101,31 @@ export const useNotifications = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const toastRef = useRef(null);
-  toastRef.current = (n) =>
+  // the cards showing now: group key -> how many notifications it holds
+  const groupsRef = useRef(new Map());
+  toastRef.current = (n) => {
+    const groups = groupsRef.current;
+    let key = groupOf(n);
+    if (!groups.has(key) && groups.size >= MAX_GROUPS) key = MORE;
+    const count = (groups.get(key) || 0) + 1;
+    groups.set(key, count);
+
+    const single = count === 1 && key !== MORE;
+    const link = single && n.link ? resolveNotificationLink({ ...n, source: "server" }, hid) : null;
     showToast({
-      title: n.body ? n.title : undefined,
-      message: n.body || n.title,
-      type: TOAST_TYPE[n.priority] || "info",
+      ...describeGroup(key, count, n),
+      groupKey: `notification:${key}`,
+      count,
+      compact: true,
+      type: key === MORE ? "info" : TOAST_TYPE[n.priority] || "info",
       duration: TOAST_MS,
-      action: n.link
-        ? { label: "View", onClick: () => navigate(resolveNotificationLink({ ...n, source: "server" }, hid)) }
-        : undefined,
+      // one notification opens what it is about; several open the bell, where they all are
+      action: link
+        ? { label: "View", onClick: () => navigate(link) }
+        : { label: "See all in notifications", onClick: openNotifications },
+      onClose: () => groups.delete(key),
     });
+  };
 
   useEffect(() => {
     if (ndid) dispatch(notificationsLoaded({ ndid, items: readSaved(ndid) }));
