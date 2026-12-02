@@ -1,4 +1,5 @@
 import { API_URLS } from "../config/env";
+import { isViewerSession } from "./session";
 import { getToken } from "./session";
 import { LEAD_ACTIONS, OPEN_AGAIN_AFTER_MS, short } from "./leadActivity.js";
 
@@ -171,7 +172,8 @@ class ActivityReporter {
     clearTimeout(this.timer);
     this.timer = null;
     const token = getToken();
-    if (this.disabled || !token || this.queue.length === 0) return;
+    // a view-only login changes nothing, so there is nothing to report
+    if (this.disabled || !token || isViewerSession() || this.queue.length === 0) return;
     const events = this.queue.splice(0, 20);
     fetch(`${API_URLS.app}/api/v1/team/activity`, {
       method: "POST",

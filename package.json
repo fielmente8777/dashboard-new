@@ -11,7 +11,9 @@
     "test:media": "node --test \"src/pages/KnowledgeBase/utils/*.test.js\" \"src/pages/Media/components/browse/*.test.js\"",
     "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\"",
     "test:bookings": "node --test \"src/pages/ReservationDesk/*.test.js\"",
-    "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\""
+    "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
+    "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
+    "test:session": "node --test \"src/utils/session.test.js\""
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",

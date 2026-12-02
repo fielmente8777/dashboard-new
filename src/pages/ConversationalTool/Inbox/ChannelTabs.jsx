@@ -1,4 +1,4 @@
-import { Bot } from "lucide-react";
+// import { Bot } from "lucide-react"; // for the Chatbot tab (hidden for now)
 import { FaInstagram, FaWhatsapp } from "react-icons/fa6";
 import { NavLink, useLocation } from "react-router-dom";
 import Icon from "../../../components/ui/Icon";
@@ -21,13 +21,16 @@ const INBOX_CHANNELS = [
     badge: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white",
     ring: "ring-pink-500/40",
   },
-  {
-    value: "chatbot",
-    label: "Chatbot",
-    icon: Bot,
-    badge: "bg-blue-600 text-white",
-    ring: "ring-blue-500/40",
-  },
+  // Chatbot is an upcoming feature: hidden from the inbox until it launches.
+  // To bring it back, uncomment this entry, the Bot import above, and set the
+  // grid below back to grid-cols-3.
+  // {
+  //   value: "chatbot",
+  //   label: "Chatbot",
+  //   icon: Bot,
+  //   badge: "bg-blue-600 text-white",
+  //   ring: "ring-blue-500/40",
+  // },
 ];
 
 // "/dashboard/client/123/channel/inbox/whatsapp" -> ".../channel/inbox"
@@ -44,7 +47,7 @@ const ChannelTabs = () => {
   const base = inboxBase(pathname);
 
   return (
-    <nav aria-label="Inbox channels" className="grid grid-cols-3 gap-1.5">
+    <nav aria-label="Inbox channels" className="grid grid-cols-2 gap-1.5">
       {INBOX_CHANNELS.map((channel) => (
         <NavLink
           key={channel.value}

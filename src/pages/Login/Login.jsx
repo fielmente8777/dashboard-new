@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import Notice from "../../components/ui/Notice";
+import { VIEWER_UNAVAILABLE_MESSAGE } from "../../utils/viewerAccess";
 import { ONBOARDING_SIGNUP_URL } from "../../config/env";
 import { ROUTES } from "../../routes/paths";
 import AuthLayout from "./components/AuthLayout";
@@ -13,6 +15,16 @@ import { useLogin } from "./hooks/useLogin";
 const Login = () => {
   const navigate = useNavigate();
   const [isForgotPassword, setIsForgotPassword] = useState(false);
+  // "Remember me": ticked = signed in for 15 days, not ticked = until the browser closes
+  const [remember, setRemember] = useState(() => localStorage.getItem("eazotel_remember_me") === "1");
+  const changeRemember = (on) => {
+    setRemember(on);
+    // the box comes back as it was left, on this browser
+    localStorage.setItem("eazotel_remember_me", on ? "1" : "0");
+  };
+  // sent back here by the route guard: a view-only login whose account came back empty
+  const [searchParams] = useSearchParams();
+  const viewerUnavailable = searchParams.get("viewer") === "unavailable";
 
   const { loginWithPassword, loginWithGoogle, handleGoogleError, isLoggingIn } =
     useLogin();
@@ -50,10 +62,13 @@ const Login = () => {
       title="Welcome back"
       subtitle="Sign in to access your account."
     >
+      {viewerUnavailable && <Notice tone="warning">{VIEWER_UNAVAILABLE_MESSAGE}</Notice>}
       <LoginForm
-        onSubmit={loginWithPassword}
+        onSubmit={(credentials) => loginWithPassword({ ...credentials, remember })}
         isSubmitting={isLoggingIn}
         onForgotPassword={() => setIsForgotPassword(true)}
+        remember={remember}
+        onRememberChange={changeRemember}
       />
 
       <div className="flex items-center gap-4">
@@ -65,7 +80,7 @@ const Login = () => {
       </div>
 
       <GoogleSignInButton
-        onSuccess={loginWithGoogle}
+        onSuccess={(response) => loginWithGoogle(response, remember)}
         onError={handleGoogleError}
       />
 

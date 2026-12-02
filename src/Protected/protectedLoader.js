@@ -9,7 +9,8 @@ import {
 import { PAGES, ROUTES, dashboardPath } from "../routes/paths";
 import handleLocalStorage from "../utils/handleLocalStorage";
 import { getCookie } from "../utils/handleCookies";
-import { clearSession } from "../utils/session";
+import { clearSession, isViewerSession } from "../utils/session";
+import { emptyAccountDestination } from "../utils/viewerRules";
 import { resolveHid } from "../utils/resolveLocation";
 
 // Runs before a protected page renders: a signed-out user never sees it, and
@@ -32,7 +33,13 @@ export const protectedLoader = async ({ request, params }) => {
   const { user, authUser, hid } = state.userProfile;
 
   // A new account has no hotel yet: send it to onboarding first.
-  if (selectNeedsOnboarding(state)) throw redirect(ROUTES.ONBOARDING_FORM);
+  // A view-only login is never new: an empty account means the dashboard can't
+  // find it, so it is signed out with an explanation instead.
+  if (selectNeedsOnboarding(state)) {
+    const isViewer = isViewerSession();
+    if (isViewer) clearSession();
+    throw redirect(emptyAccountDestination({ isViewer, onboardingPath: ROUTES.ONBOARDING_FORM }));
+  }
 
   const ndid = getUserNdid(user);
   if (ndid) localStorage.setItem("ndid", ndid);
