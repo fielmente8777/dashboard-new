@@ -93,7 +93,12 @@ const WhatsApp = () => {
   // already loaded by the chat panel; here for "last active"
   const openMessages = useGetMessagesQuery(openId, { skip: !openConversation });
 
-  useChatSocket({ hid, ndid, openConversation });
+  useChatSocket({
+    hid,
+    ndid,
+    openConversation,
+    onUnknownChat: conversationsQuery.refetch,
+  });
 
   const handleOpen = useCallback(
     (conversation) => {
@@ -192,12 +197,6 @@ const WhatsApp = () => {
     if (deleted) removeFromList([openConversation._id]);
   };
 
-  // after a reply the conversation is active again: keep it in view
-  const handleSend = useCallback(
-    () => setTab((current) => (current === "inactive" ? "active" : current)),
-    [],
-  );
-
   if (!hid || integration.isLoading || conversationsQuery.isLoading) {
     return <ChatSkeleton />;
   }
@@ -266,7 +265,6 @@ const WhatsApp = () => {
               knownLeadId={leadLinks[openConversation._id]}
               onBack={() => setPane("list")}
               onShowProfile={() => setPane("profile")}
-              onSend={handleSend}
             />
           </div>
 

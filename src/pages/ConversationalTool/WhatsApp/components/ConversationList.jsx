@@ -21,6 +21,7 @@ import ContactAvatar from "./ContactAvatar";
 import {
   CHAT_TABS,
   byLatestActivity,
+  canReply,
   formatListTime,
   getLastActivity,
   isInTab,
@@ -30,6 +31,7 @@ import {
 const ConversationRow = ({
   conversation,
   open,
+  markTemplateOnly,
   checked,
   selecting,
   onOpen,
@@ -96,6 +98,13 @@ const ConversationRow = ({
               {conversation.status.toLowerCase() === "active"
                 ? "Open"
                 : conversation.status}
+            </Badge>
+          )}
+          {/* listed as active (we wrote lately) but the guest hasn't written
+              in 24 hours: only a template can be sent */}
+          {markTemplateOnly && !canReply(conversation) && (
+            <Badge tone="amber" className="px-1.5! py-0! text-[10px]!">
+              Template only
             </Badge>
           )}
         </div>
@@ -320,6 +329,7 @@ const ConversationList = ({
               key={conversation._id}
               conversation={conversation}
               open={conversation._id === openId}
+              markTemplateOnly={tab === "active"}
               checked={checked.includes(conversation._id)}
               selecting={selecting}
               onOpen={() => onOpen(conversation)}
