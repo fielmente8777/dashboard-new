@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, KeyRound, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, KeyRound, ListPlus, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
@@ -24,7 +24,12 @@ import {
   useUpdateViewerMutation,
 } from "../../../redux/api/viewersApi";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
+import { VIEWER_LOGIN_ID_MAX, viewerLoginIdProblem, viewerNameFor } from "../../../utils/viewerRules";
+import BulkAddViewersDialog from "./BulkAddViewersDialog";
 import ViewerAccessPicker from "./ViewerAccessPicker";
+
+// gian-new: at most 10 view-only logins per client
+const MAX_VIEWERS = 10;
 
 const SIGN_IN_URL = "https://dashboard.eazotel.com";
 const MIN_PASSWORD = 8;
@@ -113,7 +118,7 @@ const CredentialsDialog = ({ result, onClose }) => {
         ))}
       </dl>
       <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-app-border! px-3 py-2 text-xs text-app-text-muted">
-        <span>They sign in at {SIGN_IN_URL}, typing the Login ID in the email box.</span>
+        <span>They sign in at {SIGN_IN_URL}, typing the Login ID in the email box. Eazotel sends nothing to it.</span>
         <CopyText text={message} label="Copy all details" />
       </div>
     </Dialog>
@@ -139,11 +144,17 @@ const CreateViewerDialog = ({ open, onClose, onCreated, properties, areas }) => 
     onClose();
   };
 
-  const ready = name.trim().length >= 2 && passwordReady(password) && (!limit || isAccessComplete(access));
+  // a Login ID typed by hand (an email or name.hotel); the suggestion is used when none is typed
+  const idProblem = loginId.trim() ? viewerLoginIdProblem(loginId) : null;
+  const ready =
+    (name.trim().length >= 2 || (loginId.trim() && !idProblem)) &&
+    !idProblem &&
+    passwordReady(password) &&
+    (!limit || isAccessComplete(access));
 
   const submit = async () => {
     const body = {
-      name: name.trim(),
+      ...(name.trim() && { name: name.trim() }),
       ...(loginId.trim() && { loginId: loginId.trim() }),
       ...(typedPassword(password) && { password: typedPassword(password) }),
       ...(limit && { access }),
@@ -175,20 +186,24 @@ const CreateViewerDialog = ({ open, onClose, onCreated, properties, areas }) => 
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Who will use it" hint="A company or person, e.g. Spectra">
+          <Field label="Who will use it" hint="A company or person. Left empty, made from the Login ID.">
             <Input
               value={name}
               maxLength={60}
-              placeholder="Spectra"
+              placeholder={loginId.trim() ? viewerNameFor(loginId) : "Spectra"}
               onChange={(e) => setName(e.target.value)}
               onBlur={() => name.trim().length >= 2 && !loginId && suggest(name.trim())}
             />
           </Field>
-          <Field label="Login ID" hint="Two words joined by a dot. Left empty, one is made.">
+          <Field
+            label="Login ID"
+            hint="Their email (name@company.com) or two words joined by a dot. Left empty, one is made."
+            error={idProblem || ""}
+          >
             <Input
               value={loginId || suggestion.data || ""}
-              maxLength={40}
-              placeholder="spectra.yourhotel"
+              maxLength={VIEWER_LOGIN_ID_MAX}
+              placeholder="name@company.com"
               onChange={(e) => setLoginId(e.target.value.toLowerCase().replace(/\s+/g, ""))}
             />
           </Field>
@@ -288,7 +303,7 @@ const ViewerLogins = () => {
   const run = useApiAction();
   const { confirm } = useConfirm();
   const page = useGetViewersQuery();
-  const [dialog, setDialog] = useState(null); // { kind: "create" | "access" | "password", viewer? }
+  const [dialog, setDialog] = useState(null); // { kind: "create" | "bulk" | "access" | "password", viewer? }
   const [shown, setShown] = useState(null); // { viewer, password } to share
   const [updateViewer] = useUpdateViewerMutation();
   const [removeViewer] = useRemoveViewerMutation();
@@ -363,9 +378,19 @@ const ViewerLogins = () => {
       title="View-only logins"
       description="Sign-ins for people outside the hotel (an agency, an auditor). Choose what each one sees. They can export leads with your code, but change nothing and get no notifications. What they do shows in Activity."
       actions={
-        <Button icon={Plus} onClick={() => setDialog({ kind: "create" })}>
-          Make a view-only login
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            icon={ListPlus}
+            disabled={viewers.length >= MAX_VIEWERS}
+            onClick={() => setDialog({ kind: "bulk" })}
+          >
+            Make several
+          </Button>
+          <Button icon={Plus} disabled={viewers.length >= MAX_VIEWERS} onClick={() => setDialog({ kind: "create" })}>
+            Make a view-only login
+          </Button>
+        </div>
       }
     >
       {page.isError ? (
@@ -390,6 +415,13 @@ const ViewerLogins = () => {
         areas={areas}
         onClose={() => setDialog(null)}
         onCreated={setShown}
+      />
+      <BulkAddViewersDialog
+        open={dialog?.kind === "bulk"}
+        properties={properties}
+        areas={areas}
+        room={MAX_VIEWERS - viewers.length}
+        onClose={() => setDialog(null)}
       />
       {dialog?.kind === "access" && (
         <AccessDialog viewer={dialog.viewer} properties={properties} areas={areas} onClose={() => setDialog(null)} />
