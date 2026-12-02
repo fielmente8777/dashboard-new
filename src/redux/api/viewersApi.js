@@ -39,6 +39,17 @@ export const viewersApi = api.injectEndpoints({
       extraOptions: APP,
     }),
 
+    // "Add several": { viewers: [{ name?, loginId?, password? }], access?, checkOnly? } ->
+    // { rejected, problems: [{ row, field, message }], created: [{ row, viewer, password }],
+    //   failed: [{ row, loginId, code, message }] }. Every row is checked first; when any has a
+    // problem nothing is made. Rows count from 0, in the order sent.
+    addViewers: build.mutation({
+      query: (body) => ({ url: "/api/v1/viewers/bulk", method: "POST", body }),
+      transformResponse: data,
+      invalidatesTags: (result) => (result && !result.rejected && result.created?.length ? ["Viewers", "TeamActivity"] : []),
+      extraOptions: APP,
+    }),
+
     // { id, password? } -> { viewer, password }; open sessions of that login end
     resetViewerPassword: build.mutation({
       query: ({ id, password }) => ({
@@ -72,6 +83,7 @@ export const {
   useGetViewersQuery,
   useLazySuggestViewerLoginIdQuery,
   useCreateViewerMutation,
+  useAddViewersMutation,
   useResetViewerPasswordMutation,
   useUpdateViewerMutation,
   useRemoveViewerMutation,
