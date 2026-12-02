@@ -24,18 +24,24 @@ export const getLastActivity = (conversation) =>
 
 // WhatsApp only allows free-form replies for 24 hours after the last
 // message; after that only an approved template can be sent.
+// No date (the guest never wrote) = closed.
 export const isWindowClosed = (date) => {
+  if (!date) return true;
   const time = new Date(date).getTime();
   return Number.isNaN(time) || Date.now() - time >= DAY;
 };
 
 // --- the 24-hour reply window ---
-// It runs from the GUEST's last message (our replies don't extend it). gian
-// saves that as `lastInboundAt`; chats from before it fall back to the last
-// message when the guest sent it, then to the last activity.
+// It runs from the GUEST's last message only. Our own messages (replies,
+// templates, broadcasts, the AI) never open or extend it, so a chat the
+// guest never wrote in has no window and is "inactive".
+// Same rule as the server (gian: ReplyWindows.openedAt): `lastInboundAt`, set
+// on every incoming message; for older chats, the last message if the guest
+// sent it. `openedAt` is what the server's reply-windows list sends.
 export const WINDOW_MS = DAY;
-// The newer of the two wins: a message that arrives live updates last_message
-// before the list is reloaded with the new `lastInboundAt`.
+// The newest wins: a message that arrives live updates the cached chat
+// before the list is reloaded from the server.
+// -> ISO time of the guest's last message, or null when the guest never wrote
 export const getWindowStart = (conversation) => {
   const times = [
     conversation?.lastInboundAt,
@@ -46,15 +52,14 @@ export const getWindowStart = (conversation) => {
   ]
     .map((value) => (value ? new Date(value).getTime() : NaN))
     .filter((time) => !Number.isNaN(time));
-  return times.length
-    ? new Date(Math.max(...times)).toISOString()
-    : getLastActivity(conversation || {});
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
 };
 
-// ms until the window closes (negative once it has closed), or null if unknown
+// ms until the window closes (negative once it has closed), or null when the
+// guest never wrote
 export const getWindowLeft = (conversation, now = Date.now()) => {
-  const start = new Date(getWindowStart(conversation)).getTime();
-  return Number.isNaN(start) ? null : start + WINDOW_MS - now;
+  const start = getWindowStart(conversation);
+  return start ? new Date(start).getTime() + WINDOW_MS - now : null;
 };
 
 // 3h 12m / 45m / under a minute
@@ -89,18 +94,31 @@ export const getConversationAssignee = (conversation) =>
 export const isConverted = (conversation) =>
   conversation.status?.toLowerCase() === "converted";
 
+// Two different questions:
+// - can we write freely?  canReply: only while the GUEST's 24-hour window is
+//   open (getWindowStart). Otherwise only a template can be sent.
+// - which tab?  "active" when anything happened in the last 24 hours, the
+//   guest's message OR ours (a lead notification, a template, a broadcast),
+//   so a chat we just messaged is easy to find. Such a chat can still be
+//   template-only: the list marks it.
+export const canReply = (conversation) =>
+  !isWindowClosed(getWindowStart(conversation));
+
+const isRecentlyActive = (conversation) =>
+  canReply(conversation) || !isWindowClosed(getLastActivity(conversation));
+
 // the tab a conversation is listed under
 export const getConversationTab = (conversation) => {
   if (isConverted(conversation)) return "converted";
-  return isWindowClosed(getWindowStart(conversation)) ? "inactive" : "active";
+  return isRecentlyActive(conversation) ? "active" : "inactive";
 };
 
 // A conversation is in "converted" when its stage says so, and in "active" or
-// "inactive" by the 24 hour rule (a converted one is in one of those too).
+// "inactive" by the rule above (a converted one is in one of those too).
 export const isInTab = (conversation, tab) => {
   if (tab === "converted") return isConverted(conversation);
-  const closed = isWindowClosed(getWindowStart(conversation));
-  return tab === "inactive" ? closed : !closed;
+  const active = isRecentlyActive(conversation);
+  return tab === "inactive" ? !active : active;
 };
 
 export const byLatestActivity = (a, b) =>
