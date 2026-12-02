@@ -19,6 +19,7 @@ import Tabs from "../../components/ui/Tabs";
 import BulkAddMembersDialog from "./components/BulkAddMembersDialog";
 import TeamActivity from "./components/TeamActivity";
 import TeamTable from "./components/TeamTable";
+import ViewerLogins from "./components/ViewerLogins";
 import { useTeamMembers } from "./hooks/useTeamMembers";
 import UserFormDialog from "./UserFormDialog";
 
@@ -74,6 +75,7 @@ const Usermanagement = () => {
       {view === "activity" && canManage ? (
         <TeamActivity />
       ) : (
+        <>
         <Card
           title="Team members"
           description="People who can sign in to this dashboard and what they can use at each location."
@@ -121,6 +123,9 @@ const Usermanagement = () => {
             />
           )}
         </Card>
+        {/* owners and admins: read-only sign-ins for people outside the hotel (e.g. their agency) */}
+        {canManage && <ViewerLogins />}
+        </>
       )}
 
       {canManage && (

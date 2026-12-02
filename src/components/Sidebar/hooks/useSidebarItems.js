@@ -4,6 +4,8 @@ import { appForPath, hasApp } from "../../../config/entitlements";
 import { SidebarData } from "../../../data/SideBarData";
 import { accessScopeMap } from "../../../pages/UserMgmt/userAccess";
 import { selectHid } from "../../../redux/slice/UserSlice";
+import { isHiddenForViewer } from "../../ViewOnly/viewOnlyPages";
+import { isViewerSession } from "../../../utils/session";
 
 // The sidebar entries the signed-in user is allowed to see.
 // Admins see every entry (sub-links follow the subscription's app access);
@@ -39,7 +41,9 @@ export const useSidebarItems = () => {
       return Boolean(locationScope?.[accessScopeMap[subLink.key]]);
     };
 
-    const paidFor = (link) => hasApp(subscription, appForPath(link));
+    // a view-only login: no account-management pages (components/ViewOnly/viewOnlyPages.js)
+    const viewOnly = isViewerSession();
+    const paidFor = (link) => hasApp(subscription, appForPath(link)) && !(viewOnly && isHiddenForViewer(link));
 
     return SidebarData.filter(canSeeItem)
       // a group is judged by its sub-links (Leads may keep "Meta" without Lead Management)

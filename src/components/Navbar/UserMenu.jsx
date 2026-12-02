@@ -1,3 +1,4 @@
+import { isViewerSession } from "../../utils/session";
 import {
   CreditCard,
   LogOut,
@@ -35,8 +36,10 @@ const UserMenu = () => {
 
   const name = authUser?.userName || hotel?.Profile?.hotelName || "";
   const initial = name.charAt(0).toUpperCase();
-  const role =
-    authUser?.role === "owner"
+  const viewOnly = isViewerSession();
+  const role = viewOnly
+    ? "View only"
+    : authUser?.role === "owner"
       ? "Owner"
       : authUser?.isAdmin
         ? "Admin"
@@ -122,15 +125,17 @@ const UserMenu = () => {
             <span className="ml-auto text-[11px] font-normal text-app-text-muted">Apps &amp; services</span>
           </button>
 
-          <Link
-            role="menuitem"
-            to={dashboardPath(PAGES.SETTINGS)}
-            onClick={() => setIsOpen(false)}
-            className={itemClassName}
-          >
-            <Icon icon={Settings} className="text-app-text-muted" />
-            Settings
-          </Link>
+          {!viewOnly && (
+            <Link
+              role="menuitem"
+              to={dashboardPath(PAGES.SETTINGS)}
+              onClick={() => setIsOpen(false)}
+              className={itemClassName}
+            >
+              <Icon icon={Settings} className="text-app-text-muted" />
+              Settings
+            </Link>
+          )}
           <button
             type="button"
             role="menuitem"
