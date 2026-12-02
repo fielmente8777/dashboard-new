@@ -1,5 +1,9 @@
-// Set a cookie with expiration in seconds
+// Set a cookie. options: { seconds } | { days } | { session: true } (gone when the browser closes)
 export const setCookie = (name, value, options = { days: 1 }) => {
+  if (options.session) {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/`;
+    return;
+  }
   let expires;
 
   if (options.seconds) {

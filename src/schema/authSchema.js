@@ -6,8 +6,20 @@ const email = z
   .min(1, "Email is required")
   .email("Enter a valid email address");
 
+// A view-only Login ID (e.g. spectra.northwellness) has no "@": it signs in
+// through gian-new instead of the email sign-in (see useLogin, utils/viewerRules.js).
+import { VIEWER_LOGIN_ID } from "../utils/viewerRules";
+export { VIEWER_LOGIN_ID };
+
 export const loginSchema = z.object({
-  email,
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email or Login ID is required")
+    .refine(
+      (value) => VIEWER_LOGIN_ID.test(value) || z.string().email().safeParse(value).success,
+      "Enter a valid email address or Login ID",
+    ),
   password: z.string().min(1, "Password is required"),
 });
 
