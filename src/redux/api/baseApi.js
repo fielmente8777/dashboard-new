@@ -1,7 +1,8 @@
 import { ROUTES } from "../../routes/paths";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { API_URLS } from "../../config/env";
-import { clearSession, getToken } from "../../utils/session";
+import { clearSession, getToken, isViewerSession } from "../../utils/session";
+import { viewerUrl } from "../../utils/viewerAccess";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../../utils/aiCreditsEvents";
 
 const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
@@ -12,18 +13,25 @@ const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
 const baseQuery = async (args, api, extraOptions = {}) => {
   const { service = "core", skipAuth = false } = extraOptions;
   const request = typeof args === "string" ? { url: args } : args;
+  // a view-only login reads nexon and gian only through gian-new's read-only gateway
+  const viewer = isViewerSession() && !(skipAuth && service === "app");
 
   const headers = new Headers(request.headers);
-  const token = skipAuth ? null : getToken();
-  if (token && !headers.has("Authorization")) {
+  const token = skipAuth && !viewer ? null : getToken();
+  if (viewer) {
+    // the view-only token is the only one this browser has; the gateway swaps it
+    headers.set("Authorization", `Bearer ${token}`);
+  } else if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const result = await rawBaseQuery(
-    { ...request, url: `${API_URLS[service]}${request.url}`, headers },
-    api,
-    extraOptions,
-  );
+  const url = viewer ? viewerUrl(service, request.url) : `${API_URLS[service]}${request.url}`;
+  if (!url) {
+    // a backend the gateway does not serve (billing, team, GRM ...): answered here
+    return { error: { status: 403, data: { error: { code: "VIEW_ONLY", message: VIEW_ONLY_MESSAGE } } } };
+  }
+
+  const result = await rawBaseQuery({ ...request, url, headers }, api, extraOptions);
 
   // An AI request stopped by the credit wallet: tell the user once (with a
   // recharge link) and refresh the wallet / AI status everywhere.
@@ -40,6 +48,8 @@ const baseQuery = async (args, api, extraOptions = {}) => {
 
   return result;
 };
+
+export const VIEW_ONLY_MESSAGE = "This login can only view. Ask the account owner to make changes.";
 
 export const baseApi = createApi({
   reducerPath: "api",
@@ -74,7 +84,13 @@ export const getApiErrorMessage = (error, fallback = "Something went wrong") => 
   }
   const data = error?.data;
   // the Node APIs answer { error, details? }, the core API { Message }
-  const nodeError = typeof data?.error === "string" ? data.error : "";
+  const nodeError =
+    typeof data?.error === "string"
+      ? data.error
+      : // gian-new answers { success: false, error: { code, message } }
+        typeof data?.error?.message === "string"
+        ? data.error.message
+        : "";
   const details = readableDetails(data?.details);
   if (nodeError && details) return `${nodeError}: ${details}`;
   return (

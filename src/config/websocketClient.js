@@ -1,3 +1,6 @@
+import { isViewerSession } from "../utils/session";
+
+// A view-only login gets no live updates or notifications: no socket is opened.
 class WebSocketClient {
   socket = null;
   reconnectInterval = 3000;
@@ -10,6 +13,7 @@ class WebSocketClient {
   // onOpen (optional) runs on every connect, reconnects included: the place
   // to (re)send subscriptions, since send() drops messages while closed.
   connect(onMessage, onOpen) {
+    if (isViewerSession()) return;
     this.socket = new WebSocket(this.url);
 
     this.socket.onopen = () => {
