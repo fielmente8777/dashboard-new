@@ -6,7 +6,7 @@ import {
   useLoginMutation,
   useViewerLoginMutation,
 } from "../../../redux/api/authApi";
-import { isViewerLoginId } from "../../../utils/viewerRules";
+import { isViewerLoginId, shouldTryViewerAfter } from "../../../utils/viewerRules";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { clearSession, setSession, setViewerSession } from "../../../utils/session";
 
@@ -22,24 +22,33 @@ export const useLogin = () => {
   const [googleLogin, { isLoading: isGoogleLoggingIn }] =
     useGoogleLoginMutation();
 
-  // a Login ID without "@" (spectra.northwellness): a view-only login, signed in by gian-new
-  const loginAsViewer = async ({ email, password, remember }) => {
+  // A view-only login, signed in by gian-new: a short Login ID (spectra.northwellness), or an
+  // email Login ID after the normal sign-in said no (`quiet`). Quiet: a plain "wrong ID or
+  // password" (or a busy/unreachable gian-new) is not shown, the caller shows its own message.
+  // Returns true when it handled the sign-in (signed in, or showed a view-only error).
+  const loginAsViewer = async ({ email, password, remember }, { quiet = false } = {}) => {
     try {
       const data = await viewerLogin({ loginId: email.trim(), password }).unwrap();
       if (!data?.token) {
-        showToast({ message: LOGIN_FAILED, type: "error" });
-        return;
+        if (!quiet) showToast({ message: LOGIN_FAILED, type: "error" });
+        return !quiet;
       }
       // nothing of an earlier sign-in may stay behind in this browser
       clearSession();
       setViewerSession(data.token, data.viewer, data.expiresAt, Boolean(remember));
       showToast({ message: "Signed in with view-only access", type: "success" });
       navigate(ROUTES.ROOT);
+      return true;
     } catch (error) {
+      const code = error?.data?.error?.code;
+      const plainFailure =
+        !code || code === "VIEWER_LOGIN_FAILED" || error?.status === 429 || error?.status === 404 || error?.status === "FETCH_ERROR";
+      if (quiet && plainFailure) return false;
       showToast({
         message: getApiErrorMessage(error, "Wrong login ID or password"),
         type: "error",
       });
+      return true;
     }
   };
 
@@ -47,11 +56,17 @@ export const useLogin = () => {
     if (isViewerLoginId(credentials.email)) {
       return loginAsViewer(credentials);
     }
+    // An email may also be a view-only Login ID (name@company.com). gian-new never lets one be
+    // a real account too, so it is tried only when the normal sign-in says no.
+    const failed = async (message) => {
+      if (shouldTryViewerAfter(credentials.email) && (await loginAsViewer(credentials, { quiet: true }))) return;
+      showToast({ message, type: "error" });
+    };
     try {
       const { remember, ...form } = credentials;
       const data = await login(form).unwrap();
       if (!data?.Status || !data?.Token) {
-        showToast({ message: LOGIN_FAILED, type: "error" });
+        await failed(LOGIN_FAILED);
         return;
       }
 
@@ -62,10 +77,7 @@ export const useLogin = () => {
       });
       navigate(ROUTES.ROOT);
     } catch (error) {
-      showToast({
-        message: getApiErrorMessage(error, LOGIN_FAILED),
-        type: "error",
-      });
+      await failed(getApiErrorMessage(error, LOGIN_FAILED));
     }
   };
 
