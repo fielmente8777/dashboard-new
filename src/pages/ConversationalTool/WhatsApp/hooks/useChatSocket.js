@@ -17,21 +17,31 @@ const sameMessage = (a, b) =>
 // One socket is opened for the life of the page. The handler reads the
 // latest props through a ref, so the socket is never reopened when they
 // change (reopening would drop whatever arrives in between).
-export const useChatSocket = ({ hid, ndid, openConversation }) => {
+// `onUnknownChat()` reloads the conversation list; called (at most every 10 s)
+// when a message arrives for a chat that isn't in it.
+export const useChatSocket = ({ hid, ndid, openConversation, onUnknownChat }) => {
   const cache = useChatCache(hid);
   const playSound = useNotificationSound("/notification-sound/Sound1.mp3");
   const [markRead] = useMarkConversationReadMutation();
 
   const latest = useRef();
-  latest.current = { ndid, openConversation, cache, playSound, markRead };
+  latest.current = { ndid, openConversation, cache, playSound, markRead, onUnknownChat };
+  const lastReload = useRef(0);
 
   useEffect(() => {
     const client = new WebSocketClient(WS_BASE_URL);
 
     client.connect(({ event, data }) => {
-      const { ndid, openConversation, cache, playSound, markRead } =
+      const { ndid, openConversation, cache, playSound, markRead, onUnknownChat } =
         latest.current;
       if (!data) return;
+
+      // a burst of messages for unknown chats reloads the list once
+      const reloadList = () => {
+        if (Date.now() - lastReload.current < 10_000) return;
+        lastReload.current = Date.now();
+        onUnknownChat?.();
+      };
 
       const appendToOpenChat = (message) =>
         cache.patchMessages(openConversation._id, (messages) => {
@@ -52,6 +62,8 @@ export const useChatSocket = ({ hid, ndid, openConversation }) => {
               name: data.name,
               profile_image: data.profile_image,
               last_message: data.last_message,
+              // the guest wrote first: the 24-hour window is open
+              lastInboundAt: data.lastInboundAt || new Date().toISOString(),
               status: data.status,
               unread_count: 0,
               updatedAt: new Date().toISOString(),
@@ -68,24 +80,34 @@ export const useChatSocket = ({ hid, ndid, openConversation }) => {
           const isOpen =
             openConversation && samePhone(data.from, openConversation.phone);
           const time = data.createdAt || new Date().toISOString();
+          let missing = false;
 
           cache.patchConversations((conversations) => {
             const conversation = conversations.find((item) =>
               samePhone(item.phone, data.from),
             );
-            if (!conversation) return;
+            if (!conversation) {
+              // not in the list yet (e.g. its "new conversation" event was
+              // missed): load the list again so the chat shows up
+              missing = true;
+              return;
+            }
 
             conversation.last_message = {
               text: data.body || data.text,
-              sender: data.sender,
+              sender: "contact",
               created_at: time,
               updated_at: data.updatedAt || time,
             };
+            // an incoming message (re)opens the 24-hour window: "Active"
+            conversation.lastInboundAt = time;
             conversation.updatedAt = time;
             if (!isOpen) {
               conversation.unread_count = (conversation.unread_count || 0) + 1;
             }
           });
+
+          if (missing) reloadList();
 
           if (isOpen) {
             appendToOpenChat(data);
