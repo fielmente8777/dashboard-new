@@ -2,7 +2,7 @@ import { ArrowRight, Building2, Check, CircleCheck, Headphones, Home, Sparkles, 
 import { appIcon, effectiveMonthly, limitText, purchasable, SUPPORT_LABELS } from "../billingText";
 import { rupees } from "../../../redux/api/billingApi";
 
-const SALES_WHATSAPP_URL = "https://wa.me/919501868775?text=Hi%20Eazotel%2C%20I%27d%20like%20to%20talk%20about%20the%20Enterprise%20plan";
+const SALES_WHATSAPP_URL = "https://wa.me/15558476687?text=Hi%20Eazotel%2C%20I%27d%20like%20to%20talk%20about%20the%20Enterprise%20plan";
 
 // One plan to choose. The price shown is per month after the chosen cycle's discount.
 export default function PlanCard({ plan, apps, cycle, selected, current, onSelect }) {
