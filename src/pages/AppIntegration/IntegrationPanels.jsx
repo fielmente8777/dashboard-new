@@ -20,7 +20,6 @@ import { ErrorState, Skeleton } from "../../components/ui/States";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useTenant } from "../../hooks/useTenant";
 import { useGetCallAnalyticsQuery } from "../../redux/api/callsApi";
-import { useGetAdsAccountsQuery } from "../../redux/api/googleAdsApi";
 import { useRefreshExotelOverviewMutation } from "../../redux/api/integrationsApi";
 import { useSyncGbpLocationsMutation } from "../../redux/api/gbpApi";
 import { useGetMetaLeadsTotalQuery } from "../../redux/api/metaApi";
@@ -355,45 +354,87 @@ export const WhatsAppPanel = ({ app, integrations }) => {
 
 const DAY = 86_400_000;
 
+// newest successful sync of the hotel's accounts
+const newestSync = (accounts) =>
+  (accounts || []).map((a) => a.lastSyncedAt).filter(Boolean).sort().pop() || null;
+
 export const GoogleAdsPanel = ({ app, integrations }) => {
-  const accounts = useGetAdsAccountsQuery(undefined);
-  const lastSync = integrations.integrationStatus?.googleAdsInsight?.lastSyncTime;
-  const list = accounts.data || [];
+  const status = integrations.googleAdsStatus;
+  const list = status?.data?.accounts || [];
+  const connections = status?.data?.connections || [];
+  const canManage = Boolean(status?.data?.canManage);
+  const lastSync = newestSync(list);
   const syncAge = lastSync ? (Date.now() - new Date(lastSync).getTime()) / DAY : null;
+  const failing = list.find((a) => a.lastSync?.status === "failed");
+  const broken = connections.find((c) => c.status === "broken" || c.lastErrorCode);
 
   const checks = [
-    accounts.isError
-      ? { id: "accounts", label: "Ads accounts", status: "error", detail: "Google did not return your Ads accounts. Reconnect Google Ads." }
+    status?.isError
+      ? { id: "accounts", label: "Ads accounts", status: "error", detail: "Couldn't load your Google Ads accounts. Try again in a minute." }
       : list.length
-        ? { id: "accounts", label: "Ads accounts", status: "ok", detail: `${list.length} account${list.length > 1 ? "s" : ""} synced.` }
-        : { id: "accounts", label: "Ads accounts", status: "warn", detail: "No accounts synced yet. Open Google Ads insights and sync once." },
-    syncAge === null
-      ? { id: "sync", label: "Last sync", status: "warn", detail: "Never synced." }
-      : {
-          id: "sync",
-          label: "Last sync",
-          status: syncAge > 3 ? "warn" : "ok",
-          detail: `${formatDate(lastSync, true)}${syncAge > 3 ? " — numbers may be out of date. Sync again." : "."}`,
-        },
+        ? { id: "accounts", label: "Ads accounts", status: "ok", detail: `${list.length} account${list.length > 1 ? "s" : ""} linked to this hotel.` }
+        : {
+            id: "accounts",
+            label: "Ads accounts",
+            status: "warn",
+            detail: connections.length
+              ? "You're signed in with Google but haven't picked an account yet."
+              : "No account linked yet. Connect your Google login, or ask your Eazotel account manager to link the account Eazotel runs.",
+          },
+    failing
+      ? { id: "sync", label: "Last sync", status: "error", detail: failing.lastSync.error || "The last sync failed." }
+      : syncAge === null
+        ? { id: "sync", label: "Last sync", status: "warn", detail: "Not synced yet. The first sync starts by itself after linking." }
+        : {
+            id: "sync",
+            label: "Last sync",
+            status: syncAge > 3 ? "warn" : "ok",
+            detail: `${formatDate(lastSync, true)}${syncAge > 3 ? " — numbers may be out of date. Sync again." : ". Synced every day."}`,
+          },
+    ...(broken ? [{ id: "signin", label: "Google sign-in", status: "warn", detail: broken.lastError || "Connect Google Ads again." }] : []),
   ];
   const openInsights = (
     <Link to={dashboardPath(app.openPage)}>
-      <Button size="sm" variant="secondary">Sync</Button>
+      <Button size="sm" variant="secondary">Open</Button>
     </Link>
   );
 
   return (
     <div className="space-y-5">
-      <HealthCard checks={checks} loading={accounts.isLoading} actions={{ accounts: openInsights, sync: openInsights }} />
+      <HealthCard checks={checks} loading={status?.isLoading} actions={{ accounts: openInsights, sync: openInsights }} />
       {list.length > 0 && (
-        <Card title="Accounts">
+        <Card title="Linked accounts">
           <ul className="divide-y divide-app-border!">
             {list.map((account) => (
-              <li key={account.clientCustomerId || account.googleAccountId} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className="min-w-0 truncate text-sm font-medium text-app-text">
-                  {account.accountName || account.clientCustomerId}
+              <li key={account.clientCustomerId} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-app-text">{account.accountName || account.clientCustomerId}</span>
+                  <span className="block text-xs text-app-text-muted">
+                    {account.source === "agency" ? "Linked by Eazotel" : "Linked by you"}
+                    {account.lastSyncedAt ? ` · synced ${formatDate(account.lastSyncedAt, true)}` : ""}
+                  </span>
                 </span>
                 <span className="shrink-0 font-mono text-xs text-app-text-muted">{account.clientCustomerId}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {canManage && connections.length > 0 && (
+        <Card title="Your Google sign-ins">
+          <ul className="divide-y divide-app-border!">
+            {connections.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-app-text">{c.googleEmail || "Google login"}</span>
+                  <span className="block text-xs text-app-text-muted">
+                    {c.accountCount} Google Ads account{c.accountCount === 1 ? "" : "s"} reachable
+                    {c.lastError ? ` · ${c.lastError}` : ""}
+                  </span>
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => integrations.chooseGoogleAdsAccounts(c.id)}>
+                  Choose accounts
+                </Button>
               </li>
             ))}
           </ul>

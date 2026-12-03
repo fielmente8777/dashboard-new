@@ -35,14 +35,7 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE_OPEN,
     }),
 
-    // ndid -> { googleAuthUrl }
-    startGoogleAdsAuth: build.mutation({
-      query: (ndid) => ({
-        url: "/api/v1/google-ads/auth/google/start",
-        params: { ndid },
-      }),
-      extraOptions: NODE_OPEN,
-    }),
+    // Google Ads connects through gian-new now: googleAdsApi.startGoogleAdsConnect
 
     // hid -> { url } - Google's consent page; afterwards gian sends the user
     // back to /integrations?gmail=connected|cancelled
@@ -122,7 +115,6 @@ export const integrationsApi = api.injectEndpoints({
 export const {
   useGetIntegrationStatusQuery,
   useConnectMetaLeadMutation,
-  useStartGoogleAdsAuthMutation,
   useStartGmailAuthMutation,
   useDisconnectIntegrationMutation,
   useConnectExotelMutation,

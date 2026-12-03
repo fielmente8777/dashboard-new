@@ -15,8 +15,13 @@ import {
   useGetAnalyticsStatusMutation,
   useGetExotelOverviewQuery,
   useStartGmailAuthMutation,
-  useStartGoogleAdsAuthMutation,
 } from "../../redux/api/integrationsApi";
+import {
+  useDisconnectGoogleAdsConnectionMutation,
+  useGetGoogleAdsStatusQuery,
+  useStartGoogleAdsConnectMutation,
+} from "../../redux/api/googleAdsApi";
+import GoogleAdsAccountsDialog from "./GoogleAdsAccountsDialog";
 import { useGetWhatsAppAccountQuery } from "../../redux/api/whatsappApi";
 import { useWhatsAppSignup } from "../../hooks/useWhatsAppSignup";
 import { useWhatsAppDisconnect } from "../../hooks/useWhatsAppDisconnect";
@@ -71,7 +76,11 @@ export const useIntegrations = () => {
   const [getGaProperties] = useLazyGetAnalyticsPropertiesQuery();
   const [disconnectGa] = useDisconnectAnalyticsMutation();
   const [connectMetaLead] = useConnectMetaLeadMutation();
-  const [startGoogleAdsAuth] = useStartGoogleAdsAuthMutation();
+  const [startGoogleAdsConnect] = useStartGoogleAdsConnectMutation();
+  const [disconnectGoogleAds] = useDisconnectGoogleAdsConnectionMutation();
+  const googleAdsStatus = useGetGoogleAdsStatusQuery();
+  // the Google Ads account picker: { connectionId, problem } after a hotel signs in with Google
+  const [googleAdsPick, setGoogleAdsPick] = useState(null);
   const [startGmailAuth] = useStartGmailAuthMutation();
   const [disconnectIntegration] = useDisconnectIntegrationMutation();
   const [startGbpAuth] = useStartGbpAuthMutation();
@@ -202,6 +211,33 @@ export const useIntegrations = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gmailResult]);
 
+  // gian-new sends the user back from Google with
+  // ?googleAds=connected&connection=<id>[&problem=…] | cancelled | expired | failed | agency_login
+  const googleAdsResult = searchParams.get("googleAds");
+  useEffect(() => {
+    if (!googleAdsResult) return;
+    const connection = searchParams.get("connection");
+    const messages = {
+      cancelled: { message: "Google Ads was not connected: the Google sign-in was cancelled.", type: "error" },
+      expired: { message: "The Google sign-in took too long. Click Connect again.", type: "error" },
+      agency_login: {
+        message:
+          "That's Eazotel's own Google login, which can't be connected to one hotel. Sign in with your hotel's Google account, or ask your Eazotel account manager to link your Google Ads.",
+        type: "error",
+      },
+      failed: { message: "Google Ads could not be connected. Please try again, or contact Eazotel support.", type: "error" },
+    };
+    if (googleAdsResult === "connected" && connection) {
+      setGoogleAdsPick({ connectionId: connection, problem: searchParams.get("problem") });
+    } else {
+      showToast(messages[googleAdsResult] || messages.failed);
+    }
+    const next = new URLSearchParams(searchParams);
+    ["googleAds", "connection", "problem"].forEach((k) => next.delete(k));
+    navigate({ search: next.toString() }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleAdsResult]);
+
   // Google can also send the user back here with ?ga_connected=true&email=…
   const gaParam = searchParams.get("ga_connected") === "true" && searchParams.get("email");
   useEffect(() => {
@@ -254,12 +290,17 @@ export const useIntegrations = () => {
             (r) => r?.result?.docs?.authUrl,
             app.name,
           );
-        case "googleadsinsights":
-          return await openInNewTab(
-            () => startGoogleAdsAuth(tenant().ndid).unwrap(),
-            (r) => r?.googleAuthUrl,
-            app.name,
-          );
+        case "googleadsinsights": {
+          // same tab: Google sends the user back to this page to pick the accounts
+          try {
+            const data = await startGoogleAdsConnect({ hid: tenant().hid || undefined }).unwrap();
+            if (!data?.url) throw new Error();
+            window.location.href = data.url;
+          } catch (error) {
+            showToast({ message: errorText(error, "Could not start connecting Google Ads."), type: "error" });
+          }
+          return;
+        }
         case "gmail": {
           const data = await startGmailAuth(tenant().hid).unwrap();
           if (!data?.url) throw new Error();
@@ -323,6 +364,14 @@ export const useIntegrations = () => {
         // every Google account this login connected
         const accounts = [...new Set(gbpLocations.map((l) => l.googleAccountId).filter(Boolean))];
         await Promise.all(accounts.map((id) => disconnectGbp(id).unwrap()));
+      } else if (app.id === "googleadsinsights") {
+        // the hotel's own Google sign-ins; accounts Eazotel linked stay until Eazotel removes them
+        const own = googleAdsStatus.data?.connections || [];
+        if (!own.length) {
+          throw new Error("Eazotel manages your Google Ads accounts. Ask your Eazotel account manager to remove them.");
+        }
+        for (const c of own) await disconnectGoogleAds(c.id).unwrap();
+        await checkIntegrationStatus();
       } else if (app.id === "google_analytics") {
         await disconnectGa(tenant().hid).unwrap();
         setIsGaConnected(false);
@@ -348,6 +397,14 @@ export const useIntegrations = () => {
 
   const dialogs = (
     <>
+      {googleAdsPick && (
+        <GoogleAdsAccountsDialog
+          connectionId={googleAdsPick.connectionId}
+          problem={googleAdsPick.problem}
+          onClose={() => setGoogleAdsPick(null)}
+          onLinked={refresh}
+        />
+      )}
       <ExotelDialog
         open={dialog === "exotel"}
         onClose={() => setDialog(null)}
@@ -401,6 +458,8 @@ export const useIntegrations = () => {
     senderSes,
     // the mailbox dialog: status, Send test, edit the password, disconnect
     manageSenderMailbox: () => setDialog("mailbox"),
+    chooseGoogleAdsAccounts: (connectionId) => setGoogleAdsPick({ connectionId, problem: null }),
+    googleAdsStatus,
     dialogs,
   };
 };
