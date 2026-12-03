@@ -5,12 +5,13 @@ import { getToken, isViewerSession } from "./session";
 //
 // A view-only sign-in holds a token that nexon and gian refuse. Every request
 // for those two backends goes to gian-new's read-only gateway instead:
-//   /api/v1/viewer/proxy/<core|node>/<the usual path>
+//   /api/v1/viewer/proxy/<core|node|app>/<the usual path>
 // The gateway lets reads through and refuses changes (403 VIEW_ONLY), and
 // talks to nexon / gian with a token that never reaches the browser.
-// Other backends (billing, team, GRM, sales agent) are not served to viewers.
+// gian-new ("app") goes through the gateway too: it lets only the Google Ads
+// reads through. Other backends (GRM, sales agent) are not served to viewers.
 
-const GATEWAY_SERVICES = ["core", "node"];
+const GATEWAY_SERVICES = ["core", "node", "app"];
 
 // The gateway URL for a request, or null when this backend is not served to viewers.
 export const viewerUrl = (service, path) =>

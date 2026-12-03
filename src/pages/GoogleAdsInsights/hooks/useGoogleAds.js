@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useIntegrationStatus } from "../../../hooks/useIntegrationStatus";
-import { useApiAction } from "../../../hooks/useApiAction";
 import {
   useGetAdsAccountsQuery,
   useGetAdsAdGroupsQuery,
@@ -9,8 +7,9 @@ import {
   useGetAdsCampaignsQuery,
   useGetAdsDevicesQuery,
   useGetAdsSummaryQuery,
-  useSyncGoogleAdsMutation,
+  useGetGoogleAdsStatusQuery,
 } from "../../../redux/api/googleAdsApi";
+import { useGoogleAdsSync } from "./useGoogleAdsSync";
 import { presetRange } from "../../../utils/datePresets";
 import {
   ALL,
@@ -18,7 +17,6 @@ import {
   previousRange,
   resolveBreakdown,
   resolveTarget,
-  syncRange,
 } from "../googleAdsUtils";
 
 const NO_METRICS = {
@@ -69,17 +67,21 @@ const tableRows = (level, items, metrics) => {
   );
 };
 
+// the newest successful sync of the hotel's accounts
+const newestSync = (accounts) =>
+  (accounts || [])
+    .map((a) => a.lastSyncedAt)
+    .filter(Boolean)
+    .sort()
+    .pop() || null;
+
 // Data and actions of the Google Ads page. Everything is read from our
-// database; only "Sync" goes to Google (and pulls the last 90 days).
+// database (gian-new keeps it up to date every day); "Sync" asks for a fresh
+// copy and follows it until it is done.
 export const useGoogleAds = () => {
-  const {
-    integrationStatus,
-    checkIntegrationStatus,
-    isLoadingIntegrationStatus,
-  } = useIntegrationStatus();
-  const connected = Boolean(integrationStatus?.googleAdsInsight?.status);
-  const lastSync = integrationStatus?.googleAdsInsight?.lastSyncTime || null;
-  const run = useApiAction();
+  const status = useGetGoogleAdsStatusQuery();
+  const connected = Boolean(status.data?.connected);
+  const lastSync = newestSync(status.data?.accounts);
 
   const [range, setRange] = useState(() => presetRange("last30"));
   const [selection, setSelection] = useState({
@@ -91,11 +93,6 @@ export const useGoogleAds = () => {
   const { account, campaign, adGroup } = selection;
   // accounts already auto-synced once because they had no data
   const autoSynced = useRef(new Set());
-
-  useEffect(() => {
-    checkIntegrationStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const accounts = useGetAdsAccountsQuery(undefined, { skip: !connected });
   const campaigns = useGetAdsCampaignsQuery(account, { skip: !account });
@@ -138,24 +135,15 @@ export const useGoogleAds = () => {
     [breakdownTarget.level, items.data, breakdown.data],
   );
 
-  const [syncGoogleAds, { isLoading: syncing }] = useSyncGoogleAdsMutation();
+  const { sync: runSync, syncing } = useGoogleAdsSync();
 
-  const sync = async () => {
-    const done = await run(
-      syncGoogleAds({
-        accountId: account || undefined,
-        campaignId: campaign !== ALL ? campaign : undefined,
-        range: syncRange(),
-      }),
-      {
-        success: "Google Ads data is up to date",
-        error: "Couldn't reach Google Ads right now. Please try again.",
-      },
-    );
-    if (done) {
-      if (account) autoSynced.current.add(account);
-      checkIntegrationStatus();
-    }
+  const sync = async ({ quiet = false } = {}) => {
+    if (account) autoSynced.current.add(account);
+    await runSync({
+      accountId: account || undefined,
+      campaignId: campaign !== ALL ? campaign : undefined,
+      quiet,
+    });
   };
 
   // An account with nothing in our database yet is synced once by itself.
@@ -170,7 +158,9 @@ export const useGoogleAds = () => {
       !autoSynced.current.has(account)
     ) {
       autoSynced.current.add(account);
-      sync();
+      // an account linked moments ago may still be on its first sync
+      const linked = status.data?.accounts?.find((a) => a.clientCustomerId === account);
+      if (!["queued", "running"].includes(linked?.lastSync?.status)) sync({ quiet: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -202,7 +192,8 @@ export const useGoogleAds = () => {
   return {
     connected,
     // only the first check: a re-check after a sync must not blank the page
-    checkingConnection: isLoadingIntegrationStatus && !connected,
+    checkingConnection: status.isLoading,
+    status: status.data,
     lastSync,
     range,
     setRange,

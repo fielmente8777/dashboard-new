@@ -42,8 +42,8 @@ export const DEVICES = {
   2: "Mobile",
   3: "Tablet",
   4: "Desktop",
-  5: "Smart TV",
-  6: "Other",
+  5: "Other",
+  6: "Smart TV",
 };
 
 // what the numbers are for: an ad, an ad group, a campaign or the whole account
