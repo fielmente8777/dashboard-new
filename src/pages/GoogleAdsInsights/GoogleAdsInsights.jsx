@@ -46,7 +46,7 @@ const NotConnected = () => {
       <EmptyState
         icon={Plug}
         title="Connect Google Ads"
-        description="Link your Google Ads account to see spend, clicks and conversions here."
+        description="Sign in with the Google account that has your Google Ads, then pick your ad account. If Eazotel runs your ads, your account manager links it for you."
         action={
           <Button icon={Plug} onClick={() => navigate(integrationPath("google-ads"))}>
             Go to Integrations
@@ -186,9 +186,8 @@ const GoogleAdsInsights = () => {
     );
   }
 
-  // gian answers 404 on /accounts when no Google login is connected, even if
-  // the integration flag still says connected: show how to connect, not an error
-  if (!ads.connected || ads.accounts.error?.status === 404) {
+  // no Google Ads account is linked to this hotel yet: show how to connect, not an error
+  if (!ads.connected) {
     return (
       <PageShell title={TITLE} description={DESCRIPTION}>
         <NotConnected />
