@@ -187,7 +187,7 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
 
   const submit = async (validateOnly) => {
     try {
-      await create({ campaign: payload(), validateOnly }).unwrap();
+      await create({ accountId, campaign: payload(), validateOnly }).unwrap();
       if (validateOnly) {
         setChecked(true);
         showToast({ message: "Google accepted the campaign. You can create it now.", type: "success" });
