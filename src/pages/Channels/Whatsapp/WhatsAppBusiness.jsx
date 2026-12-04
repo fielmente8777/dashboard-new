@@ -1,6 +1,7 @@
 import {
   Bot,
   FilePlus2,
+  FileText,
   LayoutDashboard,
   Library,
   MessageSquareReply,
@@ -50,6 +51,8 @@ const MENU = [
   {
     title: "Templates",
     items: [
+      // `count` is filled in with the number of templates on the account
+      { id: "my-templates", label: "My templates", icon: FileText },
       { id: "create-template", label: "Create template", icon: FilePlus2 },
       { id: "template-library", label: "Template library", icon: Library },
     ],
@@ -95,6 +98,7 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
   const [statusChecked, setStatusChecked] = useState(false);
   const [account, setAccount] = useState({ data: null, loading: false, failed: false });
   const [templates, setTemplates] = useState([]);
+  const [templatesLoaded, setTemplatesLoaded] = useState(false);
   const [flows, setFlows] = useState({});
   const [profile, setProfile] = useState({});
   const [isProfileSaving, setIsProfileSaving] = useState(false);
@@ -145,7 +149,9 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     fetchProfile();
     getWhatsAppMessageTemplates()
       .then((response) => {
-        if (response?.success) setTemplates(response?.result?.docs?.data || []);
+        if (!response?.success) return;
+        setTemplates(response?.result?.docs?.data || []);
+        setTemplatesLoaded(true);
       })
       .catch(() => {});
     getWhatsAppFlows()
@@ -186,6 +192,12 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
       setIsProfileSaving(false);
     }
   };
+
+  // the "My templates" list reports every change, so the menu count stays right
+  const templatesChanged = useCallback((list) => {
+    setTemplates(list);
+    setTemplatesLoaded(true);
+  }, []);
 
   // hooks before the early returns below
   const { disconnect, disconnecting } = useWhatsAppDisconnect({
@@ -228,9 +240,16 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     setActive("create-template");
   };
 
+  const menu = MENU.map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      item.id === "my-templates" && templatesLoaded ? { ...item, count: templates.length } : item,
+    ),
+  }));
+
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
-      <WhatsAppMenu groups={MENU} active={active} onSelect={open} />
+      <WhatsAppMenu groups={menu} active={active} onSelect={open} />
 
       <div className="min-w-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-hidden sm:px-5 sm:py-5">
         {active === "overview" && (
@@ -257,13 +276,15 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
               loading={isProfileSaving}
               onSave={saveProfile}
             />
-            <div className="lg:col-span-2">
-              <WhatsAppMessageTemplate
-                onCreate={() => open("create-template")}
-                onEdit={(t) => editTemplate(t, "edit")}
-              />
-            </div>
           </div>
+        )}
+
+        {active === "my-templates" && (
+          <WhatsAppMessageTemplate
+            onCreate={() => open("create-template")}
+            onEdit={(t) => editTemplate(t, "edit")}
+            onLoaded={templatesChanged}
+          />
         )}
 
         {active === "create-template" && (
@@ -271,8 +292,8 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
             key={`${templateDraft.mode}-${templateDraft.data?.id ?? templateDraft.data?.name ?? "new"}`}
             initialData={templateDraft.data}
             mode={templateDraft.mode}
-            onClose={() => open(templateDraft.mode === "edit" ? "overview" : "template-library")}
-            onSaved={() => open("overview")}
+            onClose={() => open(templateDraft.mode === "edit" ? "my-templates" : "template-library")}
+            onSaved={() => open("my-templates")}
           />
         )}
 
