@@ -19,14 +19,26 @@ import { CATEGORY_TONE, STATUS_TONE } from "./templateUtils";
 
 const label = (value = "") => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
 
+// the status filters, in order; "In review" covers pending and appeals
+const STATUS_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "APPROVED", label: "Approved", match: ["APPROVED"] },
+  { id: "PENDING", label: "In review", match: ["PENDING", "IN_APPEAL"] },
+  { id: "REJECTED", label: "Rejected", match: ["REJECTED"] },
+  { id: "OTHER", label: "Paused or disabled", match: ["PAUSED", "DISABLED"] },
+];
+const matches = (filter, t) => filter.id === "all" || filter.match.includes(t.status);
+
 // The account's message templates and their Meta approval status.
-export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
+// onLoaded(list) hears every change, so the parent can show the count.
+export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
   const [previewing, setPreviewing] = useState(null);
 
   const load = useCallback(async () => {
@@ -46,6 +58,10 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!loading && !failed) onLoaded?.(templates);
+  }, [templates, loading, failed, onLoaded]);
 
   const remove = async (template) => {
     const confirmed = await confirm(
@@ -68,7 +84,15 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
   };
 
   const term = search.trim().toLowerCase();
-  const shown = term ? templates.filter((t) => t.name?.toLowerCase().includes(term)) : templates;
+  const filter = STATUS_FILTERS.find((f) => f.id === status) || STATUS_FILTERS[0];
+  const shown = templates.filter(
+    (t) => matches(filter, t) && (!term || t.name?.toLowerCase().includes(term)),
+  );
+  // filters with no templates stay hidden, except "All"
+  const filters = STATUS_FILTERS.map((f) => ({
+    ...f,
+    count: templates.filter((t) => matches(f, t)).length,
+  })).filter((f) => f.id === "all" || f.count > 0);
 
   const columns = [
     {
@@ -103,8 +127,8 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
 
   return (
     <Card
-      title="Message templates"
-      description="Approved templates can be used in campaigns, auto replies and chats."
+      title={loading ? "Message templates" : `Message templates (${templates.length})`}
+      description="Every template on your WhatsApp account. Approved ones can be used in campaigns, auto replies and chats."
       actions={
         <div className="flex gap-2">
           <IconButton icon={RefreshCw} label="Refresh" onClick={load} disabled={loading} />
@@ -133,6 +157,25 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
         />
       ) : (
         <div className="space-y-3">
+          {!loading && templates.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={status === f.id}
+                  onClick={() => setStatus(f.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    status === f.id
+                      ? "border-primary! bg-primary text-white dark:border-blue-600! dark:bg-blue-600"
+                      : "border-app-border! text-app-text-muted hover:bg-app-surface-secondary hover:text-app-text"
+                  }`}
+                >
+                  {f.label} <span className="opacity-75">{f.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {templates.length > 5 && (
             <div className="relative sm:w-72">
               <Icon
@@ -156,7 +199,7 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit }) {
             rowKey={(t) => `${t.name}-${t.language}`}
             loading={loading}
             onRowClick={setPreviewing}
-            emptyMessage="No templates match your search."
+            emptyMessage="No templates match this filter."
           />
         </div>
       )}

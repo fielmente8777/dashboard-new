@@ -46,7 +46,7 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
               {group.title}
             </p>
           )}
-          {group.items.map(({ id, label, icon }) => {
+          {group.items.map(({ id, label, icon, count }) => {
             const current = active === id;
             return (
               <button
@@ -54,7 +54,7 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
                 type="button"
                 onClick={() => onSelect(id)}
                 aria-current={current ? "page" : undefined}
-                title={collapsed ? label : undefined}
+                title={collapsed ? (count != null ? `${label} (${count})` : label) : undefined}
                 className={`flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   collapsed ? "md:justify-center md:px-0" : ""
                 } ${
@@ -65,6 +65,15 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
               >
                 <Icon icon={icon} className="shrink-0" />
                 <span className={collapsed ? "md:sr-only" : ""}>{label}</span>
+                {count != null && (
+                  <span
+                    className={`ml-auto min-w-6 rounded-full px-1.5 text-center text-xs font-semibold ${
+                      collapsed ? "md:hidden" : ""
+                    } ${current ? "bg-white/20 text-white" : "bg-app-surface-secondary text-app-text-muted"}`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
