@@ -87,7 +87,8 @@ const ActionList = ({ data, copy, currentUser, selectedId, onSelect, onCreate, o
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className={`truncate text-sm font-medium ${selected ? "text-app-accent-text" : "text-app-text"}`}>{name}</span>
                     {action.status === "draft" && <span className="size-1.5 shrink-0 rounded-full bg-app-warning" title={copy.list.notLive} aria-label={copy.list.notLive} />}
-                    {action.isBuiltIn && <Badge className="ml-auto">{copy.list.builtIn}</Badge>}
+                    {action.draft.priority === "high" && <Badge tone="green" className={action.isBuiltIn ? "" : "ml-auto"}>Priority</Badge>}
+                    {action.isBuiltIn && <Badge className={action.draft.priority === "high" ? "" : "ml-auto"}>{copy.list.builtIn}</Badge>}
                   </span>
                   <span className="block truncate text-xs text-app-text-muted" title={subtitle}>{subtitle}</span>
                 </span>

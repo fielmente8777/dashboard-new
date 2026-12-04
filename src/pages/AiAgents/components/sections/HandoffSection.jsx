@@ -52,7 +52,7 @@ const HandoffSection = ({ draft, set }) => {
         />
       </Field>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="Hand back to the AI after (hours)"
           hint="0 = the AI takes the chat back on the guest's next message. Otherwise it waits this many hours after a handover or a reply from your team, then handles intents normally again."
@@ -81,6 +81,18 @@ const HandoffSection = ({ draft, set }) => {
             max={30}
             value={draft.replyDelaySeconds}
             onChange={(e) => set("replyDelaySeconds", number(e.target.value, 4))}
+          />
+        </Field>
+        <Field
+          label="Max AI thinking time (seconds)"
+          hint="If the AI hasn't answered by then, the guest gets your handover message and the chat goes to your team. 0 = no limit; otherwise 10-120."
+        >
+          <Input
+            type="number"
+            min={0}
+            max={120}
+            value={handoff.maxReplySeconds ?? 30}
+            onChange={(e) => set("handoff.maxReplySeconds", number(e.target.value, 30))}
           />
         </Field>
       </div>

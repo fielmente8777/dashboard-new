@@ -182,7 +182,7 @@ const inputToQuestion = (input) => {
 
 // spec -> Simple form, or null ("Edited in Advanced": open it there)
 export const decompileSimple = (spec) => {
-  if (spec.mode === "simple" && spec.simpleConfig) return { ...blankSimple(), ...spec.simpleConfig, next: { ...blankSimple().next, ...spec.simpleConfig.next } };
+  if (spec.mode === "simple" && spec.simpleConfig) return { ...blankSimple(), ...spec.simpleConfig, name: spec.name ?? spec.simpleConfig.name ?? "", next: { ...blankSimple().next, ...spec.simpleConfig.next } };
   const { executor } = spec;
   if (executor?.type !== "builtin") return null;
   if (spec.conditions?.length || spec.channels?.length || spec.response?.mappings?.length) return null;

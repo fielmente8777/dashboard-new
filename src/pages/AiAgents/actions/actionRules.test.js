@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blankAction, keyFromName, toForm, toPayload, validateAction } from "./actionModel.js";
+import { actionFieldError, blankAction, duplicateActionNameError, keyFromName, toForm, toPayload, validateAction } from "./actionModel.js";
 import { copyDayToAll, summarizeWeekly, validateSchedule } from "./scheduleCore.js";
 
 const TZ = "Asia/Kolkata";
@@ -49,6 +49,7 @@ test("action rules match the server's field keys", () => {
 
   const ok = { ...blankAction(TZ), name: "Book spa", description: "Books the spa when asked.", inputs: [{ name: "date", type: "date" }] };
   ok.executor.http.url = "https://api.example.com/spa/{{input.date}}";
+  ok.response.mappings = [{ name: "title", path: "[0].title" }];
   assert.deepEqual(validateAction(ok, { isNew: true }), {});
   ok.executor.http.url = "https://192.168.1.4/spa";
   assert.match(validateAction(ok, { isNew: true })["executor.http.url"], /Private/);
@@ -59,4 +60,26 @@ test("built-ins only check their editable fields; payload keeps the chosen execu
   const form = toForm({ ...blankAction(TZ), executor: { type: "n8n", n8n: { webhookUrl: "https://n8n.example.com/webhook/1" } } }, TZ);
   assert.deepEqual(Object.keys(toPayload(form).executor), ["type", "n8n"]);
   assert.equal(keyFromName("Book Spa Slot!"), "book_spa_slot");
+});
+
+test("action validation notifications identify the field and retain the correction", () => {
+  assert.deepEqual(actionFieldError("executor.http.bodyTemplate", "The body template is not valid JSON."), {
+    title: "JSON body", message: "The body template is not valid JSON.",
+  });
+  assert.deepEqual(actionFieldError("testInput.checkin", "Enter a test value for checkin."), {
+    title: "Test values", message: "Enter a test value for checkin.",
+  });
+  assert.equal(actionFieldError("executor.http.headers[1].value", "Enter the secret value.").title, "Request header 2");
+  assert.deepEqual(actionFieldError("key", "Another action already uses this key.", { generatedKey: true }), {
+    title: "Action name", message: "Choose a different action name. Another action already uses this key.",
+  });
+});
+
+test("duplicate names match existing custom actions across case and spaces", () => {
+  const builtIn = { isBuiltIn: true, draft: { name: "Create Booking" } };
+  const custom = { isBuiltIn: false, draft: { name: "Create Booking" } };
+  assert.equal(duplicateActionNameError("create  booking ", [builtIn]), "");
+  assert.equal(duplicateActionNameError("Create New Booking", [builtIn, custom]), "");
+  assert.equal(duplicateActionNameError(" create   BOOKING ", [builtIn, custom]),
+    'You already created an action named "Create Booking". Edit the existing action or choose a different name.');
 });
