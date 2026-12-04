@@ -145,6 +145,14 @@ export const aiAgentsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // "Delete selected": one request for many actions (built-ins are skipped by the server)
+    bulkDeleteAiAgentActions: build.mutation({
+      query: ({ channel, hid, ids }) => ({ url: actionsUrl(channel, "/bulk-delete"), method: "POST", params: { hid }, body: { ids } }),
+      transformResponse: result,
+      invalidatesTags: (r, e, { channel, hid }) => (r ? actionTags(channel, hid) : []),
+      extraOptions: NODE,
+    }),
+
     duplicateAiAgentAction: build.mutation({
       query: ({ channel, hid, id }) => ({ url: actionsUrl(channel, `/${id}/duplicate`), method: "POST", params: { hid } }),
       transformResponse: result,
@@ -312,6 +320,7 @@ export const {
   useSaveAiAgentActionMutation,
   useToggleAiAgentActionMutation,
   useDeleteAiAgentActionMutation,
+  useBulkDeleteAiAgentActionsMutation,
   useDuplicateAiAgentActionMutation,
   useBulkScheduleAiAgentActionsMutation,
   useTestAiAgentActionMutation,

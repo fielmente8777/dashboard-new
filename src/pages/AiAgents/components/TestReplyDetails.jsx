@@ -12,7 +12,9 @@ const ACTIONS = {
 };
 
 const TestReplyDetails = ({ reply, loading }) => {
-  const actions = [...new Set(reply?.toolsUsed ?? [])];
+  const actions = new Map(reply?.actionCalls?.length
+    ? reply.actionCalls.map(({ key, status }) => [key, status])
+    : (reply?.toolsUsed || []).map((key) => [key, null]));
 
   return (
     <Card title="Last reply">
@@ -40,14 +42,21 @@ const TestReplyDetails = ({ reply, loading }) => {
           <div>
             <dt className="mb-1 text-xs font-medium text-app-text-muted">Actions attempted</dt>
             <dd className="text-app-text">
-              {actions.length ? <ul className="space-y-1.5">{actions.map((key) => (
+              {actions.size ? <ul className="space-y-1.5">{[...actions].map(([key, status]) => (
                 <li key={key} className="flex flex-wrap items-center gap-2">
                   {ACTIONS[key]?.label ?? key}
                   {ACTIONS[key]?.mode && <Badge tone="purple">{ACTIONS[key].mode}</Badge>}
+                  {status && <Badge tone={status === "failed" || status === "blocked" ? "red" : "gray"}>{status.replaceAll("_", " ")}</Badge>}
                 </li>
               ))}</ul> : "None"}
             </dd>
           </div>
+          {reply.skills?.length > 0 && (
+            <div>
+              <dt className="mb-1 text-xs font-medium text-app-text-muted">Skills in prompt</dt>
+              <dd className="text-app-text">{reply.skills.map((key) => key.replaceAll("_", " ")).join(", ")}</dd>
+            </div>
+          )}
           {reply.media?.length > 0 && (
             <div>
               <dt className="mb-1 text-xs font-medium text-app-text-muted">Files it would send ({reply.media.length})</dt>
