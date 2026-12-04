@@ -1,4 +1,5 @@
 import {
+  Eye,
   FileText,
   Image as ImageIcon,
   MessageSquareText,
@@ -10,7 +11,7 @@ import {
   Video as VideoIcon,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
 import Dialog from "../../../../components/ui/Dialog";
@@ -26,6 +27,7 @@ import {
   useSaveQuickReplyMutation,
 } from "../../../../redux/api/whatsappApi";
 import { getApiErrorMessage } from "../../../../redux/api/baseApi";
+import MediaViewer from "./MediaViewer";
 
 const KINDS = {
   image: { key: "images", icon: ImageIcon, max: 5 * 1024 * 1024, accept: "image/jpeg,image/png", limit: "5 MB", tone: "purple" },
@@ -66,19 +68,48 @@ const toForm = (reply) => {
   return form;
 };
 
-const AttachmentChip = ({ file, kind, onRemove }) => (
-  <div className="flex items-center gap-2 rounded-lg border border-app-border! p-1.5 pr-2">
-    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-app-surface-secondary text-app-text-faint">
-      {kind === "image" && file.url ? (
-        <img src={file.url} alt="" className="size-full object-cover" />
-      ) : (
-        <Icon icon={KINDS[kind].icon} size="sm" />
-      )}
-    </span>
-    <div className="min-w-0">
-      <p className="max-w-36 truncate text-xs font-medium text-app-text">{file.name}</p>
-      <p className="text-[11px] text-app-text-faint">{formatBytes(file.size)}</p>
-    </div>
+// every attachment of a form, in the order the chips show them
+const formAttachments = (form) =>
+  Object.keys(KINDS).flatMap((kind) => form[KINDS[kind].key].map((file) => ({ ...file, kind })));
+
+// every attachment of a saved reply
+const replyAttachments = (reply) =>
+  (reply.items || [])
+    .filter((item) => KINDS[item.type])
+    .flatMap((item) =>
+      item.media.map((m, index) => ({
+        id: `${item.type}-${index}`,
+        kind: item.type,
+        name: m.fileName,
+        url: m.url,
+        mimeType: m.mimeType,
+      })),
+    );
+
+const AttachmentChip = ({ file, kind, onView, onRemove }) => (
+  <div className="flex items-center gap-2 rounded-lg border border-app-border! p-1.5 pr-1">
+    <button
+      type="button"
+      onClick={onView}
+      title={`View ${file.name}`}
+      className="flex min-w-0 items-center gap-2 rounded-md text-left hover:opacity-80"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-app-surface-secondary text-app-text-faint">
+        {kind === "image" && file.url ? (
+          <img src={file.url} alt="" className="size-full object-cover" />
+        ) : (
+          <Icon icon={KINDS[kind].icon} size="sm" />
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block max-w-36 truncate text-xs font-medium text-app-text">{file.name}</span>
+        <span className="block text-[11px] text-app-text-faint">
+          {file.existing ? "Uploaded" : "New"}
+          {file.size ? ` · ${formatBytes(file.size)}` : ""}
+        </span>
+      </span>
+    </button>
+    <IconButton icon={Eye} label={`View ${file.name}`} size="sm" onClick={onView} className="size-6" />
     <IconButton icon={X} label={`Remove ${file.name}`} size="sm" onClick={onRemove} className="size-6" />
   </div>
 );
@@ -87,6 +118,13 @@ const AttachmentChip = ({ file, kind, onRemove }) => (
 const ReplyDialog = ({ form, setForm, open, onClose, onSave, saving }) => {
   const { showToast } = useToast();
   const inputs = { image: useRef(null), video: useRef(null), document: useRef(null) };
+  // index of the attachment open in the viewer
+  const [viewing, setViewing] = useState(null);
+
+  // a closed dialog forgets the open attachment
+  useEffect(() => {
+    if (!open) setViewing(null);
+  }, [open]);
 
   const addFiles = (kind, files) => {
     const { key, max, limit } = KINDS[kind];
@@ -110,6 +148,7 @@ const ReplyDialog = ({ form, setForm, open, onClose, onSave, saving }) => {
     setForm((prev) => ({ ...prev, [KINDS[kind].key]: prev[KINDS[kind].key].filter((f) => f.id !== id) }));
 
   const count = attachmentCount(form);
+  const attachments = formAttachments(form);
   const canSave = form.title.trim() && (form.text.trim() || count > 0);
 
   return (
@@ -177,11 +216,15 @@ const ReplyDialog = ({ form, setForm, open, onClose, onSave, saving }) => {
           </div>
           {count > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {Object.keys(KINDS).flatMap((kind) =>
-                form[KINDS[kind].key].map((file) => (
-                  <AttachmentChip key={file.id} file={file} kind={kind} onRemove={() => removeFile(kind, file.id)} />
-                )),
-              )}
+              {attachments.map((file, index) => (
+                <AttachmentChip
+                  key={file.id}
+                  file={file}
+                  kind={file.kind}
+                  onView={() => setViewing(index)}
+                  onRemove={() => removeFile(file.kind, file.id)}
+                />
+              ))}
             </div>
           )}
           {count > 1 && (
@@ -191,6 +234,10 @@ const ReplyDialog = ({ form, setForm, open, onClose, onSave, saving }) => {
           )}
         </Field>
       </div>
+
+      {viewing !== null && attachments[viewing] && (
+        <MediaViewer items={attachments} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      )}
     </Dialog>
   );
 };
@@ -211,6 +258,13 @@ const QuickReplies = () => {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm());
   const [editing, setEditing] = useState(false);
+  // a saved reply's attachments open in the viewer: { items, index }
+  const [viewer, setViewer] = useState(null);
+
+  const viewReply = (reply, kind) => {
+    const items = replyAttachments(reply);
+    setViewer({ items, index: Math.max(0, items.findIndex((i) => i.kind === kind)) });
+  };
 
   const openForm = (reply) => {
     setForm(reply ? toForm(reply) : emptyForm());
@@ -320,10 +374,19 @@ const QuickReplies = () => {
                   {media.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {media.map((item) => (
-                        <Badge key={item.type} tone={KINDS[item.type].tone}>
-                          {item.media.length} {item.type}
-                          {item.media.length > 1 ? "s" : ""}
-                        </Badge>
+                        <button
+                          key={item.type}
+                          type="button"
+                          title={`View ${item.type}${item.media.length > 1 ? "s" : ""}`}
+                          onClick={() => viewReply(reply, item.type)}
+                          className="rounded-md hover:opacity-80"
+                        >
+                          <Badge tone={KINDS[item.type].tone} className="gap-1">
+                            <Icon icon={Eye} size="xs" />
+                            {item.media.length} {item.type}
+                            {item.media.length > 1 ? "s" : ""}
+                          </Badge>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -346,6 +409,15 @@ const QuickReplies = () => {
         onSave={save}
         saving={saving}
       />
+
+      {viewer && viewer.items.length > 0 && (
+        <MediaViewer
+          items={viewer.items}
+          index={viewer.index}
+          onIndex={(index) => setViewer((prev) => ({ ...prev, index }))}
+          onClose={() => setViewer(null)}
+        />
+      )}
     </div>
   );
 };
