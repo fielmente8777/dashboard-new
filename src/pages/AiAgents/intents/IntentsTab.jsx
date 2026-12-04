@@ -126,11 +126,11 @@ const IntentsTab = ({ agent, channel, hid }) => {
               <Input maxLength={300} value={settings.unsupportedMessage} onChange={(e) => set("unsupportedMessage", e.target.value)} />
             </Field>
             <div className="flex items-start gap-3 rounded-lg border border-app-border! p-3">
-              <Switch checked={settings.narrowTools} label="Offer only the matching actions" onChange={(value) => set("narrowTools", value)} />
+              <Switch checked={settings.narrowTools} label="Filter built-in actions by intent" onChange={(value) => set("narrowTools", value)} />
               <div>
-                <p className="text-sm font-medium text-app-text">Offer only the matching actions</p>
+                <p className="text-sm font-medium text-app-text">Filter built-in actions by intent</p>
                 <p className="text-xs text-app-text-muted">
-                  For bookings, pricing and leads the AI only sees that workflow's actions (hand-over and lead details always stay). Off = every action is available every time.
+                  The AI sees the built-in actions for the current workflow, plus available handover, lead details, custom actions and actions linked to enabled skills.
                 </p>
               </div>
             </div>
