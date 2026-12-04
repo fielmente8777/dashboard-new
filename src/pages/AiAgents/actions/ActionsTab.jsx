@@ -26,7 +26,7 @@ import ActionEditor from "./ActionEditor";
 import ActionList from "./ActionList";
 import ActionSidePanel from "./ActionSidePanel";
 import ActionSkillsCard from "./ActionSkillsCard";
-import { TAB_OF_FIELD, blankAction, keyFromName, toForm, toPayload, validateAction } from "./actionModel";
+import { TAB_OF_FIELD, actionFieldError, blankAction, duplicateActionNameError, keyFromName, toForm, toPayload, validateAction } from "./actionModel";
 import CreateWithAiDialog from "./CreateWithAiDialog";
 import SimpleEditor from "./SimpleEditor";
 import SimpleSidePanel from "./SimpleSidePanel";
@@ -131,7 +131,7 @@ const ActionsTab = ({ channel, hid, agentHours }) => {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiDraft, setAiDraft] = useState(null);
   const [aiMessage, setAiMessage] = useState("");
-  const [runNonce, setRunNonce] = useState(0);
+  const [testRequest, setTestRequest] = useState(null);
   const [tryOpen, setTryOpen] = useState(false);
   const [triedSig, setTriedSig] = useState("");
   const [draftNotice, setDraftNotice] = useState(null);
@@ -225,6 +225,8 @@ const ActionsTab = ({ channel, hid, agentHours }) => {
     if (editableSimple) clientErrors = validateSimple(simple, copy);
     else if (mode === "simple" && isBuiltIn) clientErrors = validateAction(form, { isBuiltIn: true });
     else clientErrors = validateAction(form, { existingKeys, isNew, isBuiltIn, customCodeEnabled: data?.customCodeEnabled });
+    const nameError = isNew ? duplicateActionNameError(form.name, actions) : "";
+    if (nameError) clientErrors = { name: nameError, ...clientErrors };
   }
   const mappedServer = mode === "simple" ? Object.fromEntries(Object.entries(serverErrors).map(([k, v]) => [SIMPLE_FIELD[k] || k, v])) : serverErrors;
   const errors = showErrors ? { ...clientErrors, ...mappedServer } : mappedServer;
@@ -266,11 +268,16 @@ const ActionsTab = ({ channel, hid, agentHours }) => {
     }
   };
 
+  const showValidationError = (problems) => {
+    const [[field, message]] = Object.entries(problems);
+    if (mode === "advanced") setTab(TAB_OF_FIELD(field));
+    showToast({ ...(mode === "advanced" ? actionFieldError(field, message) : { message }), type: "error" });
+  };
+
   const save = async ({ thenTest = false, turnOn = false } = {}) => {
     setShowErrors(true);
     if (Object.keys(clientErrors).length) {
-      if (mode === "advanced") setTab(TAB_OF_FIELD(Object.keys(clientErrors)[0]));
-      showToast({ message: mode === "simple" ? copy.footer.fix : "Some fields need attention.", type: "error" });
+      showValidationError(clientErrors);
       return;
     }
     const body = turnOn ? { ...form, enabled: true } : form;
@@ -291,11 +298,12 @@ const ActionsTab = ({ channel, hid, agentHours }) => {
       setTriedSig(sig);
       setAiDraft(null);
       if (isNew) setParams((p) => { p.set("action", saved.id); return p; }, { replace: true });
-      if (thenTest) setRunNonce((n) => n + 1);
+      if (thenTest) setTestRequest({ actionId: saved.id });
     } catch (error) {
-      if (error?.status === 422 && error.data?.errors) {
+      if (error?.status === 422 && Object.keys(error.data?.errors || {}).length) {
         setServerErrors(error.data.errors);
-        if (mode === "advanced") setTab(TAB_OF_FIELD(Object.keys(error.data.errors)[0]));
+        showValidationError(error.data.errors);
+        return;
       }
       const message = error?.status === 409 ? copy.errors.changedElsewhere : mode === "simple" ? (error?.status === 422 ? copy.footer.fix : copy.errors.saveFailed) : getApiErrorMessage(error, "Could not save the action.");
       showToast({ message, type: "error" });
@@ -524,7 +532,7 @@ const ActionsTab = ({ channel, hid, agentHours }) => {
           />
           </div>
           <div className={UNDER_EDITOR}>
-            <ActionSidePanel form={form} actionId={isNew ? null : view?.id} channel={channel} hid={hid} runNonce={runNonce} />
+            <ActionSidePanel form={form} actionId={isNew ? null : view?.id} channel={channel} hid={hid} testRequest={testRequest} onTestStarted={setTestRequest} />
           </div>
         </>
       ) : (
