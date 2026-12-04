@@ -43,6 +43,7 @@ test("simple <-> advanced: the compiled form decompiles back; an Advanced-only e
   const config = spa({ kind: "tell_team", tellTeam: { channel: "in_app", to: "", toLabel: "", message: "" } });
   const form = simpleToForm(config, toForm(blankAction(TZ), TZ));
   assert.deepEqual(decompileSimple({ ...form, mode: undefined }), { ...config, askFirst: false });
+  assert.equal(decompileSimple({ ...form, name: `${config.name} (copy)` }).name, `${config.name} (copy)`);
   assert.equal(decompileSimple({ ...form, mode: "advanced", conditions: [{ field: "channel", op: "equals", value: "instagram" }] }), null);
   assert.equal(decompileSimple({ ...form, mode: "advanced", executor: { type: "http", http: {} } }), null);
   // the handler settings reach the server
