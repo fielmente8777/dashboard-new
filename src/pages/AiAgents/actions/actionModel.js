@@ -91,9 +91,13 @@ export const blankAction = (timezone) => ({
   rateLimitPerConversation: 0,
   schedule: { mode: "inherit", ...officeHours(timezone) },
   enabled: false,
+  // "high": the agent runs this action before answering from the knowledge base
+  priority: "normal",
   sampleInput: {},
   sampleOutput: null,
 });
+
+export const PRIORITY_HINT = "When a guest's message fits this action, the agent runs it first and answers from its live result, not from the knowledge base.";
 
 // The editor works on a full copy: missing parts (older records) get defaults.
 export const toForm = (spec, timezone) => {
@@ -131,12 +135,21 @@ export const toPayload = (form) => {
 export const keyFromName = (name) =>
   (name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "a_$1") || "action").slice(0, 48);
 
+const actionNameKey = (name = "") => name.trim().slice(0, 60).replace(/\s+/g, " ").toLowerCase();
+
+export const duplicateActionNameError = (name, actions) => {
+  const key = actionNameKey(name);
+  if (!key) return "";
+  const existing = actions.find((action) => !action.isBuiltIn && actionNameKey(action.draft?.name) === key);
+  return existing ? `You already created an action named "${existing.draft.name}". Edit the existing action or choose a different name.` : "";
+};
+
 const KEY = /^[a-z][a-z0-9_]{2,47}$/;
 const NAME = /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/;
 const HEADER = /^[A-Za-z0-9-]{1,64}$/;
 const FORBIDDEN_HEADERS = ["host", "content-length", "connection", "transfer-encoding", "cookie", "proxy-authorization"];
 const PLACEHOLDER = /\{\{\s*([a-zA-Z_][\w]*(?:\.[\w]+|\[\d+\])*)\s*\}\}/g;
-const PATH = /^(\$\.?)?[a-zA-Z_][\w-]*(?:\.[\w-]+|\[\d+\])*$/;
+const PATH = /^(\$\.?)?(?:[a-zA-Z_][\w-]*|\[\d+\])(?:\.[\w-]+|\[\d+\])*$/;
 const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|.*\.localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:|\[?fe80:)/i;
 
 const checkUrl = (url) => {
@@ -227,7 +240,7 @@ export const validateAction = (form, { existingKeys = [], isNew = false, isBuilt
   const outputs = (form.response?.mappings || []).map((m) => m.name);
   (form.response?.mappings || []).forEach((m, i) => {
     if (!NAME.test(m.name || "")) errors[`response.mappings[${i}].name`] = "Use letters, digits and _ , starting with a letter.";
-    if (!PATH.test((m.path || "").trim())) errors[`response.mappings[${i}].path`] = "Use a path like data.rooms[0].price";
+    if ((m.path || "").trim() !== "$" && !PATH.test((m.path || "").trim())) errors[`response.mappings[${i}].path`] = "Use a path like data.rooms[0].price or [0].title";
   });
   const outs = outputs.length ? outputs : ["*"];
   const success = unknownPlaceholder(form.response?.successTemplate, names, outs);
@@ -250,6 +263,35 @@ export const TAB_OF_FIELD = (field) => {
   if (field.startsWith("conditions") || field === "schedule") return "conditions";
   if (["key", "rateLimitPerConversation", "channels", "riskLevel"].includes(field)) return "advanced";
   return "general";
+};
+
+const VALIDATION_LABELS = {
+  name: "Action name",
+  key: "Action key",
+  description: "When the agent should call it",
+  confirmationText: "Confirmation question",
+  schedule: "Working hours",
+  "executor.type": "Execution type",
+  "executor.http.url": "Request URL",
+  "executor.http.bodyTemplate": "JSON body",
+  "executor.http.auth.headerName": "Auth header name",
+  "executor.http.auth.token": "API key or token",
+  "executor.n8n.webhookUrl": "Webhook URL",
+  "response.successTemplate": "Success reply",
+  "response.failureTemplate": "Failure reply",
+  examples: "Examples",
+};
+
+export const actionFieldError = (field, message, { generatedKey = false } = {}) => {
+  if (field === "key" && generatedKey) {
+    return { title: "Action name", message: `Choose a different action name. ${message}` };
+  }
+  if (field.startsWith("testInput.")) return { title: "Test values", message };
+
+  const row = field.match(/^(inputs|executor\.http\.headers|examples|response\.mappings|conditions)\[(\d+)\]/);
+  const rowLabels = { inputs: "Variable", "executor.http.headers": "Request header", examples: "Example", "response.mappings": "Response mapping", conditions: "Condition" };
+  const title = VALIDATION_LABELS[field] || (row ? `${rowLabels[row[1]]} ${Number(row[2]) + 1}` : "Action settings");
+  return { title, message };
 };
 
 export const outputsOf = (form) => {
