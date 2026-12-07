@@ -7,11 +7,12 @@ const initialState = {
   error: null,
 };
 
-const { getSubscription } = sessionApi.endpoints;
+const { getSession } = sessionApi.endpoints;
 
-// Filled by the getSubscription query (loadSession / refreshSubscription in
-// redux/session.js); a request skipped because the answer is cached comes
-// back as a "condition" rejection.
+// Filled from gian-new's session answer (getSession: loadSession / refreshSubscription in
+// redux/session.js), in the shape gian's subscription/my gave (utils/sessionView.js); null when
+// the hotel has no subscription. A request skipped because the answer is cached comes back as
+// a "condition" rejection.
 const subscriptionSlice = createSlice({
   name: "subscription",
   initialState,
@@ -33,15 +34,15 @@ const subscriptionSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addMatcher(getSubscription.matchPending, (state) => {
+      .addMatcher(getSession.matchPending, (state) => {
         state.loading = true;
         state.error = null;
       })
-      .addMatcher(getSubscription.matchFulfilled, (state, action) => {
+      .addMatcher(getSession.matchFulfilled, (state, action) => {
         state.loading = false;
-        state.subscription = action.payload;
+        state.subscription = action.payload.subscription;
       })
-      .addMatcher(getSubscription.matchRejected, (state, action) => {
+      .addMatcher(getSession.matchRejected, (state, action) => {
         if (action.meta.condition) return;
         // pages treat a failed load as "no plan yet", as before
         state.loading = false;

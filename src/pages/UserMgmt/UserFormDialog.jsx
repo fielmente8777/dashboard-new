@@ -10,7 +10,7 @@ import { useApiAction } from "../../hooks/useApiAction";
 import { useRequestTeamWelcomeEmailMutation } from "../../redux/api/teamApi";
 import {
   useCreateUserMutation,
-  useGetTeamUsersQuery,
+  useGetTeamPageQuery,
   useUpdateUserMutation,
 } from "../../redux/api/usersApi";
 import { useToast } from "../../context/ToastContext";
@@ -61,7 +61,8 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
   const setField = (name) => (e) => setForm({ ...form, [name]: e.target.value });
 
   // other team members whose locations and access can be copied ("inherit")
-  const { data: teamUsers = [] } = useGetTeamUsersQuery(undefined, { skip: !open });
+  // copying access from someone needs their access, so the team page list (not the directory)
+  const { data: { users: teamUsers = [] } = {} } = useGetTeamPageQuery(undefined, { skip: !open });
   const copySources = teamUsers.filter(
     (u) =>
       !isGranted(u.isAdmin) &&
@@ -137,6 +138,8 @@ const UserFormDialog = ({ open, user, accessScope, onClose, onSaved }) => {
     e.preventDefault();
 
     const body = {
+      // gian-new changes a member by id
+      _id: user?._id,
       emailId: form.email.trim(),
       phone: form.phone.trim(),
       displayName: form.name.trim(),

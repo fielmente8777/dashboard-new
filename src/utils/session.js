@@ -1,6 +1,8 @@
 import { getCookie, removeCookie, setCookie } from "./handleCookies.js";
 
 const TOKEN_KEY = "token";
+// the route-guard cookie of a gian-new sign-in (setAppSession): "signed in", not a token
+const SIGNED_IN_MARKER = "1";
 
 // The token is kept in both places for now: the route guard reads the cookie,
 // while the older API calls read localStorage directly.
@@ -9,9 +11,14 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY) || null;
 // An owner who switches into a client account gets that account's token in
 // localStorage, while the cookie keeps their own sign-in:
 // the account whose data is shown
-export const getAccountToken = () => getToken() || getCookie(TOKEN_KEY) || null;
+// (a gian-new sign-in keeps only the marker "1" in the cookie, never a token: see setAppSession)
+const cookieToken = () => {
+  const value = getCookie(TOKEN_KEY);
+  return value && value !== SIGNED_IN_MARKER ? value : null;
+};
+export const getAccountToken = () => getToken() || cookieToken() || null;
 // the person signed in
-export const getSignedInToken = () => getCookie(TOKEN_KEY) || getToken();
+export const getSignedInToken = () => cookieToken() || getToken();
 
 // How long the sign-in cookie lives (the route guard reads it):
 //   remember true  -> as long as the token itself (nexon / gian-new tokens: 15 days;
@@ -33,6 +40,26 @@ export const setSession = (token, { remember, expiresAt } = {}) => {
   localStorage.removeItem("eazotel_viewer");
   localStorage.setItem(TOKEN_KEY, token);
   setCookie(TOKEN_KEY, token, cookieLifetime(remember, expiresAt));
+};
+
+// --- gian-new sign-in (dashboard v3) ---
+// gian-new gives a short access token (15 minutes) and keeps the refresh token in its own
+// httpOnly cookie (`ez_rt`), which page code can't read. The access token goes where every
+// call reads it (localStorage "token"); the "token" cookie is only the route guard's
+// "signed in" marker, so it lives as long as the sign-in: 30 days with "Remember me" (gian-new
+// keeps a used session alive that long), else until the browser closes. An expired access
+// token is renewed by utils/appAuth.js, never by signing in again.
+const SIGN_IN_DAYS = 30;
+
+export const setAppSession = (accessToken, { remember } = {}) => {
+  localStorage.removeItem(VIEWER_KEY);
+  localStorage.setItem(TOKEN_KEY, accessToken);
+  setCookie(TOKEN_KEY, SIGNED_IN_MARKER, remember ? { days: SIGN_IN_DAYS } : { session: true });
+};
+
+// a renewed access token: same sign-in, so the marker cookie stays as it is
+export const replaceAccessToken = (accessToken) => {
+  localStorage.setItem(TOKEN_KEY, accessToken);
 };
 
 // --- view-only logins ---
