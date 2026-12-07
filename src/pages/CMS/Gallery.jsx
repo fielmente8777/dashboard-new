@@ -46,7 +46,7 @@ const Gallery = () => {
   const [uploadPhoto] = useUploadWebsitePhotoMutation();
   // room photos come from Rooms Setup (one source); shown here too, read-only
   const library = useGetPropertyPhotosQuery(hid, { skip: !hid, refetchOnMountOrArgChange: true });
-  const rooms = library.data?.rooms ?? [];
+  const rooms = useMemo(() => library.data?.rooms ?? [], [library.data]);
 
   const [selected, setSelected] = useState(null);
   // a new category waits here until its first photos are added (the server makes it then)
@@ -71,6 +71,13 @@ const Gallery = () => {
   const current = room ? null : categories.find((c) => `cat:${c.name}` === selected) ?? categories[0] ?? null;
   const banner = gallery.data?.engineBanner ?? null;
   const brokenHere = current ? current.images.filter((i) => broken.has(i)) : [];
+  // a rooms-type gallery category can take the photos already in Rooms Setup (no upload again)
+  const isRoomsCategory = Boolean(current && /room|suite|villa|cottage/i.test(current.name));
+  const roomPhotosMissing = useMemo(() => {
+    if (!isRoomsCategory) return [];
+    const have = new Set(current.images);
+    return [...new Set(rooms.flatMap((r) => r.photos))].filter((p) => !have.has(p));
+  }, [isRoomsCategory, current, rooms]);
 
   useEffect(() => {
     setSelected(null);
@@ -124,6 +131,22 @@ const Gallery = () => {
     );
     if (!ok) return;
     await run(removeImage({ hid, category: current.name, image }), { success: "Photo deleted", error: "Could not delete the photo." });
+  };
+
+  const addRoomPhotos = async () => {
+    const space = MAX_PER_CATEGORY - current.images.length;
+    if (space <= 0) return showToast({ message: `${current.name} already has ${MAX_PER_CATEGORY} photos.`, type: "error" });
+    const batch = roomPhotosMissing.slice(0, space);
+    const ok = await confirm(
+      `Add ${batch.length} photo${batch.length === 1 ? "" : "s"} from Rooms Setup to ${current.name}? They show on your website at once. The photos stay in Rooms Setup too; nothing is uploaded again.${batch.length < roomPhotosMissing.length ? ` Only ${space} fit here (a category holds ${MAX_PER_CATEGORY}).` : ""}`,
+      { title: "Add room photos?", confirmText: "Yes, add", variant: "primary" },
+    );
+    if (!ok) return;
+    const saved = await run(addImages({ hid, category: current.name, images: batch }), {
+      success: `${batch.length} room photo${batch.length === 1 ? "" : "s"} added to ${current.name}`,
+      error: "Could not add the room photos.",
+    });
+    if (saved && current.draft) setDraftCategory(null);
   };
 
   const removeBroken = async () => {
@@ -360,6 +383,18 @@ const Gallery = () => {
                       </span>
                     )}
                   </div>
+
+                  {roomPhotosMissing.length > 0 && (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/30! bg-blue-500/10 px-3 py-2 text-sm">
+                      <span className="inline-flex items-center gap-2 text-app-text">
+                        <Icon icon={BedDouble} size="sm" className="text-blue-500" />
+                        {roomPhotosMissing.length} photo{roomPhotosMissing.length === 1 ? "" : "s"} from Rooms Setup {roomPhotosMissing.length === 1 ? "is" : "are"} not in {current.name} yet.
+                      </span>
+                      <Button size="sm" icon={ImagePlus} onClick={addRoomPhotos}>
+                        Add room photos
+                      </Button>
+                    </div>
+                  )}
 
                   {brokenHere.length > 0 && (
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/40! bg-red-500/10 px-3 py-2 text-sm">

@@ -6,6 +6,7 @@ import Integration from "../AppIntegration/Integration";
 import Usermanagement from "../UserMgmt/Usermanagement";
 import Wallet from "../Wallet/Wallet";
 import Notification from "./Notification/Notification";
+import DeveloperApi from "./DeveloperApi/DeveloperApi";
 import { useSearchParams } from "react-router-dom";
 import Subscription from "../Wallet/Subscription";
 import { useSelector } from "react-redux";
@@ -35,6 +36,7 @@ const Settings = () => {
       component: <Usermanagement />,
     },
     { key: "Notification", label: "Notification", component: <Notification /> },
+    { key: "Developer API", label: "Developer API", component: <DeveloperApi /> },
     // { key: "EazWallet", label: "EazWallet", component: <Wallet /> },
     { key: "Subscription", label: "Subscription", component: <Subscription /> },
   ];
