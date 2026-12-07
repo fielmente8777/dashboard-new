@@ -15,26 +15,23 @@ import Switch from "../../components/ui/Switch";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useApiAction } from "../../hooks/useApiAction";
+import { useMoveBookingMutation } from "../../redux/api/bookingApi";
 import {
-  useAddMaintenanceMutation,
-  useDeleteMaintenanceMutation,
-  useGetBookingsQuery,
-  useGetRoomsQuery,
-  useMoveBookingMutation,
-  useUpdateMaintenanceMutation,
-} from "../../redux/api/bookingApi";
+  useAddBlockMutation,
+  useGetFrontDeskQuery,
+  useMoveBlockMutation,
+  useMoveStayRoomMutation,
+  useRemoveBlockMutation,
+} from "../../redux/api/frontDeskApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { PAGES, dashboardPath } from "../../routes/paths";
 import { formatPrice } from "../ReservationDesk/constants";
 import TapeChart, { ROOM_COLUMN } from "./TapeChart";
 import {
   STATUS,
-  addBlockRequest,
   addDays,
   buildChart,
   daysBetween,
-  deleteBlockRequest,
-  moveBlockRequest,
   moveBookingRequest,
   occupiedBy,
   todayDay,
@@ -71,8 +68,9 @@ const Row = ({ label, children }) => (
 );
 
 // Front Desk: the room × night tape chart (rooms down, nights across), like a PMS room diary.
-// Data and saving stay on nexon's endpoints (/room, /booking/bookings, /frontdesk/*); every date
-// sent is built and tested in tapeChartModel.js.
+// Data, blocks and room moves on gian-new (/api/v1/front-desk, nexon's Rooms and Bookings in
+// their own shapes). Changing a stay's nights goes to nexon's /frontdesk/update-booking, which
+// re-prices the booking (dates for it built and tested in tapeChartModel.js).
 const FrontDesk = () => {
   const hid = useSelector(selectHid);
   const { confirm } = useConfirm();
@@ -80,14 +78,14 @@ const FrontDesk = () => {
   const run = useApiAction();
   const today = todayDay();
 
-  const rooms = useGetRoomsQuery(hid, { skip: !hid, ...QUERY });
-  const bookings = useGetBookingsQuery({ hid }, { skip: !hid, ...QUERY });
-  const [addMaintenance, adding] = useAddMaintenanceMutation();
-  const [updateMaintenance] = useUpdateMaintenanceMutation();
-  const [deleteMaintenance, deleting] = useDeleteMaintenanceMutation();
+  const [from, setFrom] = useState(() => addDays(today, -1));
+  const desk = useGetFrontDeskQuery({ hid, from }, { skip: !hid, ...QUERY });
+  const [addBlock, adding] = useAddBlockMutation();
+  const [moveBlockOnServer] = useMoveBlockMutation();
+  const [removeBlockOnServer, deleting] = useRemoveBlockMutation();
+  const [moveStayRoom] = useMoveStayRoomMutation();
   const [moveBooking] = useMoveBookingMutation();
 
-  const [from, setFrom] = useState(() => addDays(today, -1));
   const [days, setDays] = useState(14);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -97,8 +95,8 @@ const FrontDesk = () => {
   const [block, setBlock] = useState(null); // { room, first, last, reason } while blocking
   const [assignTo, setAssignTo] = useState({}); // bookingId -> room, in Unassigned / details
 
-  const roomList = useMemo(() => rooms.data || [], [rooms.data]);
-  const bookingList = useMemo(() => bookings.data || [], [bookings.data]);
+  const roomList = useMemo(() => desk.data?.rooms || [], [desk.data]);
+  const bookingList = useMemo(() => desk.data?.bookings || [], [desk.data]);
   const shownRooms = useMemo(
     () => (typeFilter === "all" ? roomList : roomList.filter((r) => String(r.roomType) === typeFilter)),
     [roomList, typeFilter],
@@ -172,11 +170,16 @@ const FrontDesk = () => {
       { title: fromRoom ? "Move this stay?" : "Assign this room?", confirmText: fromRoom ? "Yes, move" : "Yes, assign", cancelText: "Cancel" },
     );
     if (!ok) return;
-    const saved = await run(moveBooking({ hid, ...moveBookingRequest(booking, fromRoom, room, firstNight) }), {
-      success: `${guest} is now in room ${room}`,
-      error: "Could not move the stay.",
-    });
-    if (saved) setOpen(null);
+    // same nights: gian-new (room change only, the price stays); new nights: nexon re-prices it
+    const request =
+      firstNight === booking.checkIn
+        ? moveStayRoom({ hid, bookingId: booking.bookingId, fromRoom: fromRoom ?? null, toRoom: String(room) })
+        : moveBooking({ hid, ...moveBookingRequest(booking, fromRoom, room, firstNight) });
+    const saved = await run(request, { success: `${guest} is now in room ${room}`, error: "Could not move the stay." });
+    if (saved) {
+      setOpen(null);
+      if (firstNight !== booking.checkIn) desk.refetch();
+    }
   };
 
   const moveBlock = async (b, room, first) => {
@@ -189,7 +192,10 @@ const FrontDesk = () => {
       cancelText: "Cancel",
     });
     if (!ok) return;
-    await run(updateMaintenance({ hid, ...moveBlockRequest(b, room, first) }), { success: "Block moved", error: "Could not move the block." });
+    await run(
+      moveBlockOnServer({ hid, block: { roomNumber: b.roomNumber, reason: b.Message, start: b.start, end: b.end }, toRoom: String(room), first }),
+      { success: "Block moved", error: "Could not move the block." },
+    );
   };
 
   const handleMoveBar = useCallback(
@@ -228,7 +234,7 @@ const FrontDesk = () => {
       { title: "Block this room?", confirmText: "Yes, block", cancelText: "Re-check" },
     );
     if (!ok) return;
-    const saved = await run(addMaintenance({ hid, ...addBlockRequest(block.room, block.first, block.last, block.reason.trim()) }), {
+    const saved = await run(addBlock({ hid, roomNumber: String(block.room), first: block.first, last: block.last, reason: block.reason.trim() }), {
       success: `Room ${block.room} blocked`,
       error: "Could not block the room.",
     });
@@ -241,7 +247,10 @@ const FrontDesk = () => {
       confirmText: "Yes, remove",
     });
     if (!ok) return;
-    const saved = await run(deleteMaintenance({ hid, ...deleteBlockRequest(b) }), { success: "Block removed", error: "Could not remove the block." });
+    const saved = await run(
+      removeBlockOnServer({ hid, block: { roomNumber: b.roomNumber, reason: b.Message, start: b.start, end: b.end } }),
+      { success: "Block removed", error: "Could not remove the block." },
+    );
     if (saved) setOpen(null);
   };
 
@@ -249,7 +258,7 @@ const FrontDesk = () => {
   const goToday = () => setFrom(addDays(today, -1));
   const step = (n) => setFrom((f) => addDays(f, n));
   const typeOptions = [{ value: "all", label: "All room types" }, ...roomList.map((r) => ({ value: String(r.roomType), label: r.roomName || r.roomTypeName }))];
-  const loading = rooms.isLoading || rooms.isUninitialized;
+  const loading = desk.isLoading || desk.isUninitialized;
   const matches = search.trim()
     ? chart.bars.filter(
         (b) =>
@@ -267,8 +276,8 @@ const FrontDesk = () => {
       description="Every room and night at a glance. Drag across empty nights to block a room, drag a stay to move it, click a stay for its details."
     >
       {loading && <Skeleton className="h-[32rem] rounded-xl" />}
-      {rooms.isError && <ErrorState message="Could not load the rooms." onRetry={rooms.refetch} />}
-      {!loading && !rooms.isError && roomList.length === 0 && (
+      {desk.isError && <ErrorState message="Could not load the front desk." onRetry={desk.refetch} />}
+      {!loading && !desk.isError && roomList.length === 0 && (
         <EmptyState icon={BedDouble} title="No rooms yet" description="Add rooms in Booking Engine › Rooms Setup to see them here." />
       )}
 
@@ -392,7 +401,6 @@ const FrontDesk = () => {
               onOpenBar={setOpen}
             />
           </div>
-          {bookings.isError && <p className="text-xs text-red-500">Bookings could not be loaded; the rooms are shown without them.</p>}
         </div>
       )}
 
