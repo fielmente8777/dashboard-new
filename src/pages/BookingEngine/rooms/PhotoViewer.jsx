@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../../../components/ui/Icon";
+import CopyUrl from "../../KnowledgeBase/components/CopyUrl";
 
 // Full-screen photo viewer: arrows (or ← →) between photos, thumbnails, Esc or a click outside
 // closes. `photos` are links; `start` is the photo to open on.
@@ -28,12 +29,16 @@ const PhotoViewer = ({ photos = [], start = 0, title, onClose }) => {
   return createPortal(
     <div className="anim-fade fixed inset-0 z-[10000] flex flex-col bg-black/90" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title || "Photos"}>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 text-white" onMouseDown={(e) => e.stopPropagation()}>
-        <p className="min-w-0 truncate text-sm font-medium">
-          {title && <span>{title} · </span>}
-          <span className="text-white/70">
-            {index + 1} / {count}
-          </span>
-        </p>
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <p className="shrink-0 text-sm font-medium">
+            {title && <span>{title} · </span>}
+            <span className="text-white/70">
+              {index + 1} / {count}
+            </span>
+          </p>
+          {/* the photo's link, to paste on the website or anywhere */}
+          <CopyUrl url={photos[index]} tone="dark" className="max-w-md flex-1" />
+        </div>
         <button type="button" onClick={onClose} className="flex size-9 items-center justify-center rounded-full hover:bg-white/15" aria-label="Close">
           <Icon icon={X} />
         </button>

@@ -5,7 +5,7 @@ import { baseApi } from "./baseApi";
 //   gallery: { categories: [{ name, images: [link], required }], engineBanner: link | null }
 const APP = { service: "app" };
 const data = (response) => response?.data ?? null;
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["WebsiteGallery"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["WebsiteGallery", "RoomType"] });
 
 // the gallery answer of a change is the whole new gallery: put it straight in the cache
 const updateCache = (hid) => async (_arg, { dispatch, queryFulfilled }) => {
@@ -19,6 +19,14 @@ const updateCache = (hid) => async (_arg, { dispatch, queryFulfilled }) => {
 
 export const websiteApi = api.injectEndpoints({
   endpoints: (build) => ({
+    // every photo of the property in one answer (one source for Gallery, the AI knowledge base
+    // and the booking engine): { categories, engineBanner, rooms: [{ id, name, type, photos }] }
+    getPropertyPhotos: build.query({
+      query: (hid) => ({ url: "/api/v1/website/photos", params: { hid } }),
+      transformResponse: data,
+      providesTags: ["WebsiteGallery", "RoomType"],
+      extraOptions: APP,
+    }),
     getGallery: build.query({
       query: (hid) => ({ url: "/api/v1/website/gallery", params: { hid } }),
       transformResponse: data,
@@ -69,6 +77,7 @@ export const websiteApi = api.injectEndpoints({
 });
 
 export const {
+  useGetPropertyPhotosQuery,
   useGetGalleryQuery,
   useAddGalleryImagesMutation,
   useRemoveGalleryImageMutation,
