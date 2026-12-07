@@ -864,44 +864,6 @@ html.dark select option {
   color: #3b82f6;
 }
 
-/* Front desk calendar (DayPilot Lite). Its theme is a set of CSS variables
-   on .scheduler_default_main, injected at runtime; the wrapper class outranks
-   it and points every colour at the app tokens, so it follows light / dark. */
-.fd-calendar .scheduler_default_main {
-  --dp-scheduler-font-family: inherit;
-  --dp-scheduler-font-size: 13px;
-  --dp-scheduler-border-color: var(--app-border);
-  --dp-scheduler-border-inner-color: var(--app-border);
-  --dp-scheduler-grid-line-color: color-mix(in srgb, var(--app-text) 8%, transparent);
-  --dp-scheduler-grid-line-break-color: color-mix(in srgb, var(--app-text) 18%, transparent);
-  --dp-scheduler-cell-bg-color: var(--app-surface);
-  --dp-scheduler-cell-business-bg-color: var(--app-surface);
-  --dp-scheduler-header-bg-color: var(--app-surface-secondary);
-  --dp-scheduler-header-color: var(--app-text);
-  --dp-scheduler-event-color: #ffffff;
-  --dp-scheduler-event-border-radius: 6px;
-  --dp-scheduler-event-box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  --dp-scheduler-event-selected-bg-color: color-mix(in srgb, #3b82f6 35%, transparent);
-  --dp-scheduler-selectionrectangle-color: #3b82f6;
-  --dp-scheduler-focus-outline-color: #3b82f6;
-  --dp-scheduler-shadow-color: color-mix(in srgb, #3b82f6 25%, transparent);
-  --dp-scheduler-shadow-border-color: #3b82f6;
-  border-radius: 0.5rem;
-  overflow: hidden;
-}
-/* room-type header rows: a band across the grid, clickable to fold */
-.fd-calendar .fd-group-row {
-  cursor: pointer;
-  font-weight: 600;
-}
-.fd-calendar .fd-group-row,
-.fd-calendar .fd-group-cell {
-  background: color-mix(in srgb, var(--app-text) 5%, var(--app-surface-secondary)) !important;
-}
-.fd-calendar .fd-group-cell {
-  pointer-events: none;
-}
-
 /* ---- AI assistant launcher (components/chatbot/ChatbotWidget.jsx) ----
    ai-fab-glow     a soft ring that breathes out of the button every few seconds
    ai-fab-twinkle  the sparkle icon turns and grows a little now and then
