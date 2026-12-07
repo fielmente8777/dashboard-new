@@ -1,224 +1,231 @@
-import { ImageOff, Save, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import Button from "../../components/ui/Button";
+import { Save } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import Card from "../../components/ui/Card";
 import { Field, Input, Textarea } from "../../components/ui/Field";
 import PageShell from "../../components/ui/PageShell";
-import { Skeleton } from "../../components/ui/States";
-import { useImageUpload } from "../../hooks/useImageUpload";
-import {
-  useSaveFooterMutation,
-  useSaveSocialLinksMutation,
-  useSaveTrackingCodesMutation,
-} from "../../redux/api/cmsApi";
+import SaveBar from "../../components/ui/SaveBar";
+import { ErrorState, Skeleton } from "../../components/ui/States";
+import Switch from "../../components/ui/Switch";
+import Button from "../../components/ui/Button";
+import { useConfirm } from "../../context/ConfirmContext";
+import { getApiErrorMessage } from "../../redux/api/baseApi";
+import { useGetWebsiteProfileQuery, useUpdateWebsiteProfileMutation } from "../../redux/api/websiteApi";
+import { selectHid } from "../../redux/slice/UserSlice";
+import ContentPhotoField from "./components/ContentPhotoField";
 import { useCmsAction } from "./hooks/useCmsAction";
-import { useWebsiteData } from "./hooks/useWebsiteData";
-import Icon from "../../components/ui/Icon";
 
-// `key` is the field name in the website data
-const CONTACT_FIELDS = [
-  { key: "Phone", label: "Phone" },
-  { key: "WhatsApp", label: "WhatsApp number" },
-  { key: "Email", label: "Email" },
-  { key: "City", label: "City" },
-  { key: "Address", label: "Address", multiline: true },
-  { key: "AboutText", label: "About text", multiline: true },
-  { key: "NewsLetterText", label: "Newsletter text", multiline: true },
+const CONTACT = [
+  { key: "phone", label: "Phone", placeholder: "+91 98xxxxxxx" },
+  { key: "whatsapp", label: "WhatsApp number", placeholder: "+91 98xxxxxxx" },
+  { key: "email", label: "Email", placeholder: "stay@yourhotel.com", type: "email" },
+  { key: "city", label: "City" },
+  { key: "address", label: "Address", multiline: true },
+  { key: "aboutText", label: "About text (footer)", multiline: true },
+  { key: "newsletterText", label: "Newsletter text", multiline: true },
 ];
 
-const SOCIAL_FIELDS = [
-  { key: "Facebook", label: "Facebook" },
-  { key: "Instagram", label: "Instagram" },
-  { key: "Linkedin", label: "LinkedIn" },
-  { key: "Youtube", label: "YouTube" },
-  { key: "Twitter", label: "Twitter" },
-  { key: "Tripadvisors", label: "Tripadvisor" },
+const SOCIAL = [
+  { key: "facebook", label: "Facebook", host: "facebook.com" },
+  { key: "instagram", label: "Instagram", host: "instagram.com" },
+  { key: "youtube", label: "YouTube", host: "youtube.com" },
+  { key: "linkedin", label: "LinkedIn", host: "linkedin.com" },
+  { key: "twitter", label: "X (Twitter)", host: "x.com" },
+  { key: "tripadvisor", label: "Tripadvisor", host: "tripadvisor.in" },
+  { key: "pinterest", label: "Pinterest", host: "pinterest.com" },
+  { key: "whatsapp", label: "WhatsApp link", host: "wa.me" },
+  { key: "snapchat", label: "Snapchat", host: "snapchat.com" },
+  { key: "reddit", label: "Reddit", host: "reddit.com" },
+  { key: "tumblr", label: "Tumblr", host: "tumblr.com" },
 ];
 
-const TRACKING_FIELDS = [
-  { key: "TagManager", label: "Google Tag Manager" },
-  { key: "Analytics", label: "Google Analytics" },
-  { key: "Console", label: "Google Search Console" },
-  { key: "Pixel", label: "Facebook Pixel" },
-  { key: "Clarity", label: "Microsoft Clarity" },
-  { key: "Pagespeed", label: "PageSpeed Insights" },
+const REVIEWS = [
+  { key: "google", label: "Google reviews" },
+  { key: "tripadvisor", label: "Tripadvisor reviews" },
+  { key: "facebook", label: "Facebook reviews" },
+  { key: "instagram", label: "Instagram" },
+  { key: "write", label: "\"Write a review\" link" },
 ];
 
-const FieldList = ({ fields, values, onChange, placeholder }) => (
-  <div className="space-y-4">
-    {fields.map(({ key, label, multiline }) => {
-      const Control = multiline ? Textarea : Input;
+const TRACKING = [
+  { key: "tagManager", label: "Google Tag Manager", placeholder: "GTM-XXXXXXX" },
+  { key: "analytics", label: "Google Analytics", placeholder: "G-XXXXXXXXXX" },
+  { key: "searchConsole", label: "Google Search Console", placeholder: "verification code" },
+  { key: "pixel", label: "Meta (Facebook) Pixel", placeholder: "Pixel ID" },
+  { key: "clarity", label: "Microsoft Clarity", placeholder: "project ID" },
+  { key: "pagespeed", label: "PageSpeed Insights", placeholder: "" },
+];
 
-      return (
-        <Field key={key} label={label}>
-          <Control
-            value={values[key] ?? ""}
-            onChange={(e) => onChange({ ...values, [key]: e.target.value })}
-            placeholder={placeholder ? placeholder(label) : `Enter ${label.toLowerCase()}`}
-          />
-        </Field>
-      );
-    })}
-  </div>
-);
+const isLink = (v) => !v || /^(https?:\/\/)?\S+\.\S+$/.test(v.trim());
+const isEmail = (v) => !v || /^\S+@\S+\.\S+$/.test(v.trim());
 
+// only what changed, in the PATCH /website/profile shape
+const changes = (saved, form) => {
+  const patch = {};
+  for (const section of ["footer", "reviews", "tracking"]) {
+    const diff = Object.fromEntries(Object.entries(form[section]).filter(([k, v]) => v !== saved[section][k]).map(([k, v]) => [k, v.trim()]));
+    if (Object.keys(diff).length) patch[section] = diff;
+  }
+  const social = {};
+  for (const [k, link] of Object.entries(form.social)) {
+    const was = saved.social[k];
+    const one = {};
+    if (link.url !== was.url) one.url = link.url.trim();
+    if (link.show !== was.show && link.show !== null) one.show = link.show;
+    if (Object.keys(one).length) social[k] = one;
+  }
+  if (Object.keys(social).length) patch.social = social;
+  return patch;
+};
+
+// Profile and links on gian-new (/api/v1/website/profile): footer contact details and logo, social
+// links (with "show on website"), review links and tracking codes. Only changed fields are saved.
 const Profile = () => {
-  const logoInputRef = useRef(null);
-  const { data, isLoading } = useWebsiteData();
-  const runCmsAction = useCmsAction();
-  const { upload, isUploading } = useImageUpload();
-  const [saveFooter, footerState] = useSaveFooterMutation();
-  const [saveSocialLinks, linksState] = useSaveSocialLinksMutation();
-  const [saveTrackingCodes, codesState] = useSaveTrackingCodesMutation();
-  const [footer, setFooter] = useState({});
-  const [links, setLinks] = useState({});
-  const [codes, setCodes] = useState({});
+  const hid = useSelector(selectHid);
+  const { confirm } = useConfirm();
+  const run = useCmsAction();
+  const profile = useGetWebsiteProfileQuery(hid, { skip: !hid, refetchOnMountOrArgChange: true });
+  const [save, { isLoading: isSaving }] = useUpdateWebsiteProfileMutation();
+  const [form, setForm] = useState(null);
 
-  const isSaving =
-    footerState.isLoading || linksState.isLoading || codesState.isLoading;
-
-  // load the saved values into the form (again after every save or location switch)
+  // the saved values into the form (again after every save or property switch)
   useEffect(() => {
-    setFooter({ ...data?.Footer });
-    setLinks({ ...data?.Links });
-    setCodes({ ...data?.Reviews });
-  }, [data]);
+    setForm(profile.data ? structuredClone(profile.data) : null);
+  }, [profile.data]);
 
-  const handleLogoChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const patch = useMemo(() => (form && profile.data ? changes(profile.data, form) : {}), [form, profile.data]);
+  const hasChanges = Object.keys(patch).length > 0;
+  const problem = useMemo(() => {
+    if (!form) return null;
+    if (!isEmail(form.footer.email)) return "Check the email address";
+    const badSocial = SOCIAL.find((s) => !isLink(form.social[s.key].url));
+    if (badSocial) return `Check the ${badSocial.label} link`;
+    const badReview = REVIEWS.find((r) => !isLink(form.reviews[r.key]));
+    return badReview ? `Check the ${badReview.label} link` : null;
+  }, [form]);
 
-    const logoUrl = await upload(file);
-    if (logoUrl) setFooter((prev) => ({ ...prev, Logo: logoUrl }));
+  const set = (section, key, value) => setForm((f) => ({ ...f, [section]: { ...f[section], [key]: value } }));
+  const setLink = (key, patchOne) => setForm((f) => ({ ...f, social: { ...f.social, [key]: { ...f.social[key], ...patchOne } } }));
+
+  const onSave = () => run(save({ hid, ...patch }), { success: "Profile saved", error: "Could not save the profile." });
+  const onDiscard = async () => {
+    if (await confirm("Throw away the changes you made?", { title: "Discard changes?", confirmText: "Discard" })) setForm(structuredClone(profile.data));
   };
 
-  const handleSave = () =>
-    runCmsAction(
-      [
-        saveSocialLinks({
-          Facebook: links.Facebook,
-          Instagram: links.Instagram,
-          Twitter: links.Twitter,
-          Youtube: links.Youtube,
-          Linkedin: links.Linkedin,
-          Tripadvisors: links.Tripadvisors,
-        }),
-        saveFooter({
-          Address: footer.Address,
-          Phone: footer.Phone,
-          WhatsApp: footer.WhatsApp,
-          NewsLetterText: footer.NewsLetterText,
-          city: footer.City,
-          email: footer.Email,
-          Abouttext: footer.AboutText,
-          logo: footer.Logo,
-        }),
-        saveTrackingCodes({
-          Clarity: codes.Clarity,
-          TagManager: codes.TagManager,
-          Console: codes.Console,
-          Pixel: codes.Pixel,
-          Analytics: codes.Analytics,
-          Pagespeed: codes.Pagespeed,
-        }),
-      ],
-      { success: "Profile updated", error: "Could not update the profile." },
+  if (profile.isError) {
+    return (
+      <PageShell title="Profile and Links">
+        <ErrorState message={getApiErrorMessage(profile.error, "Could not load the profile.")} onRetry={profile.refetch} />
+      </PageShell>
     );
-
-  const hasUnsavedLogo = footer.Logo !== data?.Footer?.Logo;
+  }
 
   return (
     <PageShell
       title="Profile and Links"
-      description="Contact details, social links and tracking codes used across your website."
+      description="Contact details, logo, social links and tracking codes used across your website and booking engine."
       actions={
-        <Button
-          icon={Save}
-          loading={isSaving}
-          disabled={isLoading || isUploading}
-          onClick={handleSave}
-        >
+        <Button icon={Save} loading={isSaving} disabled={!hasChanges || Boolean(problem)} onClick={onSave}>
           Save changes
         </Button>
       }
     >
-      {isLoading ? (
+      {!form ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <Skeleton className="h-96" />
           <Skeleton className="h-96" />
         </div>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <div className="space-y-5">
-            <Card title="Logo">
-              <div className="flex items-center gap-4">
-                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-app-border! bg-app-surface-secondary">
-                  {footer.Logo ? (
-                    <img
-                      src={footer.Logo}
-                      alt="Logo"
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <Icon icon={ImageOff} size="xl" className="text-app-text-faint" />
-                  )}
-                </div>
-                <div>
-                  <Button
-                    variant="secondary"
-                    icon={Upload}
-                    loading={isUploading}
-                    onClick={() => logoInputRef.current?.click()}
-                  >
-                    Change logo
-                  </Button>
-                  <p className="mt-1.5 text-xs text-app-text-muted">
-                    {hasUnsavedLogo
-                      ? "New logo uploaded. Save changes to apply it."
-                      : "PNG or JPG with a transparent or white background."}
-                  </p>
-                  <input
-                    ref={logoInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleLogoChange}
+        <div className="space-y-5">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <div className="space-y-5">
+              <Card title="Logo" description="Shown in your website's header and footer.">
+                <div className="max-w-xs">
+                  <ContentPhotoField
+                    value={form.footer.logo}
+                    onChange={(logo) => set("footer", "logo", logo)}
+                    aspect="aspect-[3/2]"
+                    fit="object-contain p-3"
+                    hint="PNG or WebP with a transparent or white background works best."
                   />
                 </div>
+              </Card>
+
+              <Card title="Contact details">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {CONTACT.map(({ key, label, placeholder, multiline, type }) => {
+                    const Control = multiline ? Textarea : Input;
+                    return (
+                      <Field
+                        key={key}
+                        label={label}
+                        className={multiline ? "sm:col-span-2" : ""}
+                        error={key === "email" && !isEmail(form.footer.email) ? "Check the email address" : null}
+                      >
+                        <Control type={type} value={form.footer[key]} onChange={(e) => set("footer", key, e.target.value)} placeholder={placeholder ?? ""} />
+                      </Field>
+                    );
+                  })}
+                </div>
+              </Card>
+            </div>
+
+            <div className="space-y-5">
+              <Card title="Social links" description="Switch a link off to hide its icon on your website without deleting it.">
+                <ul className="space-y-3">
+                  {SOCIAL.map(({ key, label, host }) => {
+                    const link = form.social[key];
+                    return (
+                      <li key={key}>
+                        <Field label={label} error={isLink(link.url) ? null : "Use a full link, e.g. https://" + host + "/yourhotel"}>
+                          <div className="flex items-center gap-3">
+                            <Input value={link.url} onChange={(e) => setLink(key, { url: e.target.value })} placeholder={`https://${host}/yourhotel`} />
+                            <Switch
+                              checked={link.show !== false && Boolean(link.url)}
+                              disabled={!link.url}
+                              onChange={(show) => setLink(key, { show })}
+                              label={`Show ${label} on the website`}
+                            />
+                          </div>
+                        </Field>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            </div>
+          </div>
+
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <Card title="Review links" description="Where guests read and write reviews about you.">
+              <div className="space-y-4">
+                {REVIEWS.map(({ key, label }) => (
+                  <Field key={key} label={label} error={isLink(form.reviews[key]) ? null : "Use a full link, starting with https://"}>
+                    <Input value={form.reviews[key]} onChange={(e) => set("reviews", key, e.target.value)} placeholder="https://" />
+                  </Field>
+                ))}
               </div>
             </Card>
-
-            <Card title="Contact details">
-              <FieldList
-                fields={CONTACT_FIELDS}
-                values={footer}
-                onChange={setFooter}
-              />
+            <Card title="Tracking codes" description="IDs of the analytics tools connected to your website.">
+              <div className="space-y-4">
+                {TRACKING.map(({ key, label, placeholder }) => (
+                  <Field key={key} label={label}>
+                    <Input value={form.tracking[key]} onChange={(e) => set("tracking", key, e.target.value)} placeholder={placeholder} />
+                  </Field>
+                ))}
+              </div>
             </Card>
           </div>
 
-          <div className="space-y-5">
-            <Card title="Social links">
-              <FieldList
-                fields={SOCIAL_FIELDS}
-                values={links}
-                onChange={setLinks}
-                placeholder={(label) => `https://www.${label.toLowerCase()}.com/`}
-              />
-            </Card>
-
-            <Card
-              title="Tracking codes"
-              description="IDs of the analytics tools connected to your website."
-            >
-              <FieldList
-                fields={TRACKING_FIELDS}
-                values={codes}
-                onChange={setCodes}
-              />
-            </Card>
-          </div>
+          <SaveBar
+            show={hasChanges}
+            message={problem ?? "You have unsaved changes."}
+            onSave={onSave}
+            onDiscard={onDiscard}
+            saving={isSaving}
+            disabled={Boolean(problem)}
+            saveIcon={Save}
+          />
         </div>
       )}
     </PageShell>
