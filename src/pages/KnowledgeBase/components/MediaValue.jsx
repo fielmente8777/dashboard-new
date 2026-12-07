@@ -1,4 +1,5 @@
-import { Image as ImageIcon, Maximize2 } from "lucide-react";
+import PropertyPhotoPicker from "../../../components/media/PropertyPhotoPicker";
+import { Image as ImageIcon, Maximize2, Images } from "lucide-react";
 import { useState } from "react";
 import Button from "../../../components/ui/Button";
 import CopyUrl from "./CopyUrl";
@@ -76,9 +77,15 @@ export const MediaValue = ({ value, onChange, mimeType }) => {
 // uploads straight away and hands the new URL to `onAdd`.
 export const AddMediaButton = ({ onAdd }) => {
   const picker = useMediaPicker(onAdd);
+  const [choosing, setChoosing] = useState(false);
 
   return (
     <>
+      {/* the hotel's own room / gallery photos, from one place: nothing uploaded twice */}
+      <Button variant="dashed" icon={Images} onClick={() => setChoosing(true)}>
+        From property photos
+      </Button>
+      <PropertyPhotoPicker open={choosing} onClose={() => setChoosing(false)} onPick={(links) => links.forEach((url) => onAdd(url))} />
       <Button
         variant="dashed"
         icon={ImageIcon}

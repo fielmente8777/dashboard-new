@@ -1,4 +1,5 @@
-import { FileText, ImagePlus, Loader2, Maximize2, Play, RefreshCw, Trash2 } from "lucide-react";
+import PropertyPhotoPicker from "../../../components/media/PropertyPhotoPicker";
+import { FileText, ImagePlus, Loader2, Maximize2, Play, RefreshCw, Trash2, Images } from "lucide-react";
 import { useState } from "react";
 import { mediaKindFor } from "../../Media/components/mediaFormat";
 import { useMediaPicker } from "../hooks/useMediaPicker";
@@ -103,8 +104,19 @@ function TileButton({ icon: Icon, label, onClick, danger, disabled, spin }) {
 
 function AddTile({ onAdd }) {
   const picker = useMediaPicker(onAdd);
+  const [choosing, setChoosing] = useState(false);
   return (
     <>
+      {/* the hotel's own room / gallery photos, from one place: nothing uploaded twice */}
+      <button
+        type="button"
+        onClick={() => setChoosing(true)}
+        className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-app-border! px-2 text-center text-sm text-app-text-muted transition hover:border-blue-400! hover:bg-blue-500/5 hover:text-blue-600"
+      >
+        <Images className="size-6" />
+        From property photos
+      </button>
+      <PropertyPhotoPicker open={choosing} onClose={() => setChoosing(false)} onPick={(links) => links.forEach((url) => onAdd(url))} />
       <button
         type="button"
         onClick={picker.open}
