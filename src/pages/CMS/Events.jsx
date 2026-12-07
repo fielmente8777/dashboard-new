@@ -1,200 +1,84 @@
-import { CalendarDays, Clock, MapPin, Plus } from "lucide-react";
-import { useState } from "react";
-import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
-import { Field, Input, Textarea } from "../../components/ui/Field";
-import ImagePicker from "../../components/ui/ImagePicker";
-import PageShell from "../../components/ui/PageShell";
-import { useConfirm } from "../../context/ConfirmContext";
-import { useImageUpload } from "../../hooks/useImageUpload";
-import { useEventOperationMutation } from "../../redux/api/cmsApi";
-import ContentCard from "./components/ContentCard";
-import ContentGrid from "./components/ContentGrid";
-import { useCmsAction } from "./hooks/useCmsAction";
-import { useWebsiteData } from "./hooks/useWebsiteData";
-import { formatDate } from "./utils";
-import Icon from "../../components/ui/Icon";
+import { CalendarDays, Clock, MapPin } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
+import { Field, Input, Textarea } from "../../components/ui/Field";
+import Icon from "../../components/ui/Icon";
+import ContentListPage from "./components/ContentListPage";
+import ContentPhotoField from "./components/ContentPhotoField";
+import { formatDate } from "./utils";
 
-const EMPTY_FORM = {
-  heading: "",
-  text: "",
-  date: "",
-  time: "",
-  location: "",
-  bookingUrl: "",
-};
+const isLink = (v) => !v || /^https?:\/\/\S+\.\S+/.test(v.trim());
 
-const Events = () => {
-  const { data, isLoading } = useWebsiteData();
-  const { confirm } = useConfirm();
-  const runCmsAction = useCmsAction();
-  const { upload, isUploading } = useImageUpload();
-  const [addEvent, { isLoading: isAdding }] = useEventOperationMutation();
-  const [removeEvent] = useEventOperationMutation();
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [image, setImage] = useState(null);
+const EventForm = ({ value, set }) => (
+  <div className="grid gap-4 md:grid-cols-2">
+    <Field label="Banner photo" as="div" className="md:row-span-3">
+      <ContentPhotoField value={value.image} onChange={(image) => set({ image })} />
+    </Field>
+    <Field label="Event title">
+      <Input autoFocus maxLength={200} value={value.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. New Year Gala Dinner" />
+    </Field>
+    <Field label="Location">
+      <Input maxLength={200} value={value.location} onChange={(e) => set({ location: e.target.value })} placeholder="e.g. Poolside lawn" />
+    </Field>
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="Date" as="div">
+        <DatePicker value={value.date} onChange={(date) => set({ date })} />
+      </Field>
+      <Field label="Time" as="div">
+        <DatePicker mode="time" value={value.time} onChange={(time) => set({ time })} />
+      </Field>
+    </div>
+    <Field label="Description" className="md:col-span-2">
+      <Textarea rows={4} value={value.text} onChange={(e) => set({ text: e.target.value })} placeholder="What is the event about?" />
+    </Field>
+    <Field label="Booking link (optional)" className="md:col-span-2" error={isLink(value.bookingUrl) ? null : "Use a full link, starting with https://"}>
+      <Input type="url" value={value.bookingUrl} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://" />
+    </Field>
+  </div>
+);
 
-  const events = data?.Events || [];
-  const setField = (name) => (e) =>
-    setForm({ ...form, [name]: e.target.value });
+const Meta = ({ item }) => (
+  <div className="flex flex-wrap gap-x-4 gap-y-1">
+    {item.date && (
+      <span className="flex items-center gap-1">
+        <Icon icon={CalendarDays} size="sm" /> {formatDate(item.date)}
+      </span>
+    )}
+    {item.time && (
+      <span className="flex items-center gap-1">
+        <Icon icon={Clock} size="sm" /> {item.time}
+      </span>
+    )}
+    {item.location && (
+      <span className="flex items-center gap-1">
+        <Icon icon={MapPin} size="sm" /> {item.location}
+      </span>
+    )}
+  </div>
+);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+const today = () => new Date().toISOString().slice(0, 10);
 
-    const imageUrl = await upload(image);
-    if (!imageUrl) return;
-
-    const added = await runCmsAction(
-      addEvent({
-        operation: "append",
-        Heading: form.heading,
-        Text: form.text,
-        Image: imageUrl,
-        Date: form.date,
-        Time: form.time,
-        Location: form.location,
-        BookingUrl: form.bookingUrl,
-      }),
-      { success: "Event added", error: "Could not add the event." },
-    );
-
-    if (added) {
-      setForm(EMPTY_FORM);
-      setImage(null);
-    }
-  };
-
-  const handleDelete = async (event, index) => {
-    const confirmed = await confirm(
-      `Delete "${event.Heading}"? This cannot be undone.`,
-      { title: "Delete event" },
-    );
-    if (!confirmed) return;
-
-    await runCmsAction(removeEvent({ operation: "pop", index }), {
-      success: "Event deleted",
-      error: "Could not delete the event.",
-    });
-  };
-
-  return (
-    <PageShell
-      title="Events"
-      description="Upcoming events shown on your website."
-    >
-      <ContentGrid
-        isLoading={isLoading}
-        isEmpty={events.length === 0}
-        emptyIcon={CalendarDays}
-        emptyTitle="No events yet"
-      >
-        {events.map((event, index) => {
-          // older events were saved with lowercase keys
-          const date = event.Date || event.date;
-          const time = event.Time || event.time;
-          const location = event.Location || event.location;
-
-          return (
-            <ContentCard
-              key={`${index}-${event.Heading}`}
-              image={event.Image}
-              title={event.Heading}
-              onDelete={() => handleDelete(event, index)}
-            >
-              <p>{event.Text}</p>
-              <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-2 text-xs">
-                {date && (
-                  <span className="flex items-center gap-1">
-                    <Icon icon={CalendarDays} size="sm" /> {formatDate(date)}
-                  </span>
-                )}
-                {time && (
-                  <span className="flex items-center gap-1">
-                    <Icon icon={Clock} size="sm" /> {time}
-                  </span>
-                )}
-                {location && (
-                  <span className="flex items-center gap-1">
-                    <Icon icon={MapPin} size="sm" /> {location}
-                  </span>
-                )}
-              </div>
-            </ContentCard>
-          );
-        })}
-      </ContentGrid>
-
-      <Card title="Add event">
-        <form
-          onSubmit={handleSubmit}
-          className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-        >
-          <Field label="Banner image" as="div" className="lg:row-span-3">
-            <ImagePicker file={image} onChange={setImage} className="h-52" />
-          </Field>
-
-          <Field label="Event title">
-            <Input
-              required
-              value={form.heading}
-              onChange={setField("heading")}
-              placeholder="e.g. New Year Gala Dinner"
-            />
-          </Field>
-          <Field label="Location">
-            <Input
-              required
-              value={form.location}
-              onChange={setField("location")}
-              placeholder="e.g. Poolside lawn"
-            />
-          </Field>
-          <Field label="Date">
-            <DatePicker
-              value={form.date}
-              onChange={(date) => setForm({ ...form, date })}
-            />
-          </Field>
-          <Field label="Time">
-            <DatePicker
-              mode="time"
-              value={form.time}
-              onChange={(time) => setForm({ ...form, time })}
-            />
-          </Field>
-          <Field label="Description" className="md:col-span-2">
-            <Textarea
-              required
-              rows={2}
-              value={form.text}
-              onChange={setField("text")}
-              placeholder="What is the event about?"
-            />
-          </Field>
-          <Field label="Booking link (optional)" className="md:col-span-2">
-            <Input
-              type="url"
-              value={form.bookingUrl}
-              onChange={setField("bookingUrl")}
-              placeholder="https://"
-            />
-          </Field>
-
-          <div className="flex items-end justify-end">
-            <Button
-              type="submit"
-              icon={Plus}
-              loading={isUploading || isAdding}
-              disabled={!image || !form.date || !form.time}
-            >
-              Add event
-            </Button>
-          </div>
-        </form>
-      </Card>
-    </PageShell>
-  );
-};
+// Events on gian-new (/api/v1/website/content/events): add, edit, delete and order.
+const Events = () => (
+  <ContentListPage
+    section="events"
+    title="Events"
+    description="Events shown on your website. Click an event to edit it."
+    noun="Event"
+    emptyIcon={CalendarDays}
+    emptyText="Gala dinners, live music, festivals: anything guests can join."
+    emptyItem={{ title: "", text: "", image: "", date: "", time: "", location: "", bookingUrl: "" }}
+    Form={EventForm}
+    validate={(f) => (!f.title.trim() ? "Give the event a title" : !isLink(f.bookingUrl) ? "Check the booking link" : null)}
+    toItem={(f) => ({ ...f, bookingUrl: f.bookingUrl.trim() })}
+    card={(item) => ({
+      image: item.image,
+      title: item.title,
+      body: item.text,
+      badge: item.date && item.date < today() ? "Past" : null,
+      meta: <Meta item={item} />,
+    })}
+  />
+);
 
 export default Events;

@@ -1,191 +1,64 @@
-import { Plus, Tag } from "lucide-react";
-import { useState } from "react";
-import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
-import { Field, Input, Textarea } from "../../components/ui/Field";
-import ImagePicker from "../../components/ui/ImagePicker";
-import PageShell from "../../components/ui/PageShell";
-import TagInput from "../../components/ui/TagInput";
-import { useConfirm } from "../../context/ConfirmContext";
-import { useImageUpload } from "../../hooks/useImageUpload";
-import { useSaveOffersMutation } from "../../redux/api/cmsApi";
-import ContentCard from "./components/ContentCard";
-import ContentGrid from "./components/ContentGrid";
-import { useCmsAction } from "./hooks/useCmsAction";
-import { useWebsiteData } from "./hooks/useWebsiteData";
-import { formatDate } from "./utils";
+import { Tag } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
+import { Field, Input, Textarea } from "../../components/ui/Field";
+import TagInput from "../../components/ui/TagInput";
+import ContentListPage from "./components/ContentListPage";
+import ContentPhotoField from "./components/ContentPhotoField";
+import { formatDate } from "./utils";
 
-const EMPTY_FORM = {
-  name: "",
-  hotel: "",
-  description: "",
-  valid: "",
-  inclusion: [],
-  details: "",
-};
+const OfferForm = ({ value, set }) => (
+  <div className="grid gap-4 md:grid-cols-2">
+    <Field label="Offer photo" as="div" className="md:row-span-3">
+      <ContentPhotoField value={value.image} onChange={(image) => set({ image })} />
+    </Field>
+    <Field label="Offer name">
+      <Input autoFocus maxLength={200} value={value.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Monsoon Getaway" />
+    </Field>
+    <Field label="Hotel (optional)">
+      <Input maxLength={200} value={value.hotel} onChange={(e) => set({ hotel: e.target.value })} placeholder="Hotel name" />
+    </Field>
+    <Field label="Valid till" as="div">
+      <DatePicker value={value.validTill} onChange={(validTill) => set({ validTill })} />
+    </Field>
+    <Field label="Description" className="md:col-span-2">
+      <Textarea rows={3} value={value.description} onChange={(e) => set({ description: e.target.value })} placeholder="What does the guest get?" />
+    </Field>
+    <Field label="Inclusions" as="div" className="md:col-span-2">
+      <TagInput value={value.inclusions} onChange={(inclusions) => set({ inclusions })} placeholder="e.g. Breakfast for two" />
+    </Field>
+    <Field label="Need to know" className="md:col-span-2">
+      <Textarea rows={2} value={value.details} onChange={(e) => set({ details: e.target.value })} placeholder="Terms, blackout dates, ..." />
+    </Field>
+  </div>
+);
 
-const Offers = () => {
-  const { data, isLoading } = useWebsiteData();
-  const { confirm } = useConfirm();
-  const runCmsAction = useCmsAction();
-  const { upload, isUploading } = useImageUpload();
-  const [saveOffers, { isLoading: isSaving }] = useSaveOffersMutation();
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [image, setImage] = useState(null);
+const today = () => new Date().toISOString().slice(0, 10);
 
-  // The endpoint replaces the whole list, so every save sends the current
-  // offers from the store plus or minus the one being changed.
-  const offers = data?.Offers || [];
-  const setField = (name) => (e) =>
-    setForm({ ...form, [name]: e.target.value });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    const imageUrl = await upload(image);
-    if (!imageUrl) return;
-
-    const added = await runCmsAction(
-      saveOffers({ offer: [...offers, { ...form, image: imageUrl }] }),
-      { success: "Offer added", error: "Could not add the offer." },
-    );
-
-    if (added) {
-      setForm(EMPTY_FORM);
-      setImage(null);
-    }
-  };
-
-  const handleDelete = async (offer, index) => {
-    const confirmed = await confirm(
-      `Delete "${offer.name}"? This cannot be undone.`,
-      { title: "Delete offer" },
-    );
-    if (!confirmed) return;
-
-    await runCmsAction(
-      saveOffers({ offer: offers.filter((_, i) => i !== index) }),
-      { success: "Offer deleted", error: "Could not delete the offer." },
-    );
-  };
-
-  return (
-    <PageShell
-      title="Offers"
-      description="Deals and packages shown on your website."
-    >
-      <ContentGrid
-        isLoading={isLoading}
-        isEmpty={offers.length === 0}
-        emptyIcon={Tag}
-        emptyTitle="No offers yet"
-      >
-        {offers.map((offer, index) => (
-          <ContentCard
-            key={`${index}-${offer.name}`}
-            image={offer.image}
-            title={offer.name}
-            onDelete={() => handleDelete(offer, index)}
-          >
-            <p>{offer.description}</p>
-            {offer.valid && (
-              <p className="text-xs font-medium text-app-text">
-                Valid till {formatDate(offer.valid)}
-              </p>
-            )}
-            {offer.inclusion?.length > 0 && (
-              <div>
-                <p className="text-xs font-medium text-app-text">Includes</p>
-                <ul className="list-disc pl-4">
-                  {offer.inclusion.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {offer.details && (
-              <div>
-                <p className="text-xs font-medium text-app-text">
-                  Need to know
-                </p>
-                <p>{offer.details}</p>
-              </div>
-            )}
-          </ContentCard>
-        ))}
-      </ContentGrid>
-
-      <Card title="Add offer">
-        <form
-          onSubmit={handleSubmit}
-          className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-        >
-          <Field label="Offer image" as="div" className="lg:row-span-3">
-            <ImagePicker file={image} onChange={setImage} className="h-52" />
-          </Field>
-
-          <Field label="Offer name">
-            <Input
-              required
-              value={form.name}
-              onChange={setField("name")}
-              placeholder="e.g. Monsoon Getaway"
-            />
-          </Field>
-          <Field label="Hotel">
-            <Input
-              required
-              value={form.hotel}
-              onChange={setField("hotel")}
-              placeholder="Hotel name"
-            />
-          </Field>
-          <Field label="Description" className="md:col-span-2">
-            <Textarea
-              required
-              rows={2}
-              value={form.description}
-              onChange={setField("description")}
-              placeholder="What does the guest get?"
-            />
-          </Field>
-          <Field label="Valid till">
-            <DatePicker
-              value={form.valid}
-              onChange={(valid) => setForm({ ...form, valid })}
-            />
-          </Field>
-          <Field label="Need to know">
-            <Input
-              required
-              value={form.details}
-              onChange={setField("details")}
-              placeholder="Terms, blackout dates, ..."
-            />
-          </Field>
-          <Field label="Inclusions" as="div" className="md:col-span-2">
-            <TagInput
-              value={form.inclusion}
-              onChange={(inclusion) => setForm({ ...form, inclusion })}
-              placeholder="e.g. Breakfast for two"
-            />
-          </Field>
-
-          <div className="flex items-end justify-end">
-            <Button
-              type="submit"
-              icon={Plus}
-              loading={isUploading || isSaving}
-              disabled={!image || !form.valid}
-            >
-              Add offer
-            </Button>
-          </div>
-        </form>
-      </Card>
-    </PageShell>
-  );
-};
+// Offers on gian-new (/api/v1/website/content/offers): add, edit, delete and order.
+const Offers = () => (
+  <ContentListPage
+    section="offers"
+    title="Offers"
+    description="Deals and packages shown on your website. Click an offer to edit it."
+    noun="Offer"
+    emptyIcon={Tag}
+    emptyText="Seasonal deals, long-stay discounts or packages with meals."
+    emptyItem={{ name: "", hotel: "", description: "", image: "", validTill: "", inclusions: [], details: "" }}
+    Form={OfferForm}
+    validate={(f) => (!f.name.trim() ? "Name the offer" : null)}
+    card={(item) => ({
+      image: item.image,
+      title: item.name,
+      body: item.description,
+      badge: item.validTill && item.validTill < today() ? "Expired" : null,
+      meta: (
+        <div className="space-y-1">
+          {item.validTill && <p className="font-medium text-app-text">Valid till {formatDate(item.validTill)}</p>}
+          {item.inclusions?.length > 0 && <p>Includes: {item.inclusions.join(", ")}</p>}
+        </div>
+      ),
+    })}
+  />
+);
 
 export default Offers;
