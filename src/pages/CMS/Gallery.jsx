@@ -62,22 +62,18 @@ const Gallery = () => {
     const list = gallery.data?.categories ?? [];
     return draftCategory && !list.some((c) => c.name === draftCategory) ? [...list, { name: draftCategory, images: [], required: false, draft: true }] : list;
   }, [gallery.data, draftCategory]);
-  // a room when one is picked, or the first room of a property without gallery categories
-  const room = selected?.startsWith("room:")
-    ? rooms.find((r) => `room:${r.id}` === selected) ?? null
-    : categories.length === 0
-      ? rooms[0] ?? null
-      : null;
-  const current = room ? null : categories.find((c) => `cat:${c.name}` === selected) ?? categories[0] ?? null;
+  // the gallery's Rooms category shows the Rooms Setup photos itself (linked, never copied); a
+  // property without one gets it, so room photos always have their place
+  const roomsCategoryName = useMemo(() => categories.find((c) => /^rooms?$/i.test(c.name.trim()))?.name ?? categories.find((c) => /room/i.test(c.name))?.name ?? null, [categories]);
+  const roomPhotoCount = rooms.reduce((n, r) => n + r.photos.length, 0);
+  const allCategories = useMemo(
+    () => (roomsCategoryName || rooms.length === 0 ? categories : [{ name: "Rooms", images: [], required: false, draft: true }, ...categories]),
+    [categories, roomsCategoryName, rooms.length],
+  );
+  const current = allCategories.find((c) => `cat:${c.name}` === selected) ?? allCategories[0] ?? null;
+  const isRooms = Boolean(current && rooms.length > 0 && (current.name === roomsCategoryName || (!roomsCategoryName && current.name === "Rooms")));
   const banner = gallery.data?.engineBanner ?? null;
   const brokenHere = current ? current.images.filter((i) => broken.has(i)) : [];
-  // a rooms-type gallery category can take the photos already in Rooms Setup (no upload again)
-  const isRoomsCategory = Boolean(current && /room|suite|villa|cottage/i.test(current.name));
-  const roomPhotosMissing = useMemo(() => {
-    if (!isRoomsCategory) return [];
-    const have = new Set(current.images);
-    return [...new Set(rooms.flatMap((r) => r.photos))].filter((p) => !have.has(p));
-  }, [isRoomsCategory, current, rooms]);
 
   useEffect(() => {
     setSelected(null);
@@ -108,10 +104,17 @@ const Gallery = () => {
     }
     setUploading(null);
     if (links.length === 0) return;
-    const saved = await run(addImages({ hid, category: current.name, images: links }), {
-      success: `${links.length} photo${links.length === 1 ? "" : "s"} added to ${current.name}`,
-      error: "Could not add the photos.",
-    });
+    // the API takes up to 20 links a call
+    const groups = [];
+    for (let i = 0; i < links.length; i += 20) groups.push(links.slice(i, i + 20));
+    let saved = null;
+    for (const [i, group] of groups.entries()) {
+      saved = await run(addImages({ hid, category: current.name, images: group }), {
+        success: i === groups.length - 1 ? `${links.length} photo${links.length === 1 ? "" : "s"} added to ${current.name}` : undefined,
+        error: "Could not add the photos.",
+      });
+      if (!saved) break;
+    }
     if (saved && current.draft) setDraftCategory(null);
   };
 
@@ -131,22 +134,6 @@ const Gallery = () => {
     );
     if (!ok) return;
     await run(removeImage({ hid, category: current.name, image }), { success: "Photo deleted", error: "Could not delete the photo." });
-  };
-
-  const addRoomPhotos = async () => {
-    const space = MAX_PER_CATEGORY - current.images.length;
-    if (space <= 0) return showToast({ message: `${current.name} already has ${MAX_PER_CATEGORY} photos.`, type: "error" });
-    const batch = roomPhotosMissing.slice(0, space);
-    const ok = await confirm(
-      `Add ${batch.length} photo${batch.length === 1 ? "" : "s"} from Rooms Setup to ${current.name}? They show on your website at once. The photos stay in Rooms Setup too; nothing is uploaded again.${batch.length < roomPhotosMissing.length ? ` Only ${space} fit here (a category holds ${MAX_PER_CATEGORY}).` : ""}`,
-      { title: "Add room photos?", confirmText: "Yes, add", variant: "primary" },
-    );
-    if (!ok) return;
-    const saved = await run(addImages({ hid, category: current.name, images: batch }), {
-      success: `${batch.length} room photo${batch.length === 1 ? "" : "s"} added to ${current.name}`,
-      error: "Could not add the room photos.",
-    });
-    if (saved && current.draft) setDraftCategory(null);
   };
 
   const removeBroken = async () => {
@@ -173,7 +160,7 @@ const Gallery = () => {
     e.preventDefault();
     const name = newCategory.trim().replace(/\s+/g, " ");
     if (!name) return;
-    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    if (allCategories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
       return showToast({ message: `${name} already exists.`, type: "error" });
     }
     setDraftCategory(name);
@@ -192,7 +179,7 @@ const Gallery = () => {
           <Button variant="secondary" icon={FolderPlus} onClick={() => setNewCategory("")} disabled={loading || gallery.isError}>
             New category
           </Button>
-          <Button icon={ImagePlus} loading={Boolean(uploading)} disabled={!current || Boolean(room)} onClick={() => fileInput.current?.click()}>
+          <Button icon={ImagePlus} loading={Boolean(uploading)} disabled={!current} onClick={() => fileInput.current?.click()}>
             {uploading ? `Uploading ${uploading.done}/${uploading.total}` : "Add photos"}
           </Button>
           <input
@@ -253,8 +240,11 @@ const Gallery = () => {
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
               {/* categories */}
               <nav className="scrollbar-hidden flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Gallery categories">
-                {categories.map((c) => {
+                {allCategories.map((c) => {
                   const active = c.name === current?.name;
+                  const withRooms = rooms.length > 0 && (c.name === roomsCategoryName || (!roomsCategoryName && c.name === "Rooms"));
+                  const count = c.images.length + (withRooms ? roomPhotoCount : 0);
+                  const cover = c.images[0] ?? (withRooms ? rooms.find((r) => r.photos[0])?.photos[0] : null);
                   return (
                     <button
                       key={c.name}
@@ -265,38 +255,13 @@ const Gallery = () => {
                       }`}
                     >
                       <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-app-surface-secondary">
-                        {c.images[0] ? <img src={c.images[0]} alt="" className="size-full object-cover" /> : <Icon icon={Images} className="m-3 text-app-text-faint" />}
+                        {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <Icon icon={withRooms ? BedDouble : Images} className="m-3 text-app-text-faint" />}
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-app-text">{c.name}</span>
                         <span className="text-xs text-app-text-muted">
-                          {c.draft ? "New: add photos" : `${c.images.length} photo${c.images.length === 1 ? "" : "s"}`}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-                {rooms.length > 0 && (
-                  <p className="hidden px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-app-text-faint lg:block">Room photos (from Rooms Setup)</p>
-                )}
-                {rooms.map((r) => {
-                  const active = room?.id === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setSelected(`room:${r.id}`)}
-                      className={`flex min-w-[12rem] items-center gap-3 rounded-xl border p-2 text-left transition-colors lg:min-w-0 ${
-                        active ? "border-blue-500! bg-blue-500/10" : "border-app-border! bg-app-surface hover:border-app-text-faint!"
-                      }`}
-                    >
-                      <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-app-surface-secondary">
-                        {r.photos[0] ? <img src={r.photos[0]} alt="" className="size-full object-cover" /> : <Icon icon={BedDouble} className="m-3 text-app-text-faint" />}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-app-text">{r.name}</span>
-                        <span className="block truncate text-xs text-app-text-muted">
-                          {r.type} · {r.photos.length} photo{r.photos.length === 1 ? "" : "s"}
+                          {count === 0 && c.draft ? "New: add photos" : `${count} photo${count === 1 ? "" : "s"}`}
+                          {withRooms ? " · with Rooms Setup" : ""}
                         </span>
                       </span>
                     </button>
@@ -304,59 +269,8 @@ const Gallery = () => {
                 })}
               </nav>
 
-              {/* a room's photos: managed in Rooms Setup, shown here so all photos are in one place */}
-              {room && (
-                <section className="min-w-0 rounded-xl border border-app-border! bg-app-surface p-4">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold text-app-text">{room.name}</h2>
-                      <p className="text-xs text-app-text-muted">
-                        {room.type} · {room.photos.length} photo{room.photos.length === 1 ? "" : "s"} · the same photos your booking engine shows for this room
-                      </p>
-                    </div>
-                    <Link
-                      to={dashboardPath(PAGES.BOOKING_ROOMS_SETUP)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-app-border! px-3 py-1.5 text-sm font-medium text-blue-500 hover:bg-app-surface-secondary"
-                    >
-                      <Icon icon={ExternalLink} size="sm" /> Manage in Rooms Setup
-                    </Link>
-                  </div>
-                  {room.photos.length === 0 ? (
-                    <EmptyState icon={BedDouble} title="No photos for this room yet" description="Add them in Booking Engine › Rooms Setup (Edit the room)." />
-                  ) : (
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
-                      {room.photos.map((image, index) => {
-                        const isBanner = image === banner;
-                        return (
-                          <li key={image} className={`group relative aspect-4/3 overflow-hidden rounded-lg bg-app-surface-secondary ${isBanner ? "ring-2 ring-ternary" : ""}`}>
-                            <button type="button" className="block size-full cursor-zoom-in" onClick={() => setViewing(index)} aria-label="View photo">
-                              <img src={image} alt={room.name} loading="lazy" className="size-full object-cover" />
-                            </button>
-                            {isBanner && (
-                              <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-ternary px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                                <Icon icon={Star} size="xs" /> Engine banner
-                              </span>
-                            )}
-                            {!isBanner && (
-                              <div className="absolute right-2 top-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-                                <button type="button" className={tileButton} onClick={() => chooseBanner(image)} title="Use on booking engine" aria-label="Use on booking engine">
-                                  <Icon icon={Star} size="sm" />
-                                </button>
-                              </div>
-                            )}
-                            <div className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-                              <CopyUrl url={image} tone="dark" />
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-              )}
-
               {/* photos of the category */}
-              {!room && current && (
+              {current && (
                 <section
                   className={`min-w-0 rounded-xl border bg-app-surface p-4 transition-colors ${dragging ? "border-blue-500! bg-blue-500/5" : "border-app-border!"}`}
                   onDragOver={(e) => {
@@ -374,7 +288,8 @@ const Gallery = () => {
                     <div>
                       <h2 className="text-base font-semibold text-app-text">{current.name}</h2>
                       <p className="text-xs text-app-text-muted">
-                        {current.images.length} of {MAX_PER_CATEGORY} photos · drop photos here to add them · the first one shows first on your website
+                        {isRooms ? `${roomPhotoCount} from Rooms Setup + ` : ""}
+                        {current.images.length} of {MAX_PER_CATEGORY} added here · drop photos here to add them · the first one shows first on your website
                       </p>
                     </div>
                     {uploading && (
@@ -384,17 +299,61 @@ const Gallery = () => {
                     )}
                   </div>
 
-                  {roomPhotosMissing.length > 0 && (
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/30! bg-blue-500/10 px-3 py-2 text-sm">
-                      <span className="inline-flex items-center gap-2 text-app-text">
-                        <Icon icon={BedDouble} size="sm" className="text-blue-500" />
-                        {roomPhotosMissing.length} photo{roomPhotosMissing.length === 1 ? "" : "s"} from Rooms Setup {roomPhotosMissing.length === 1 ? "is" : "are"} not in {current.name} yet.
-                      </span>
-                      <Button size="sm" icon={ImagePlus} onClick={addRoomPhotos}>
-                        Add room photos
-                      </Button>
+                  {isRooms && (
+                    <div className="mb-5 space-y-4 rounded-xl border border-app-border! bg-app-surface-secondary/50 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm text-app-text">
+                          <span className="font-semibold">From Rooms Setup</span>
+                          <span className="text-app-text-muted"> · each room type&apos;s photos, shown here and on your booking engine</span>
+                        </p>
+                        <Link
+                          to={dashboardPath(PAGES.BOOKING_ROOMS_SETUP)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-app-border! bg-app-surface px-3 py-1.5 text-sm font-medium text-blue-500 hover:bg-app-surface-secondary"
+                        >
+                          <Icon icon={ExternalLink} size="sm" /> Manage in Rooms Setup
+                        </Link>
+                      </div>
+                      {rooms.map((r) => (
+                        <div key={r.id}>
+                          <p className="mb-2 text-xs font-medium text-app-text-muted">
+                            <Icon icon={BedDouble} size="xs" className="inline" /> {r.name} · {r.type} · {r.photos.length} photo{r.photos.length === 1 ? "" : "s"}
+                          </p>
+                          {r.photos.length === 0 ? (
+                            <p className="text-xs text-app-text-faint">No photos yet: add them in Rooms Setup (Edit the room).</p>
+                          ) : (
+                            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-2">
+                              {r.photos.map((image, index) => {
+                                const isBanner = image === banner;
+                                return (
+                                  <li key={image} className={`group relative aspect-4/3 overflow-hidden rounded-lg bg-app-surface-secondary ${isBanner ? "ring-2 ring-ternary" : ""}`}>
+                                    <button type="button" className="block size-full cursor-zoom-in" onClick={() => setViewing({ photos: r.photos, start: index, title: r.name })} aria-label="View photo">
+                                      <img src={image} alt={r.name} loading="lazy" className="size-full object-cover" />
+                                    </button>
+                                    {isBanner && (
+                                      <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-ternary px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                                        <Icon icon={Star} size="xs" /> Engine banner
+                                      </span>
+                                    )}
+                                    {!isBanner && (
+                                      <div className="absolute right-2 top-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                                        <button type="button" className={tileButton} onClick={() => chooseBanner(image)} title="Use on booking engine" aria-label="Use on booking engine">
+                                          <Icon icon={Star} size="sm" />
+                                        </button>
+                                      </div>
+                                    )}
+                                    <div className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                                      <CopyUrl url={image} tone="dark" />
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
+                  {isRooms && <p className="mb-2 text-sm font-semibold text-app-text">More photos for {current.name}</p>}
 
                   {brokenHere.length > 0 && (
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/40! bg-red-500/10 px-3 py-2 text-sm">
@@ -425,7 +384,7 @@ const Gallery = () => {
                         const isBanner = image === banner;
                         return (
                           <li key={image} className={`group relative aspect-4/3 overflow-hidden rounded-lg bg-app-surface-secondary ${isBanner ? "ring-2 ring-ternary" : ""}`}>
-                            <button type="button" className="block size-full cursor-zoom-in" onClick={() => setViewing(index)} aria-label="View photo">
+                            <button type="button" className="block size-full cursor-zoom-in" onClick={() => setViewing({ photos: current.images, start: index, title: current.name })} aria-label="View photo">
                               <img
                                 src={image}
                                 alt={current.name}
@@ -491,11 +450,11 @@ const Gallery = () => {
         </form>
       </Dialog>
 
-      {viewing !== null && (room || current) && (
+      {viewing && viewing.photos.length > 0 && (
         <PhotoViewer
-          photos={room ? room.photos : current.images}
-          start={Math.min(viewing, (room ? room.photos : current.images).length - 1)}
-          title={room ? room.name : current.name}
+          photos={viewing.photos}
+          start={Math.min(viewing.start, viewing.photos.length - 1)}
+          title={viewing.title}
           onClose={() => setViewing(null)}
         />
       )}
