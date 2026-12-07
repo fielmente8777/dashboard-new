@@ -14,6 +14,7 @@ import {
   useCreateWebsiteMutation,
 } from "../../redux/api/onboardingApi";
 import { loadSession } from "../../redux/session";
+import { endAppSession } from "../../utils/appAuth";
 import {
   hasBlankProfile,
   selectNeedsOnboarding,
@@ -260,7 +261,8 @@ const OnboardingForm = () => {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await endAppSession();
     clearSession();
     navigate(ROUTES.LOGIN, { replace: true });
   };

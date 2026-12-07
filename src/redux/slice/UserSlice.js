@@ -4,8 +4,11 @@ import { sessionApi } from "../api/sessionApi";
 import { getAllowedHids } from "../../utils/resolveLocation";
 
 const initialState = {
+  // nexon's getuser shape and user-details shape, built from gian-new's session (utils/sessionView.js)
   user: null,
   authUser: null,
+  // GET /api/v1/session as gian-new sends it: new code reads this
+  session: null,
   // the hotel location selected last time (survives closing the browser)
   hid: localStorage.getItem("hid") || null,
   loading: false,
@@ -13,7 +16,7 @@ const initialState = {
   error: null,
 };
 
-const { getUserProfile, getAuthUser } = sessionApi.endpoints;
+const { getSession } = sessionApi.endpoints;
 
 const userProfileSlice = createSlice({
   name: "userProfile",
@@ -38,29 +41,23 @@ const userProfileSlice = createSlice({
   // because the answer is cached comes back as a "condition" rejection
   extraReducers: (builder) => {
     builder
-      .addMatcher(getUserProfile.matchPending, (state) => {
+      .addMatcher(getSession.matchPending, (state) => {
         state.loading = true;
+        state.isAuthLoading = true;
         state.error = null;
       })
-      .addMatcher(getUserProfile.matchFulfilled, (state, action) => {
+      .addMatcher(getSession.matchFulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload;
+        state.isAuthLoading = false;
+        state.user = action.payload.profile;
+        state.authUser = action.payload.authUser;
+        state.session = action.payload.session;
       })
-      .addMatcher(getUserProfile.matchRejected, (state, action) => {
+      .addMatcher(getSession.matchRejected, (state, action) => {
         if (action.meta.condition) return;
         state.loading = false;
+        state.isAuthLoading = false;
         state.error = action.error?.message ?? "Could not load the profile";
-      })
-      .addMatcher(getAuthUser.matchPending, (state) => {
-        state.isAuthLoading = true;
-      })
-      .addMatcher(getAuthUser.matchFulfilled, (state, action) => {
-        state.isAuthLoading = false;
-        state.authUser = action.payload;
-      })
-      .addMatcher(getAuthUser.matchRejected, (state, action) => {
-        if (action.meta.condition) return;
-        state.isAuthLoading = false;
       });
   },
 });

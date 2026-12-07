@@ -1,34 +1,31 @@
 import { useToast } from "../../../context/ToastContext";
 import { useForgotPasswordMutation } from "../../../redux/api/authApi";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
+import { rememberResetChallenge } from "../resetChallenge";
 
 const RESET_FAILED = "There was an error sending the email. Please try again.";
 
+// Emails a reset code (gian-new). onSuccess gets { email, challengeId }.
 export const useForgotPassword = ({ onSuccess } = {}) => {
   const { showToast } = useToast();
   const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
 
   const sendResetEmail = async (values) => {
     try {
-      const data = await forgotPassword(values).unwrap();
-      if (data?.success !== true) {
-        showToast({
-          message: data?.responseMessage || RESET_FAILED,
-          type: "error",
-        });
-        return;
-      }
-
+      const answer = await forgotPassword({ email: values.email.trim() }).unwrap();
+      rememberResetChallenge(values.email, answer?.challengeId);
       showToast({
-        message: "Please check your email for the reset code.",
+        message: "If this email has an account, a reset code is on its way.",
         type: "success",
       });
-      onSuccess?.(values);
+      onSuccess?.({ ...values, challengeId: answer?.challengeId ?? null });
+      return answer;
     } catch (error) {
       showToast({
         message: getApiErrorMessage(error, RESET_FAILED),
         type: "error",
       });
+      return null;
     }
   };
 

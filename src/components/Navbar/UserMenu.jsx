@@ -16,6 +16,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { setHid } from "../../redux/slice/UserSlice";
 import { PAGES, ROUTES, dashboardPath } from "../../routes/paths";
 import { clearSession } from "../../utils/session";
+import { endAppSession } from "../../utils/appAuth";
+import { baseApi } from "../../redux/api/baseApi";
 import Icon from "../ui/Icon";
 import { BILLING_PORTAL_URL } from "../../config/env";
 import { PLAY_STORE_URL } from "../../config/assets";
@@ -63,9 +65,12 @@ const UserMenu = () => {
     };
   }, [isOpen]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsOpen(false);
+    // a gian-new sign-in: end it there too, so its refresh cookie stops working
+    if (!isViewerSession()) await endAppSession();
     clearSession();
+    dispatch(baseApi.util.resetApiState());
     dispatch(setHid(null));
     navigate(ROUTES.LOGIN);
   };

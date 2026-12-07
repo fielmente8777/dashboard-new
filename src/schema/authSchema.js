@@ -25,6 +25,9 @@ export const loginSchema = z.object({
 
 export const forgotPasswordSchema = z.object({ email });
 
+// "Email code" sign-in: an email only (a view-only Login ID has no mailbox)
+export const codeLoginSchema = z.object({ email });
+
 export const OTP_LENGTH = 6;
 
 // Shown as a live checklist under the new password field.

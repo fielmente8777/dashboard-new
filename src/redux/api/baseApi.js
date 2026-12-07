@@ -3,6 +3,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { API_URLS } from "../../config/env";
 import { clearSession, getToken, isViewerSession } from "../../utils/session";
 import { viewerUrl } from "../../utils/viewerAccess";
+import { refreshAccessToken } from "../../utils/appAuth";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../../utils/aiCreditsEvents";
 
 const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
@@ -31,7 +32,29 @@ const baseQuery = async (args, api, extraOptions = {}) => {
     return { error: { status: 403, data: { error: { code: "VIEW_ONLY", message: VIEW_ONLY_MESSAGE } } } };
   }
 
-  const result = await rawBaseQuery({ ...request, url, headers }, api, extraOptions);
+  // gian-new sign-in calls (login, refresh, logout) set and read its refresh cookie
+  const credentials = service === "app" && !viewer ? "include" : request.credentials;
+  let result = await rawBaseQuery({ ...request, url, headers, credentials }, api, extraOptions);
+
+  // gian-new's access token lasts 15 minutes: renew it once with the refresh cookie and try
+  // again. The sign-in calls themselves never do this (a wrong code is a plain 401).
+  const renewable = service === "app" && !viewer && token && !String(request.url).startsWith(AUTH_PATH);
+  if (renewable && result.error?.status === 401) {
+    const fresh = await refreshAccessToken();
+    if (fresh) {
+      headers.set("Authorization", `Bearer ${fresh}`);
+      result = await rawBaseQuery({ ...request, url, headers, credentials }, api, extraOptions);
+      // still refused with a brand-new token: the person was switched off or removed
+      if (result.error?.status === 401) {
+        signOut();
+        return result;
+      }
+    } else if (fresh === null) {
+      // the sign-in is over (expired, signed out elsewhere, password changed)
+      signOut();
+      return result;
+    }
+  }
 
   // An AI request stopped by the credit wallet: tell the user once (with a
   // recharge link) and refresh the wallet / AI status everywhere.
@@ -40,13 +63,20 @@ const baseQuery = async (args, api, extraOptions = {}) => {
     api.dispatch(baseApi.util.invalidateTags(["AiWallet"]));
   }
 
-  // Session expired or token rejected: drop it and go back to login.
-  if (token && result.error?.status === 401) {
-    clearSession();
-    window.location.assign(ROUTES.LOGIN);
-  }
+  // A view-only token rejected by the gateway: drop it and go back to login.
+  // Dashboard v3 signs in with gian-new only, and gian-new 401s are handled above. nexon and
+  // gian can't read a gian-new token: their 401 means "this page has not moved to gian-new
+  // yet", so the page shows the error instead of signing the person out.
+  if (viewer && token && result.error?.status === 401) signOut();
 
   return result;
+};
+
+const AUTH_PATH = "/api/v1/auth/";
+
+const signOut = () => {
+  clearSession();
+  window.location.assign(ROUTES.LOGIN);
 };
 
 export const VIEW_ONLY_MESSAGE = "This login can only view. Ask the account owner to make changes.";

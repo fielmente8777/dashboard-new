@@ -4,7 +4,7 @@ import { useConfirm } from "../../../context/ConfirmContext";
 import { useApiAction } from "../../../hooks/useApiAction";
 import {
   useDeleteUserMutation,
-  useGetTeamUsersQuery,
+  useGetTeamPageQuery,
 } from "../../../redux/api/usersApi";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import { matchesSearch, worksAt } from "../teamUtils";
@@ -16,7 +16,9 @@ export const useTeamMembers = () => {
   const run = useApiAction();
   const { confirm } = useConfirm();
   const hid = useSelector(selectHid);
-  const users = useGetTeamUsersQuery();
+  // gian-new's team page: the members with their access, and what this user may do to each
+  const page = useGetTeamPageQuery();
+  const users = useMemo(() => ({ ...page, data: page.data?.users }), [page]);
   const [deleteUser] = useDeleteUserMutation();
 
   const [search, setSearch] = useState("");
@@ -54,7 +56,7 @@ export const useTeamMembers = () => {
     );
     if (!confirmed) return;
 
-    await run(deleteUser(user.emailId), {
+    await run(deleteUser(user._id), {
       success: "Team member removed",
       error: "Could not remove the team member.",
     });
