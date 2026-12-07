@@ -1,163 +1,373 @@
-import { Images, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { AlertCircle, ArrowLeft, ArrowRight, FolderPlus, ImageOff, ImagePlus, Images, Loader2, Monitor, Star, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
+import Dialog from "../../components/ui/Dialog";
+import { Field, Input } from "../../components/ui/Field";
+import Icon from "../../components/ui/Icon";
 import PageShell from "../../components/ui/PageShell";
-import { EmptyState, Skeleton } from "../../components/ui/States";
-import Tabs from "../../components/ui/Tabs";
+import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
-import { useImageUpload } from "../../hooks/useImageUpload";
-import { useGalleryImageOperationMutation } from "../../redux/api/cmsApi";
-import { useCmsAction } from "./hooks/useCmsAction";
-import { useWebsiteData } from "./hooks/useWebsiteData";
-import Icon from "../../components/ui/Icon";
+import { useApiAction } from "../../hooks/useApiAction";
+import { getApiErrorMessage } from "../../redux/api/baseApi";
+import {
+  useAddGalleryImagesMutation,
+  useGetGalleryQuery,
+  useRemoveGalleryImageMutation,
+  useReorderGalleryMutation,
+  useSetEngineBannerMutation,
+  useUploadWebsitePhotoMutation,
+} from "../../redux/api/websiteApi";
+import { selectHid } from "../../redux/slice/UserSlice";
+import { ACCEPTED_PHOTO_TYPES, compressPhoto } from "../../utils/imageCompress";
+import PhotoViewer from "../BookingEngine/rooms/PhotoViewer";
 
+const MAX_PER_CATEGORY = 30;
+const tileButton = "flex size-8 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 disabled:opacity-40";
+
+// Website Gallery on gian-new (/api/v1/website/gallery), over nexon's WebsiteData: the live
+// website shows every change at once. A gallery photo can also be the booking engine's banner,
+// so the website and the engine match.
 const Gallery = () => {
-  const fileInputRef = useRef(null);
-  const { data, isLoading } = useWebsiteData();
+  const hid = useSelector(selectHid);
   const { confirm } = useConfirm();
   const { showToast } = useToast();
-  const runCmsAction = useCmsAction();
-  const { upload } = useImageUpload();
-  const [changeImage] = useGalleryImageOperationMutation();
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const run = useApiAction();
+  const gallery = useGetGalleryQuery(hid, { skip: !hid, refetchOnMountOrArgChange: true });
+  const [addImages] = useAddGalleryImagesMutation();
+  const [removeImage] = useRemoveGalleryImageMutation();
+  const [reorder] = useReorderGalleryMutation();
+  const [setBanner] = useSetEngineBannerMutation();
+  const [uploadPhoto] = useUploadWebsitePhotoMutation();
 
-  // stored as [{ Category, Images: [url] }]
-  const gallery = data?.Gallery || [];
-  const categories = [...new Set(gallery.map((group) => group.Category))];
-  // falls back to the first category until one is picked (or if it disappears)
-  const category = categories.includes(selectedCategory)
-    ? selectedCategory
-    : categories[0];
-  const images = gallery
-    .filter((group) => group.Category === category)
-    .flatMap((group) => group.Images || []);
+  const [selected, setSelected] = useState(null);
+  // a new category waits here until its first photos are added (the server makes it then)
+  const [draftCategory, setDraftCategory] = useState(null);
+  const [newCategory, setNewCategory] = useState(null); // dialog text
+  const [uploading, setUploading] = useState(null); // { done, total }
+  const [broken, setBroken] = useState(() => new Set());
+  const [viewing, setViewing] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef(null);
 
-  const handleUpload = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (files.length === 0) return;
+  const categories = useMemo(() => {
+    const list = gallery.data?.categories ?? [];
+    return draftCategory && !list.some((c) => c.name === draftCategory) ? [...list, { name: draftCategory, images: [], required: false, draft: true }] : list;
+  }, [gallery.data, draftCategory]);
+  const current = categories.find((c) => c.name === selected) ?? categories[0] ?? null;
+  const banner = gallery.data?.engineBanner ?? null;
+  const brokenHere = current ? current.images.filter((i) => broken.has(i)) : [];
 
-    setIsUploading(true);
-    let added = 0;
+  useEffect(() => {
+    setSelected(null);
+    setDraftCategory(null);
+  }, [hid]);
 
-    // one at a time: every call rewrites the same category on the server
-    for (const file of files) {
-      const imageurl = await upload(file);
-      if (!imageurl) break;
+  // ── adding photos ────────────────────────────────────────────────────
+  const addFiles = async (fileList) => {
+    if (!current) return;
+    const room = MAX_PER_CATEGORY - current.images.length;
+    const files = Array.from(fileList || []).filter((f) => ACCEPTED_PHOTO_TYPES.includes(f.type));
+    if (files.length === 0) return showToast({ message: "Pick JPEG, PNG or WebP photos.", type: "error" });
+    if (room <= 0) return showToast({ message: `${current.name} already has ${MAX_PER_CATEGORY} photos.`, type: "error" });
+    const batch = files.slice(0, room);
+    if (batch.length < files.length) showToast({ message: `Only ${room} more fit in ${current.name}; the rest were left out.`, type: "info" });
 
-      const saved = await runCmsAction(
-        changeImage({ operation: "append", category, imageurl }),
-        { error: "Could not add the image to the gallery." },
-      );
-      if (!saved) break;
-      added += 1;
+    setUploading({ done: 0, total: batch.length });
+    const links = [];
+    for (const file of batch) {
+      try {
+        const small = await compressPhoto(file);
+        const uploaded = await uploadPhoto({ hid, file: small }).unwrap();
+        links.push(uploaded.url);
+      } catch (error) {
+        showToast({ message: `${file.name}: ${error?.message || getApiErrorMessage(error, "upload failed")}`, type: "error" });
+      }
+      setUploading((u) => (u ? { ...u, done: u.done + 1 } : u));
     }
-
-    setIsUploading(false);
-    // failures already showed their own message
-    if (added > 0) {
-      showToast({
-        message: added === 1 ? "Image added" : `${added} images added`,
-      });
-    }
-  };
-
-  const handleDelete = async (imageurl) => {
-    const confirmed = await confirm(
-      "Delete this image from the gallery? This cannot be undone.",
-      { title: "Delete image" },
-    );
-    if (!confirmed) return;
-
-    await runCmsAction(changeImage({ operation: "remove", category, imageurl }), {
-      success: "Image deleted",
-      error: "Could not delete the image.",
+    setUploading(null);
+    if (links.length === 0) return;
+    const saved = await run(addImages({ hid, category: current.name, images: links }), {
+      success: `${links.length} photo${links.length === 1 ? "" : "s"} added to ${current.name}`,
+      error: "Could not add the photos.",
     });
+    if (saved && current.draft) setDraftCategory(null);
   };
+
+  // ── changes ──────────────────────────────────────────────────────────
+  const move = (index, by) => {
+    const images = [...current.images];
+    const [item] = images.splice(index, 1);
+    images.splice(index + by, 0, item);
+    run(reorder({ hid, category: current.name, images }), { error: "Could not change the order." });
+  };
+
+  const remove = async (image) => {
+    const isBanner = image === banner;
+    const ok = await confirm(
+      `Do you really want to delete this photo from ${current.name}? It disappears from your website.${isBanner ? " It is also your booking engine banner: pick another one afterwards." : ""}`,
+      { title: "Delete this photo?", confirmText: "Yes, delete" },
+    );
+    if (!ok) return;
+    await run(removeImage({ hid, category: current.name, image }), { success: "Photo deleted", error: "Could not delete the photo." });
+  };
+
+  const removeBroken = async () => {
+    const ok = await confirm(`Remove the ${brokenHere.length} photo${brokenHere.length === 1 ? "" : "s"} in ${current.name} whose file no longer exists?`, {
+      title: "Remove broken photos?",
+      confirmText: "Yes, remove",
+    });
+    if (!ok) return;
+    for (const image of brokenHere) await run(removeImage({ hid, category: current.name, image }), { error: "Could not remove a photo." });
+    showToast({ message: "Broken photos removed" });
+  };
+
+  const chooseBanner = async (image) => {
+    const ok = await confirm("Show this photo at the top of your booking engine? Guests see it as soon as you confirm.", {
+      title: "Use as booking engine banner?",
+      confirmText: "Yes, use it",
+      cancelText: "Cancel",
+    });
+    if (!ok) return;
+    await run(setBanner({ hid, image }), { success: "Booking engine banner changed", error: "Could not change the banner." });
+  };
+
+  const createCategory = (e) => {
+    e.preventDefault();
+    const name = newCategory.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      return showToast({ message: `${name} already exists.`, type: "error" });
+    }
+    setDraftCategory(name);
+    setSelected(name);
+    setNewCategory(null);
+  };
+
+  const loading = gallery.isLoading || gallery.isUninitialized;
 
   return (
     <PageShell
       title="Gallery"
-      description="Photos shown on your website, grouped by category."
+      description="Photos on your website, by category. Changes show on your website as soon as you save."
       actions={
         <>
-          <Button
-            icon={Upload}
-            loading={isUploading}
-            disabled={!category}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Upload images
+          <Button variant="secondary" icon={FolderPlus} onClick={() => setNewCategory("")} disabled={loading || gallery.isError}>
+            New category
+          </Button>
+          <Button icon={ImagePlus} loading={Boolean(uploading)} disabled={!current} onClick={() => fileInput.current?.click()}>
+            {uploading ? `Uploading ${uploading.done}/${uploading.total}` : "Add photos"}
           </Button>
           <input
-            ref={fileInputRef}
+            ref={fileInput}
             type="file"
-            accept="image/*"
+            accept={ACCEPTED_PHOTO_TYPES.join(",")}
             multiple
-            className="hidden"
-            onChange={handleUpload}
+            hidden
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
           />
         </>
       }
     >
-      <Card>
-        {isLoading && <Skeleton className="h-72" />}
+      {loading && <Skeleton className="h-[30rem] rounded-xl" />}
+      {gallery.isError && (
+        <ErrorState
+          message={gallery.error?.data?.error?.code === "WEBSITE_NOT_FOUND" ? "This property has no website yet." : "Could not load the gallery."}
+          onRetry={gallery.refetch}
+        />
+      )}
 
-        {!isLoading && categories.length === 0 && (
-          <EmptyState
-            icon={Images}
-            title="No gallery categories yet"
-            description="Categories are created with your website. Contact support to add one."
-          />
-        )}
+      {!loading && !gallery.isError && (
+        <div className="space-y-5">
+          {/* the booking engine's banner */}
+          <section className="flex flex-col gap-4 rounded-xl border border-app-border! bg-app-surface p-4 sm:flex-row sm:items-center">
+            <div className="relative aspect-21/9 w-full shrink-0 overflow-hidden rounded-lg bg-app-surface-secondary sm:w-72">
+              {banner ? (
+                <img src={banner} alt="Booking engine banner" className="size-full object-cover" />
+              ) : (
+                <span className="flex size-full items-center justify-center text-xs text-app-text-faint">No banner yet</span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-semibold text-app-text">
+                <Icon icon={Monitor} size="sm" /> Booking engine banner
+              </p>
+              <p className="mt-1 text-sm text-app-text-muted">
+                The photo at the top of your booking engine. Pick any gallery photo with <Icon icon={Star} size="xs" className="inline" /> “Use on booking engine”, so your website and engine look the same.
+              </p>
+            </div>
+          </section>
 
-        {!isLoading && categories.length > 0 && (
-          <>
-            <Tabs
-              className="mb-4"
-              value={category}
-              onChange={setSelectedCategory}
-              tabs={categories.map((name) => ({ value: name, label: name }))}
+          {categories.length === 0 ? (
+            <EmptyState
+              icon={Images}
+              title="No gallery yet"
+              description="Make a category (Rooms, Lobby, Restaurant…) and add its photos."
+              action={
+                <Button icon={FolderPlus} onClick={() => setNewCategory("")}>
+                  New category
+                </Button>
+              }
             />
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+              {/* categories */}
+              <nav className="scrollbar-hidden flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Gallery categories">
+                {categories.map((c) => {
+                  const active = c.name === current?.name;
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => setSelected(c.name)}
+                      className={`flex min-w-[12rem] items-center gap-3 rounded-xl border p-2 text-left transition-colors lg:min-w-0 ${
+                        active ? "border-blue-500! bg-blue-500/10" : "border-app-border! bg-app-surface hover:border-app-text-faint!"
+                      }`}
+                    >
+                      <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-app-surface-secondary">
+                        {c.images[0] ? <img src={c.images[0]} alt="" className="size-full object-cover" /> : <Icon icon={Images} className="m-3 text-app-text-faint" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-app-text">{c.name}</span>
+                        <span className="text-xs text-app-text-muted">
+                          {c.draft ? "New: add photos" : `${c.images.length} photo${c.images.length === 1 ? "" : "s"}`}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
 
-            {images.length === 0 ? (
-              <EmptyState
-                icon={Images}
-                title={`No images in ${category}`}
-                description="Use Upload images to add some."
-              />
-            ) : (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-                {images.map((url) => (
-                  <figure
-                    key={url}
-                    className="group relative aspect-4/3 overflow-hidden rounded-lg bg-app-surface-secondary"
-                  >
-                    <img
-                      src={url}
-                      alt={category}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
+              {/* photos of the category */}
+              {current && (
+                <section
+                  className={`min-w-0 rounded-xl border bg-app-surface p-4 transition-colors ${dragging ? "border-blue-500! bg-blue-500/5" : "border-app-border!"}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    addFiles(e.dataTransfer.files);
+                  }}
+                >
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-app-text">{current.name}</h2>
+                      <p className="text-xs text-app-text-muted">
+                        {current.images.length} of {MAX_PER_CATEGORY} photos · drop photos here to add them · the first one shows first on your website
+                      </p>
+                    </div>
+                    {uploading && (
+                      <span className="inline-flex items-center gap-2 text-xs text-app-text-muted">
+                        <Icon icon={Loader2} size="sm" className="animate-spin" /> Uploading {uploading.done}/{uploading.total}
+                      </span>
+                    )}
+                  </div>
+
+                  {brokenHere.length > 0 && (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/40! bg-red-500/10 px-3 py-2 text-sm">
+                      <span className="inline-flex items-center gap-2 text-app-text">
+                        <Icon icon={ImageOff} size="sm" className="text-red-500" />
+                        {brokenHere.length} photo{brokenHere.length === 1 ? "" : "s"} no longer load (the file was removed).
+                      </span>
+                      <Button variant="danger" size="sm" icon={Trash2} onClick={removeBroken}>
+                        Remove broken photos
+                      </Button>
+                    </div>
+                  )}
+
+                  {current.images.length === 0 ? (
                     <button
                       type="button"
-                      aria-label="Delete image"
-                      title="Delete image"
-                      onClick={() => handleDelete(url)}
-                      className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-red-600 sm:opacity-0 sm:focus:opacity-100 sm:group-hover:opacity-100"
+                      onClick={() => fileInput.current?.click()}
+                      className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-app-border! px-4 py-14 text-app-text-muted hover:border-blue-500! hover:text-blue-500"
                     >
-                      <Icon icon={Trash2} />
+                      <Icon icon={ImagePlus} size="2xl" />
+                      <span className="text-sm font-medium">Add photos to {current.name}</span>
+                      <span className="text-xs text-app-text-faint">Drop them here or click · JPEG, PNG or WebP · made smaller before upload</span>
                     </button>
-                  </figure>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </Card>
+                  ) : (
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
+                      {current.images.map((image, index) => {
+                        const isBroken = broken.has(image);
+                        const isBanner = image === banner;
+                        return (
+                          <li key={image} className={`group relative aspect-4/3 overflow-hidden rounded-lg bg-app-surface-secondary ${isBanner ? "ring-2 ring-ternary" : ""}`}>
+                            <button type="button" className="block size-full cursor-zoom-in" onClick={() => setViewing(index)} aria-label="View photo">
+                              <img
+                                src={image}
+                                alt={current.name}
+                                loading="lazy"
+                                className="size-full object-cover"
+                                onError={() => setBroken((s) => new Set(s).add(image))}
+                              />
+                            </button>
+                            {isBroken && (
+                              <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-red-950/75 text-xs font-medium text-white">
+                                <Icon icon={AlertCircle} /> Link broken
+                              </span>
+                            )}
+                            {isBanner && (
+                              <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-ternary px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                                <Icon icon={Star} size="xs" /> Engine banner
+                              </span>
+                            )}
+                            <div className="absolute right-2 top-2 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                              {!isBanner && !isBroken && (
+                                <button type="button" className={tileButton} onClick={() => chooseBanner(image)} title="Use on booking engine" aria-label="Use on booking engine">
+                                  <Icon icon={Star} size="sm" />
+                                </button>
+                              )}
+                              <button type="button" className={`${tileButton} hover:bg-red-600`} onClick={() => remove(image)} title="Delete" aria-label="Delete photo">
+                                <Icon icon={Trash2} size="sm" />
+                              </button>
+                            </div>
+                            <div className="absolute inset-x-2 bottom-2 flex justify-between opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                              <button type="button" className={tileButton} onClick={() => move(index, -1)} disabled={index === 0} aria-label="Move earlier">
+                                <Icon icon={ArrowLeft} size="sm" />
+                              </button>
+                              <button type="button" className={tileButton} onClick={() => move(index, 1)} disabled={index === current.images.length - 1} aria-label="Move later">
+                                <Icon icon={ArrowRight} size="sm" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Dialog open={newCategory !== null} onClose={() => setNewCategory(null)} title="New gallery category" description="e.g. Spa, Rooftop, Weddings. It appears on your website once it has photos.">
+        <form onSubmit={createCategory} className="space-y-4">
+          <Field label="Category name">
+            <Input autoFocus value={newCategory ?? ""} onChange={(e) => setNewCategory(e.target.value)} maxLength={40} placeholder="e.g. Spa" />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setNewCategory(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!newCategory?.trim()}>
+              Create and add photos
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {viewing !== null && current && (
+        <PhotoViewer photos={current.images} start={Math.min(viewing, current.images.length - 1)} title={current.name} onClose={() => setViewing(null)} />
+      )}
     </PageShell>
   );
 };
