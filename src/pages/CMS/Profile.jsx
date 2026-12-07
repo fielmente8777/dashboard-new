@@ -39,12 +39,14 @@ const SOCIAL = [
   { key: "tumblr", label: "Tumblr", host: "tumblr.com" },
 ];
 
+// what the website's review section uses: links, a Google Place ID or an Instagram feed token,
+// so these are saved exactly as typed
 const REVIEWS = [
-  { key: "google", label: "Google reviews" },
-  { key: "tripadvisor", label: "Tripadvisor reviews" },
-  { key: "facebook", label: "Facebook reviews" },
-  { key: "instagram", label: "Instagram" },
-  { key: "write", label: "\"Write a review\" link" },
+  { key: "google", label: "Google reviews", placeholder: "Google Place ID (ChIJ…) or reviews link" },
+  { key: "tripadvisor", label: "Tripadvisor reviews", placeholder: "Tripadvisor link or ID" },
+  { key: "facebook", label: "Facebook reviews", placeholder: "Facebook reviews link" },
+  { key: "instagram", label: "Instagram feed", placeholder: "Instagram feed token or link" },
+  { key: "write", label: "\"Write a review\" link", placeholder: "https://g.page/r/…/review" },
 ];
 
 const TRACKING = [
@@ -95,14 +97,14 @@ const Profile = () => {
 
   const patch = useMemo(() => (form && profile.data ? changes(profile.data, form) : {}), [form, profile.data]);
   const hasChanges = Object.keys(patch).length > 0;
+  // only the fields being changed are checked: an old odd value saved earlier must not block
+  // saving the rest (e.g. a new logo)
   const problem = useMemo(() => {
-    if (!form) return null;
-    if (!isEmail(form.footer.email)) return "Check the email address";
-    const badSocial = SOCIAL.find((s) => !isLink(form.social[s.key].url));
-    if (badSocial) return `Check the ${badSocial.label} link`;
-    const badReview = REVIEWS.find((r) => !isLink(form.reviews[r.key]));
-    return badReview ? `Check the ${badReview.label} link` : null;
-  }, [form]);
+    if (patch.footer?.email !== undefined && !isEmail(patch.footer.email)) return "Check the email address";
+    const badSocial = SOCIAL.find((s) => patch.social?.[s.key]?.url !== undefined && !isLink(patch.social[s.key].url));
+    return badSocial ? `Check the ${badSocial.label} link` : null;
+  }, [patch]);
+  const isChanged = (section, key) => (section === "social" ? patch.social?.[key]?.url !== undefined : patch[section]?.[key] !== undefined);
 
   const set = (section, key, value) => setForm((f) => ({ ...f, [section]: { ...f[section], [key]: value } }));
   const setLink = (key, patchOne) => setForm((f) => ({ ...f, social: { ...f.social, [key]: { ...f.social[key], ...patchOne } } }));
@@ -160,7 +162,7 @@ const Profile = () => {
                         key={key}
                         label={label}
                         className={multiline ? "sm:col-span-2" : ""}
-                        error={key === "email" && !isEmail(form.footer.email) ? "Check the email address" : null}
+                        error={key === "email" && isChanged("footer", "email") && !isEmail(form.footer.email) ? "Check the email address" : null}
                       >
                         <Control type={type} value={form.footer[key]} onChange={(e) => set("footer", key, e.target.value)} placeholder={placeholder ?? ""} />
                       </Field>
@@ -177,7 +179,7 @@ const Profile = () => {
                     const link = form.social[key];
                     return (
                       <li key={key}>
-                        <Field label={label} error={isLink(link.url) ? null : "Use a full link, e.g. https://" + host + "/yourhotel"}>
+                        <Field label={label} error={!isChanged("social", key) || isLink(link.url) ? null : "Use a full link, e.g. https://" + host + "/yourhotel"}>
                           <div className="flex items-center gap-3">
                             <Input value={link.url} onChange={(e) => setLink(key, { url: e.target.value })} placeholder={`https://${host}/yourhotel`} />
                             <Switch
@@ -197,11 +199,11 @@ const Profile = () => {
           </div>
 
           <div className="grid items-start gap-5 lg:grid-cols-2">
-            <Card title="Review links" description="Where guests read and write reviews about you.">
+            <Card title="Reviews" description="What your website's review section uses: a link, a Google Place ID or a feed token. Saved exactly as you type it.">
               <div className="space-y-4">
-                {REVIEWS.map(({ key, label }) => (
-                  <Field key={key} label={label} error={isLink(form.reviews[key]) ? null : "Use a full link, starting with https://"}>
-                    <Input value={form.reviews[key]} onChange={(e) => set("reviews", key, e.target.value)} placeholder="https://" />
+                {REVIEWS.map(({ key, label, placeholder }) => (
+                  <Field key={key} label={label}>
+                    <Input value={form.reviews[key]} onChange={(e) => set("reviews", key, e.target.value)} placeholder={placeholder} />
                   </Field>
                 ))}
               </div>
