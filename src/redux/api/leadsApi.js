@@ -1,6 +1,9 @@
 import { baseApi } from "./baseApi";
+import { toLegacyLead, toLegacyLeadStats } from "../../utils/leadView";
 
 const NODE = { service: "node" };
+// gian-new (dashboard v3)
+const APP = { service: "app" };
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead"] });
 
@@ -63,11 +66,24 @@ export const leadsApi = api.injectEndpoints({
 
     // Home page lead stats: totals, today, converted, WhatsApp conversations,
     // and the source / status breakdowns.
+    // gian-new GET /api/v1/analytics/leads, in the shape gian's /analytics gave (utils/leadView.js)
     getLeadStats: build.query({
-      query: (hid) => ({ url: "/api/v1/analytics/", params: { hid } }),
-      transformResponse: (response) => response?.result?.docs || null,
+      query: (hid) => ({ url: "/api/v1/analytics/leads", params: { hid } }),
+      transformResponse: (response) => toLegacyLeadStats(response?.data),
       providesTags: ["Lead"],
-      extraOptions: NODE,
+      extraOptions: APP,
+    }),
+
+    // The newest leads of a location (home page), from gian-new GET /api/v1/leads:
+    // { leads (gian's row shape), total }. The full Leads page still uses getLeads until it moves.
+    getRecentLeads: build.query({
+      query: ({ hid, limit = 10 }) => ({ url: "/api/v1/leads", params: { hid, limit } }),
+      transformResponse: (response) => ({
+        leads: (response?.data?.items ?? []).map(toLegacyLead),
+        total: response?.data?.total ?? 0,
+      }),
+      providesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
     // Every enquiry of a location, unpaged; the analytics page counts them.
@@ -256,6 +272,7 @@ syncMetaLeads: build.mutation({
 
 export const {
   useGetLeadsQuery,
+  useGetRecentLeadsQuery,
   useLazyGetLeadsQuery,
   useGetLeadStatsQuery,
   useGetAllEnquiriesQuery,

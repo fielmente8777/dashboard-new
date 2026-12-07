@@ -1,4 +1,5 @@
 import { baseApi } from "./baseApi";
+import { toLegacyCallAnalytics } from "../../utils/leadView";
 
 const NODE = { service: "node" };
 
@@ -94,13 +95,14 @@ export const callsApi = api.injectEndpoints({
     }),
 
     // { hid, from, to } (ISO dates) -> { summary, trend, statusDistribution, directionDistribution }
+    // gian-new GET /api/v1/analytics/calls, in the shape gian's call analytics gave
     getCallAnalytics: build.query({
       query: ({ hid, from, to }) => ({
-        url: "/api/v1/call/analytics",
+        url: "/api/v1/analytics/calls",
         params: { hid, from, to },
       }),
-      transformResponse: (response) => response?.result?.doc || null,
-      extraOptions: NODE,
+      transformResponse: (response) => toLegacyCallAnalytics(response?.data),
+      extraOptions: { service: "app" },
     }),
 
     // --- shared look-ups the calls pages need ---

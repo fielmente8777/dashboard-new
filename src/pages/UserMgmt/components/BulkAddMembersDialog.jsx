@@ -18,7 +18,7 @@ import IconButton from "../../../components/ui/IconButton";
 import { useToast } from "../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useAddTeamMembersMutation, useGetTeamAddOptionsQuery } from "../../../redux/api/teamApi";
-import { useGetTeamUsersQuery } from "../../../redux/api/usersApi";
+import { useGetTeamPageQuery } from "../../../redux/api/usersApi";
 
 // no 0/O, 1/l/I: passwords are read out over the phone
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -175,7 +175,9 @@ const summary = (locations, options) => {
 const BulkAddMembersDialog = ({ open, onClose }) => {
   const { showToast } = useToast();
   const options = useGetTeamAddOptionsQuery(undefined, { skip: !open });
-  const teamUsers = useGetTeamUsersQuery(undefined, { skip: !open });
+  // copying access from someone needs their access: the team page list, not the directory
+  const teamPage = useGetTeamPageQuery(undefined, { skip: !open });
+  const teamUsers = { data: teamPage.data?.users };
   const [addMembers, { isLoading }] = useAddTeamMembersMutation();
 
   const [template, setTemplate] = useState([]);
