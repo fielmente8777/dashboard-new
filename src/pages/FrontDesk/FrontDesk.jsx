@@ -1,16 +1,17 @@
-// DayPilot Lite (Apache-2.0): the free Scheduler, so no "DEMO" label.
-import { DayPilot, DayPilotScheduler } from "@daypilot/daypilot-lite-react";
-import { BedDouble } from "lucide-react";
+import { ArrowRightLeft, BedDouble, CalendarCheck, CalendarX, ChevronLeft, ChevronRight, DoorOpen, Hotel, LogIn, LogOut, Search, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
+import DatePicker from "../../components/ui/DatePicker";
 import Dialog from "../../components/ui/Dialog";
-import { Field, Input } from "../../components/ui/Field";
+import Drawer from "../../components/ui/Drawer";
+import { Field, Input, Select } from "../../components/ui/Field";
+import Icon from "../../components/ui/Icon";
 import PageShell from "../../components/ui/PageShell";
+import Segmented from "../../components/ui/Segmented";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import Switch from "../../components/ui/Switch";
-import Tabs from "../../components/ui/Tabs";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useApiAction } from "../../hooks/useApiAction";
@@ -23,319 +24,502 @@ import {
   useUpdateMaintenanceMutation,
 } from "../../redux/api/bookingApi";
 import { selectHid } from "../../redux/slice/UserSlice";
+import { PAGES, dashboardPath } from "../../routes/paths";
+import { formatPrice } from "../ReservationDesk/constants";
+import TapeChart, { ROOM_COLUMN } from "./TapeChart";
 import {
-  EVENT_KINDS,
-  buildEvents,
-  buildResources,
-  isGroupRow,
-  toDateString,
-  toNextDayString,
-} from "./frontDeskData";
+  STATUS,
+  addBlockRequest,
+  addDays,
+  buildChart,
+  daysBetween,
+  deleteBlockRequest,
+  moveBlockRequest,
+  moveBookingRequest,
+  occupiedBy,
+  todayDay,
+  todayStats,
+} from "./tapeChartModel";
 
-const ZOOM_TABS = [
-  { value: "month", label: "Month" },
-  { value: "week", label: "Week" },
+const RANGES = [
+  { value: 7, label: "7 nights" },
+  { value: 14, label: "14 nights" },
+  { value: 30, label: "30 nights" },
 ];
+const MIN_CELL = 44;
+const QUERY = { refetchOnMountOrArgChange: true };
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const day = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-const getZoomRange = (zoom) => {
-  const today = DayPilot.Date.today();
-  return zoom === "week"
-    ? { startDate: today.firstDayOfWeek(), days: 7 }
-    : { startDate: today.firstDayOfMonth(), days: today.daysInMonth() };
-};
+const Stat = ({ icon, label, value, tone }) => (
+  <div className="flex items-center gap-3 rounded-xl border border-app-border! bg-app-surface px-4 py-3">
+    <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+      <Icon icon={icon} />
+    </span>
+    <div className="min-w-0">
+      <p className="text-xl font-semibold leading-tight tabular-nums text-app-text">{value}</p>
+      <p className="truncate text-xs text-app-text-muted">{label}</p>
+    </div>
+  </div>
+);
 
-const QUERY_OPTIONS = { refetchOnMountOrArgChange: true };
+const Row = ({ label, children }) => (
+  <div className="flex justify-between gap-4 border-b border-app-border! py-2 text-sm last:border-0">
+    <span className="text-app-text-muted">{label}</span>
+    <span className="text-right font-medium text-app-text">{children}</span>
+  </div>
+);
 
-// kept outside the component so the calendar is not reconfigured on every render
-const TIME_HEADERS = [{ groupBy: "Month" }, { groupBy: "Day", format: "d" }];
-const ROW_HEADER_WIDTH = 140;
-const FIXED_CELL_WIDTH = 50;
-const MIN_CELL_WIDTH = 32;
-// room for the calendar's own vertical scrollbar
-const SCROLLBAR_WIDTH = 18;
-
-const styleEvent = (args) => {
-  args.data.borderColor = args.data.backColor;
-  args.data.fontColor = "#ffffff";
-};
-
-// room-type header rows are labels, not rooms
-const styleCell = (args) => {
-  if (isGroupRow(args.cell.resource)) args.cell.properties.cssClass = "fd-group-cell";
-};
-const blockGroupSelection = (args) => {
-  if (isGroupRow(args.resource)) args.preventDefault();
-};
-const blockGroupMove = (args) => {
-  if (isGroupRow(args.newResource)) args.preventDefault();
-};
-
-// Room calendar: bookings and maintenance blocks per room. Drag across empty
-// days to block a room, drag a bar to move it, click a block to delete it.
+// Front Desk: the room × night tape chart (rooms down, nights across), like a PMS room diary.
+// Data and saving stay on nexon's endpoints (/room, /booking/bookings, /frontdesk/*); every date
+// sent is built and tested in tapeChartModel.js.
 const FrontDesk = () => {
-  const schedulerRef = useRef(null);
-  const frameRef = useRef(null);
   const hid = useSelector(selectHid);
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const run = useApiAction();
+  const today = todayDay();
 
-  const rooms = useGetRoomsQuery(hid, { skip: !hid, ...QUERY_OPTIONS });
-  const bookings = useGetBookingsQuery({ hid }, { skip: !hid, ...QUERY_OPTIONS });
-  const [addMaintenance, { isLoading: isAdding }] = useAddMaintenanceMutation();
+  const rooms = useGetRoomsQuery(hid, { skip: !hid, ...QUERY });
+  const bookings = useGetBookingsQuery({ hid }, { skip: !hid, ...QUERY });
+  const [addMaintenance, adding] = useAddMaintenanceMutation();
   const [updateMaintenance] = useUpdateMaintenanceMutation();
-  const [deleteMaintenance] = useDeleteMaintenanceMutation();
+  const [deleteMaintenance, deleting] = useDeleteMaintenanceMutation();
   const [moveBooking] = useMoveBookingMutation();
 
-  const [zoom, setZoom] = useState("month");
-  const [autoWidth, setAutoWidth] = useState(true);
-  // { start, end, resource, message } while the "block room" dialog is open
-  const [newBlock, setNewBlock] = useState(null);
-  // ids of the room types folded to their header row
+  const [from, setFrom] = useState(() => addDays(today, -1));
+  const [days, setDays] = useState(14);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [showCancelled, setShowCancelled] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
-  const [frameWidth, setFrameWidth] = useState(0);
+  const [open, setOpen] = useState(null); // a bar whose details are shown
+  const [block, setBlock] = useState(null); // { room, first, last, reason } while blocking
+  const [assignTo, setAssignTo] = useState({}); // bookingId -> room, in Unassigned / details
 
-  const zoomRange = useMemo(() => getZoomRange(zoom), [zoom]);
-  const resources = useMemo(
-    () => buildResources(rooms.data || [], collapsed),
-    [rooms.data, collapsed],
+  const roomList = useMemo(() => rooms.data || [], [rooms.data]);
+  const bookingList = useMemo(() => bookings.data || [], [bookings.data]);
+  const shownRooms = useMemo(
+    () => (typeFilter === "all" ? roomList : roomList.filter((r) => String(r.roomType) === typeFilter)),
+    [roomList, typeFilter],
   );
+  const chart = useMemo(
+    () => buildChart(shownRooms, bookingList, { from, days, today, showCancelled }),
+    [shownRooms, bookingList, from, days, today, showCancelled],
+  );
+  const stats = useMemo(() => todayStats(roomList, bookingList, today), [roomList, bookingList, today]);
+  const unassigned = useMemo(() => buildChart(roomList, bookingList, { from, days, today }).unassigned, [roomList, bookingList, from, days, today]);
 
-  // "Fit to screen": Lite has no auto cell width, so it is worked out from
-  // the space the calendar gets. The frame exists once there are rooms.
-  const hasRooms = resources.length > 0;
+  // fit the nights to the space, never narrower than MIN_CELL (then it scrolls)
+  const frame = useRef(null);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return undefined;
-    const observer = new ResizeObserver(([entry]) =>
-      setFrameWidth(Math.floor(entry.contentRect.width)),
-    );
-    observer.observe(frame);
+    if (!frame.current) return undefined;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    observer.observe(frame.current);
     return () => observer.disconnect();
-  }, [hasRooms]);
+  }, [roomList.length]);
+  const cellWidth = Math.max(MIN_CELL, Math.floor((width - ROOM_COLUMN - 2) / days) || MIN_CELL);
 
-  const cellWidth =
-    autoWidth && frameWidth
-      ? Math.max(
-          MIN_CELL_WIDTH,
-          Math.floor((frameWidth - ROW_HEADER_WIDTH - SCROLLBAR_WIDTH) / zoomRange.days),
-        )
-      : FIXED_CELL_WIDTH;
-
-  const toggleGroup = useCallback((args) => {
-    const id = args.row.id;
-    if (!isGroupRow(id)) return;
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-  const events = useMemo(
-    () => buildEvents(rooms.data || [], bookings.data || []),
-    [rooms.data, bookings.data],
+  const toggleType = useCallback(
+    (id) =>
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
   );
 
-  const closeNewBlock = useCallback(() => {
-    schedulerRef.current?.control.clearSelection();
-    setNewBlock(null);
-  }, []);
+  const typeOfRoom = useMemo(() => {
+    const map = new Map();
+    roomList.forEach((r) => (r.roomNumbers || []).forEach((n) => map.set(String(n), r)));
+    return map;
+  }, [roomList]);
+  const typeName = (room) => {
+    const r = typeOfRoom.get(String(room));
+    return r?.roomName || r?.roomTypeName || "";
+  };
+  const bookedTypes = (booking) => (booking.Bookings || []).filter((b) => Number(b.Qty) > 0).map((b) => String(b.RoomType));
 
-  const handleRangeSelected = useCallback((args) => {
-    setNewBlock({
-      start: toDateString(args.start),
-      end: toDateString(args.end),
-      resource: args.resource,
-      message: "",
-    });
-  }, []);
-
-  const handleAddBlock = async (e) => {
-    e.preventDefault();
-
-    const added = await run(
-      addMaintenance({
-        hid,
-        roomNumber: newBlock.resource,
-        Message: newBlock.message.trim(),
-        start: newBlock.start,
-        end: newBlock.end,
-      }),
-      { success: "Room blocked", error: "Could not block the room." },
-    );
-    if (added) closeNewBlock();
+  // rooms free for these nights; the booked room type first
+  const freeRooms = (booking, ignore) => {
+    const nights = daysBetween(booking.checkIn, booking.checkOut);
+    const wanted = new Set(bookedTypes(booking));
+    return roomList
+      .flatMap((r) => (r.roomNumbers || []).map((n) => ({ room: String(n), type: String(r.roomType), name: r.roomName || r.roomTypeName })))
+      .filter((x) => !occupiedBy(roomList, bookingList, x.room, booking.checkIn, addDays(booking.checkIn, nights), ignore))
+      .sort((a, b) => Number(wanted.has(b.type)) - Number(wanted.has(a.type)));
   };
 
-  const handleEventMoved = useCallback(
-    async (args) => {
-      const { cache, data } = args.e;
-      const move = {
-        hid,
-        oldroomNumber: cache.resource,
-        oldstart: toDateString(cache.start),
-        oldend: toNextDayString(cache.end),
-        newroomNumber: args.newResource,
-        newstart: toDateString(args.newStart),
-        newend: toNextDayString(args.newEnd),
-      };
+  // ── moves ─────────────────────────────────────────────────────────────
+  const moveStay = async (booking, fromRoom, room, firstNight) => {
+    const nights = daysBetween(booking.checkIn, booking.checkOut);
+    const clash = occupiedBy(roomList, bookingList, room, firstNight, addDays(firstNight, nights), { bookingId: booking.bookingId });
+    if (clash) return showToast({ message: `Room ${room} is not free: ${clash}.`, type: "error" });
 
-      const moved = await run(
-        cache.type === "rooms"
-          ? updateMaintenance({ ...move, Message: cache.text })
-          : moveBooking({ ...move, bookingId: data.nodeid }),
-        { success: `Moved: ${data.text}`, error: "Could not move it." },
-      );
+    const guest = booking.guestInfo?.guestName || `booking ${booking.bookingId}`;
+    const notes = [];
+    const targetType = String(typeOfRoom.get(String(room))?.roomType ?? "");
+    if (bookedTypes(booking).length && !bookedTypes(booking).includes(targetType)) {
+      notes.push(`Room ${room} is a ${typeName(room)}, a different type than booked: the guest keeps the booked price.`);
+    }
+    if (firstNight !== booking.checkIn) notes.push("The dates change, so the price is worked out again for the new nights.");
+    const toWhere = fromRoom ? `from room ${fromRoom} to room ${room}` : `to room ${room}`;
+    const ok = await confirm(
+      `Move ${guest} ${toWhere}, ${day(firstNight)} → ${day(addDays(firstNight, nights))} (${plural(nights, "night")})?${notes.length ? ` ${notes.join(" ")}` : ""}`,
+      { title: fromRoom ? "Move this stay?" : "Assign this room?", confirmText: fromRoom ? "Yes, move" : "Yes, assign", cancelText: "Cancel" },
+    );
+    if (!ok) return;
+    const saved = await run(moveBooking({ hid, ...moveBookingRequest(booking, fromRoom, room, firstNight) }), {
+      success: `${guest} is now in room ${room}`,
+      error: "Could not move the stay.",
+    });
+    if (saved) setOpen(null);
+  };
 
-      // the calendar already shows the bar in its new place: put it back
-      if (!moved) schedulerRef.current?.control.update({ events });
-    },
-    [hid, events, run, updateMaintenance, moveBooking],
-  );
+  const moveBlock = async (b, room, first) => {
+    const length = daysBetween(b.start, b.end) + 1;
+    const clash = occupiedBy(roomList, bookingList, room, first, addDays(first, length), { block: b });
+    if (clash) return showToast({ message: `Room ${room} is not free: ${clash}.`, type: "error" });
+    const ok = await confirm(`Move the block “${b.Message}” to room ${room}, ${day(first)} → ${day(addDays(first, length - 1))}?`, {
+      title: "Move this block?",
+      confirmText: "Yes, move",
+      cancelText: "Cancel",
+    });
+    if (!ok) return;
+    await run(updateMaintenance({ hid, ...moveBlockRequest(b, room, first) }), { success: "Block moved", error: "Could not move the block." });
+  };
 
-  const handleEventClick = useCallback(
-    async (args) => {
-      const event = args.e.data;
-
-      if (event.type !== "rooms") {
-        showToast({
-          message: `Booking ${event.nodeid} · ${event.text}`,
-          type: "info",
-        });
+  const handleMoveBar = useCallback(
+    (bar, room, first) => {
+      if (bar.kind === "block") {
+        if (room === bar.room && first === bar.first) return;
+        return moveBlock(bar.block, room, first);
+      }
+      const { booking } = bar;
+      if (["cancelled", "checkedOut"].includes(bar.status)) {
+        return showToast({ message: `A ${STATUS[bar.status].label.toLowerCase()} stay can't be moved.`, type: "error" });
+      }
+      // a guest already in the house keeps their dates: only the room can change
+      const inHouse = ["inHouse", "departing"].includes(bar.status);
+      const firstNight = inHouse ? booking.checkIn : first;
+      if (room === bar.room && firstNight === booking.checkIn) {
+        if (inHouse && first !== booking.checkIn) showToast({ message: "An in-house guest's dates can't be dragged; change them in Reservation Desk.", type: "info" });
         return;
       }
-
-      const confirmed = await confirm(
-        `Remove the block "${event.text}" from room ${event.resource}?`,
-        { title: "Remove maintenance block", confirmText: "Remove" },
-      );
-      if (!confirmed) return;
-
-      await run(
-        deleteMaintenance({
-          hid,
-          roomNumber: event.resource,
-          Message: event.text,
-          start: toDateString(event.start),
-          end: toDateString(event.end),
-        }),
-        { success: "Block removed", error: "Could not remove the block." },
-      );
+      return moveStay(booking, bar.room, room, firstNight);
     },
-    [hid, confirm, run, showToast, deleteMaintenance],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roomList, bookingList, hid],
   );
 
-  const isLoading = rooms.isLoading || rooms.isUninitialized;
+  // ── blocking a room ───────────────────────────────────────────────────
+  const blockClash = block && block.first && block.last && block.first <= block.last
+    ? occupiedBy(roomList, bookingList, block.room, block.first, addDays(block.last, 1))
+    : null;
+  const saveBlock = async (e) => {
+    e.preventDefault();
+    if (!block.reason.trim() || blockClash || block.first > block.last) return;
+    const nights = daysBetween(block.first, block.last) + 1;
+    const ok = await confirm(
+      `Take room ${block.room} out of order from ${day(block.first)} to ${day(block.last)} (${plural(nights, "night")}) for “${block.reason.trim()}”? It can't be sold on those nights.`,
+      { title: "Block this room?", confirmText: "Yes, block", cancelText: "Re-check" },
+    );
+    if (!ok) return;
+    const saved = await run(addMaintenance({ hid, ...addBlockRequest(block.room, block.first, block.last, block.reason.trim()) }), {
+      success: `Room ${block.room} blocked`,
+      error: "Could not block the room.",
+    });
+    if (saved) setBlock(null);
+  };
+
+  const removeBlock = async (b) => {
+    const ok = await confirm(`Do you really want to remove the block “${b.Message}” from room ${b.roomNumber}? The room becomes sellable on those nights again.`, {
+      title: "Remove this block?",
+      confirmText: "Yes, remove",
+    });
+    if (!ok) return;
+    const saved = await run(deleteMaintenance({ hid, ...deleteBlockRequest(b) }), { success: "Block removed", error: "Could not remove the block." });
+    if (saved) setOpen(null);
+  };
+
+  // ── navigation ────────────────────────────────────────────────────────
+  const goToday = () => setFrom(addDays(today, -1));
+  const step = (n) => setFrom((f) => addDays(f, n));
+  const typeOptions = [{ value: "all", label: "All room types" }, ...roomList.map((r) => ({ value: String(r.roomType), label: r.roomName || r.roomTypeName }))];
+  const loading = rooms.isLoading || rooms.isUninitialized;
+  const matches = search.trim()
+    ? chart.bars.filter(
+        (b) =>
+          b.kind === "booking" &&
+          [b.booking.guestInfo?.guestName, b.booking.bookingId, b.booking.guestInfo?.Phone].some((v) => String(v ?? "").toLowerCase().includes(search.trim().toLowerCase())),
+      ).length
+    : 0;
+
+  const openBooking = open?.kind === "booking" ? open.booking : null;
+  const openBlock = open?.kind === "block" ? open.block : null;
 
   return (
     <PageShell
       title="Front Desk"
-      description="Bookings and maintenance blocks per room. Drag across empty days to block a room, drag a bar to move it."
-      actions={
-        <>
-          <label className="flex items-center gap-2 text-sm text-app-text-muted">
-            <Switch
-              checked={autoWidth}
-              onChange={setAutoWidth}
-              label="Fit days to the screen"
-            />
-            Fit to screen
-          </label>
-          <Tabs tabs={ZOOM_TABS} value={zoom} onChange={setZoom} />
-        </>
-      }
+      description="Every room and night at a glance. Drag across empty nights to block a room, drag a stay to move it, click a stay for its details."
     >
-      {isLoading && <Skeleton className="h-96" />}
-
-      {rooms.isError && (
-        <ErrorState message="Could not load the rooms." onRetry={rooms.refetch} />
+      {loading && <Skeleton className="h-[32rem] rounded-xl" />}
+      {rooms.isError && <ErrorState message="Could not load the rooms." onRetry={rooms.refetch} />}
+      {!loading && !rooms.isError && roomList.length === 0 && (
+        <EmptyState icon={BedDouble} title="No rooms yet" description="Add rooms in Booking Engine › Rooms Setup to see them here." />
       )}
 
-      {!isLoading && !rooms.isError && resources.length === 0 && (
-        <EmptyState
-          icon={BedDouble}
-          title="No rooms yet"
-          description="Add rooms in Booking Engine to see them on the calendar."
-        />
-      )}
+      {!loading && roomList.length > 0 && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <Stat icon={LogIn} label="Arrivals today" value={stats.arrivals} tone="bg-amber-500/15 text-amber-600" />
+            <Stat icon={LogOut} label="Departures today" value={stats.departures} tone="bg-violet-500/15 text-violet-600" />
+            <Stat icon={Hotel} label="In house" value={stats.inHouse} tone="bg-emerald-500/15 text-emerald-600" />
+            <Stat icon={DoorOpen} label={`Free tonight (of ${stats.total})`} value={stats.available} tone="bg-blue-500/10 text-blue-500" />
+            <Stat icon={Wrench} label="Out of order today" value={stats.outOfOrder} tone="bg-orange-900/15 text-orange-800 dark:text-orange-300" />
+          </div>
 
-      {!isLoading && resources.length > 0 && (
-        <Card>
-          <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
-            {Object.values(EVENT_KINDS).map((kind) => (
-              <li
-                key={kind.label}
-                className="flex items-center gap-2 text-xs text-app-text-muted"
-              >
-                <span
-                  className="size-2.5 rounded-sm"
-                  style={{ backgroundColor: kind.color }}
-                />
-                {kind.label}
-              </li>
-            ))}
+          {/* toolbar */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-app-border! bg-app-surface p-2">
+            <Button variant="secondary" size="sm" onClick={goToday}>
+              Today
+            </Button>
+            <Button variant="ghost" size="sm" icon={ChevronLeft} onClick={() => step(-Math.max(1, Math.floor(days / 2)))} aria-label="Earlier" />
+            <Button variant="ghost" size="sm" icon={ChevronRight} onClick={() => step(Math.max(1, Math.floor(days / 2)))} aria-label="Later" />
+            <div className="w-40">
+              <DatePicker value={from} onChange={(v) => v && setFrom(v)} placeholder="Jump to date" />
+            </div>
+            <Segmented options={RANGES} value={days} onChange={setDays} label="Nights shown" />
+            <div className="flex min-w-[12rem] flex-1 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-2">
+              <Icon icon={Search} size="sm" className="text-app-text-faint" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Find a guest, booking id or phone"
+                className="h-8 w-full bg-transparent text-sm text-app-text outline-none placeholder:text-app-text-faint"
+              />
+              {search.trim() && <span className="shrink-0 text-xs text-app-text-muted">{matches} found</span>}
+            </div>
+            <div className="w-48">
+              <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} options={typeOptions} aria-label="Room type" />
+            </div>
+            <label className="flex items-center gap-2 px-1 text-xs text-app-text-muted">
+              <Switch checked={showCancelled} onChange={setShowCancelled} label="Show cancelled stays" />
+              Cancelled
+            </label>
+          </div>
+
+          {/* legend */}
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 px-1">
+            {Object.entries(STATUS)
+              .filter(([key]) => showCancelled || key !== "cancelled")
+              .map(([key, s]) => (
+                <li key={key} className="flex items-center gap-1.5 text-xs text-app-text-muted">
+                  <span className="size-2.5 rounded-sm" style={{ background: s.color }} />
+                  {s.label}
+                </li>
+              ))}
+            <li className="flex items-center gap-1.5 text-xs text-app-text-muted">
+              <span className="size-2 rounded-full bg-red-400" /> payment due
+            </li>
+            <li className="flex items-center gap-1.5 text-xs text-app-text-muted">
+              <span className="size-2 rounded-full bg-amber-300" /> part paid
+            </li>
+            <li className="text-xs text-app-text-faint">Numbers on a room type = rooms still free that night.</li>
           </ul>
 
-          <div ref={frameRef} className="fd-calendar min-w-0">
-            <DayPilotScheduler
-              ref={schedulerRef}
-              {...zoomRange}
-              scale="Day"
-              timeHeaders={TIME_HEADERS}
+          {unassigned.length > 0 && (
+            <div className="rounded-xl border border-amber-500/40! bg-amber-500/5 p-3">
+              <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-app-text">
+                <Icon icon={CalendarCheck} size="sm" className="text-amber-600" />
+                {plural(unassigned.length, "booking")} without a room in these nights
+              </p>
+              <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                {unassigned.map((b) => {
+                  const options = freeRooms(b);
+                  const chosen = assignTo[b.bookingId] ?? options[0]?.room ?? "";
+                  return (
+                    <li key={b.bookingId} className="flex flex-wrap items-center gap-2 rounded-lg border border-app-border! bg-app-surface p-2 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-app-text">{b.guestInfo?.guestName || `#${b.bookingId}`}</p>
+                        <p className="text-xs text-app-text-muted">
+                          {day(b.checkIn)} → {day(b.checkOut)} · #{b.bookingId}
+                        </p>
+                      </div>
+                      {options.length ? (
+                        <>
+                          <select
+                            value={chosen}
+                            onChange={(e) => setAssignTo((m) => ({ ...m, [b.bookingId]: e.target.value }))}
+                            className="h-8 rounded-md border border-app-border! bg-app-surface px-2 text-xs text-app-text"
+                            aria-label="Room"
+                          >
+                            {options.map((o) => (
+                              <option key={o.room} value={o.room}>
+                                {o.room} · {o.name}
+                              </option>
+                            ))}
+                          </select>
+                          <Button size="sm" onClick={() => moveStay(b, null, chosen, b.checkIn)}>
+                            Assign
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-red-500">No room free for these nights</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          <div ref={frame} className="min-w-0">
+            <TapeChart
+              chart={chart}
+              from={from}
+              today={today}
               cellWidth={cellWidth}
-              rowHeaderWidth={ROW_HEADER_WIDTH}
-              eventHeight={34}
-              eventBorderRadius={6}
-              durationBarVisible={false}
-              heightSpec="Max"
-              height={640}
-              resources={resources}
-              events={events}
-              onRowClick={toggleGroup}
-              onBeforeCellRender={styleCell}
-              onTimeRangeSelect={blockGroupSelection}
-              onTimeRangeSelected={handleRangeSelected}
-              onEventMove={blockGroupMove}
-              onEventMoved={handleEventMoved}
-              onEventClick={handleEventClick}
-              onBeforeEventRender={styleEvent}
+              collapsed={collapsed}
+              onToggleType={toggleType}
+              search={search}
+              onSelectRange={(room, first, last) => setBlock({ room, first, last, reason: "" })}
+              onMoveBar={handleMoveBar}
+              onOpenBar={setOpen}
             />
           </div>
-        </Card>
+          {bookings.isError && <p className="text-xs text-red-500">Bookings could not be loaded; the rooms are shown without them.</p>}
+        </div>
       )}
 
-      <Dialog
-        open={Boolean(newBlock)}
-        onClose={closeNewBlock}
-        title={`Block room ${newBlock?.resource || ""}`}
-        description={
-          newBlock ? `From ${newBlock.start} to ${newBlock.end}` : ""
-        }
+      {/* a stay's details */}
+      <Drawer
+        open={Boolean(openBooking)}
+        title={openBooking ? openBooking.guestInfo?.guestName || `Booking ${openBooking.bookingId}` : ""}
+        description={openBooking ? `${STATUS[open.status]?.label} · room ${open.room} · #${openBooking.bookingId}` : ""}
+        onClose={() => setOpen(null)}
       >
-        <form onSubmit={handleAddBlock} className="space-y-4">
-          <Field label="Reason">
-            <Input
-              autoFocus
-              value={newBlock?.message || ""}
-              onChange={(e) =>
-                setNewBlock({ ...newBlock, message: e.target.value })
-              }
-              placeholder="e.g. AC repair"
-            />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={closeNewBlock}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              loading={isAdding}
-              disabled={!newBlock?.message.trim()}
+        {openBooking && (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-app-border! bg-app-surface p-4">
+              <Row label="Check-in">{day(openBooking.checkIn)}</Row>
+              <Row label="Check-out">{day(openBooking.checkOut)}</Row>
+              <Row label="Nights">{daysBetween(openBooking.checkIn, openBooking.checkOut)}</Row>
+              <Row label="Room">
+                {(openBooking.roomNumbers || []).join(", ")} · {typeName(open.room)}
+              </Row>
+              <Row label="Guests">
+                {plural(Number(openBooking.Adults) || 0, "adult")}
+                {Number(openBooking.Kids) > 0 && `, ${plural(Number(openBooking.Kids), "child", "children")}`}
+              </Row>
+              <Row label="Phone">{openBooking.guestInfo?.Phone || "—"}</Row>
+              <Row label="Email">{openBooking.guestInfo?.EmailId || "—"}</Row>
+              <Row label="Total">{formatPrice(openBooking.price?.Total)}</Row>
+              <Row label="Paid">{formatPrice(openBooking.price?.amountPay)}</Row>
+              <Row label="Payment">{openBooking.payment?.Status || "—"}</Row>
+              {openBooking.createdVia && <Row label="Booked via">{openBooking.createdVia}</Row>}
+            </div>
+
+            {!["cancelled", "checkedOut"].includes(open.status) && (
+              <div className="space-y-2 rounded-xl border border-app-border! bg-app-surface p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-app-text">
+                  <Icon icon={ArrowRightLeft} size="sm" /> Move to another room
+                </p>
+                <p className="text-xs text-app-text-muted">Same nights. Only rooms free for the whole stay are listed; the booked room type first.</p>
+                {(() => {
+                  const options = freeRooms(openBooking, { bookingId: openBooking.bookingId }).filter((o) => o.room !== open.room);
+                  const chosen = assignTo[openBooking.bookingId] ?? options[0]?.room ?? "";
+                  return options.length ? (
+                    <div className="flex gap-2">
+                      <select
+                        value={chosen}
+                        onChange={(e) => setAssignTo((m) => ({ ...m, [openBooking.bookingId]: e.target.value }))}
+                        className="h-9 flex-1 rounded-md border border-app-border! bg-app-surface px-2 text-sm text-app-text"
+                        aria-label="New room"
+                      >
+                        {options.map((o) => (
+                          <option key={o.room} value={o.room}>
+                            {o.room} · {o.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Button onClick={() => moveStay(openBooking, open.room, chosen, openBooking.checkIn)}>Move</Button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-red-500">No other room is free for these nights.</p>
+                  );
+                })()}
+              </div>
+            )}
+
+            <Link
+              to={dashboardPath(PAGES.RESERVATION_DESK)}
+              className="block rounded-lg border border-app-border! px-4 py-2 text-center text-sm font-medium text-blue-500 hover:bg-app-surface-secondary"
             >
-              Block room
+              Open Reservation Desk (check-in, check-out, payments)
+            </Link>
+          </div>
+        )}
+      </Drawer>
+
+      {/* a block's details */}
+      <Drawer
+        open={Boolean(openBlock)}
+        title={openBlock ? `Room ${openBlock.roomNumber} out of order` : ""}
+        description={openBlock ? openBlock.Message : ""}
+        onClose={() => setOpen(null)}
+      >
+        {openBlock && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-app-border! bg-app-surface p-4">
+              <Row label="Reason">{openBlock.Message || "—"}</Row>
+              <Row label="From">{day(openBlock.start)}</Row>
+              <Row label="To (last night)">{day(openBlock.end)}</Row>
+              <Row label="Nights">{daysBetween(openBlock.start, openBlock.end) + 1}</Row>
+            </div>
+            <p className="text-xs text-app-text-muted">Drag the block on the chart to move it to another room or nights.</p>
+            <Button variant="danger" icon={CalendarX} loading={deleting.isLoading} onClick={() => removeBlock(openBlock)} className="w-full">
+              Remove block
             </Button>
           </div>
-        </form>
+        )}
+      </Drawer>
+
+      {/* block a room */}
+      <Dialog
+        open={Boolean(block)}
+        onClose={() => setBlock(null)}
+        title={block ? `Block room ${block.room}` : ""}
+        description="Out of order: the room can't be sold on these nights."
+      >
+        {block && (
+          <form onSubmit={saveBlock} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="First night">
+                <DatePicker value={block.first} onChange={(v) => v && setBlock({ ...block, first: v })} />
+              </Field>
+              <Field label="Last night">
+                <DatePicker value={block.last} min={block.first} onChange={(v) => v && setBlock({ ...block, last: v })} />
+              </Field>
+            </div>
+            <Field label="Reason">
+              <Input autoFocus value={block.reason} onChange={(e) => setBlock({ ...block, reason: e.target.value })} placeholder="e.g. AC repair, deep cleaning" maxLength={120} />
+            </Field>
+            {blockClash && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600">Not free on these nights: {blockClash}.</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setBlock(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" icon={Wrench} loading={adding.isLoading} disabled={!block.reason.trim() || Boolean(blockClash) || block.first > block.last}>
+                Block room
+              </Button>
+            </div>
+          </form>
+        )}
       </Dialog>
     </PageShell>
   );

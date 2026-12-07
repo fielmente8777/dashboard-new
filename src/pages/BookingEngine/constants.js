@@ -16,6 +16,10 @@ export const ROOM_TYPES = [
 ];
 
 export const getRoomTypeId = (name) => ROOM_TYPES.indexOf(name) + 1;
+// a room's type as shown: the hotel's own name ("Other") or the standard one of its slot
+export const roomTypeLabel = (room) => room?.typeName || getRoomTypeName(room?.slot);
+// the "Other" choice in the room type list (the hotel types its own name)
+export const OTHER_ROOM_TYPE = "__other";
 export const getRoomTypeName = (id) =>
   ROOM_TYPES[Number(id) - 1] || `Room type ${id}`;
 

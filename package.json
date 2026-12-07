@@ -13,7 +13,8 @@
     "test:bookings": "node --test \"src/pages/ReservationDesk/*.test.js\"",
     "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
     "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
-    "test:session": "node --test \"src/utils/session.test.js\""
+    "test:session": "node --test \"src/utils/session.test.js\"",
+    "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\""
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",
