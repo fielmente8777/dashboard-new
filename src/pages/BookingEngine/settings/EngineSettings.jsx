@@ -6,14 +6,18 @@ import {
   ExternalLink,
   FileText,
   Gift,
+  ImageOff,
+  Images,
   ListChecks,
   MapPin,
   Palette,
   Percent,
   Save,
+  Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import Notice from "../../../components/ui/Notice";
@@ -30,6 +34,8 @@ import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useGetEngineSettingsQuery, useUpdateEngineSettingsMutation } from "../../../redux/api/engineSettingsApi";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import ContentPhotoField from "../../CMS/components/ContentPhotoField";
+import Icon from "../../../components/ui/Icon";
+import { PAGES, dashboardPath } from "../../../routes/paths";
 import { ExtrasList, LineList, NearbyList, PromoCodeList } from "./SettingsLists";
 
 // The guest booking page (engine.eazotel.com/?id=…&hid=…). VITE_BOOKING_ENGINE_URL changes it.
@@ -39,7 +45,7 @@ const ENGINE_URL = (import.meta.env.VITE_BOOKING_ENGINE_URL || "https://engine.e
 const FIELDS = [
   "bookingsOpen", "enquiriesOpen", "checkInTime", "checkOutTime", "maxNights", "houseRules", "highlights", "nearby",
   "payFull", "payPart", "payAtHotel", "partPercent", "razorpayKeyId", "addTax", "taxRate",
-  "logoUrl", "bannerUrl", "brandColor", "mapEmbedUrl",
+  "logoUrl", "brandColor", "mapEmbedUrl",
   "cancellationPolicy", "privacyPolicy", "termsAndConditions", "promoCodes", "extras",
 ];
 
@@ -64,7 +70,6 @@ const changes = (saved, form, secret) => {
   if (patch.houseRules) patch.houseRules = patch.houseRules.map((l) => l.trim()).filter(Boolean);
   if (patch.nearby) patch.nearby = patch.nearby.filter((n) => n.name.trim());
   if (patch.logoUrl === "") patch.logoUrl = null;
-  if (patch.bannerUrl === "") patch.bannerUrl = null;
   if (secret.trim()) patch.razorpayKeySecret = secret.trim();
   return patch;
 };
@@ -93,6 +98,36 @@ const Row = ({ title, hint, children }) => (
     <div className="shrink-0">{children}</div>
   </div>
 );
+
+// The banner is one of the property's Gallery photos, chosen in Gallery ("Use on booking engine"),
+// so photos are uploaded and managed in one place. Here it is only shown, with a way there.
+const BannerFromGallery = ({ url, unsaved }) => {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="space-y-2">
+      <div className="relative aspect-video overflow-hidden rounded-xl border border-app-border! bg-app-surface-secondary">
+        {url && !broken ? (
+          <img src={url} alt="Booking engine banner" className="h-full w-full object-cover" onError={() => setBroken(true)} />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-app-text-faint">
+            <Icon icon={ImageOff} size="xl" />
+            <span className="text-xs">{broken ? "This photo no longer exists" : "No banner yet"}</span>
+          </div>
+        )}
+      </div>
+      <Link
+        to={dashboardPath(PAGES.CMS_GALLERY)}
+        className="inline-flex h-8 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 text-xs font-medium text-app-text hover:bg-app-surface-secondary"
+      >
+        <Icon icon={Images} /> {url ? "Change in Gallery" : "Choose in Gallery"}
+      </Link>
+      <p className="text-xs text-app-text-faint">
+        In Gallery, tap <Icon icon={Star} size="xs" className="inline" /> on any photo to make it the banner. Upload new photos there too.
+        {unsaved && " Save your changes here first."}
+      </p>
+    </div>
+  );
+};
 
 // Booking engine → Engine settings: everything the guest booking page offers and shows, on
 // gian-new. The same settings are editable by Eazotel staff from the admin console.
@@ -272,8 +307,8 @@ const EngineSettings = () => {
                   <Field as="div" label="Logo" hint={form.logoUrl ? "Shown in the header, footer and browser tab." : "Empty: your website logo is used."}>
                     <ContentPhotoField value={form.logoUrl || form.websiteLogoUrl || ""} aspect="aspect-[3/1]" fit="object-contain p-3" onChange={(url) => set("logoUrl", url || null)} />
                   </Field>
-                  <Field as="div" label="Banner photo" hint="The first, biggest photo on the booking page.">
-                    <ContentPhotoField value={form.bannerUrl || ""} onChange={(url) => set("bannerUrl", url || null)} />
+                  <Field as="div" label="Banner photo" hint="The first, biggest photo on the booking page. Chosen in Gallery, where all your photos live.">
+                    <BannerFromGallery url={settings.data.bannerUrl} unsaved={hasChanges} />
                   </Field>
                   <Field label="Brand colour" hint="Your hotel's name in the header.">
                     <span className="flex items-center gap-2">
@@ -302,7 +337,11 @@ const EngineSettings = () => {
                   {settings.data.mapEmbedUrl && same(form.mapEmbedUrl, settings.data.mapEmbedUrl) && (
                     <iframe title="Map preview" src={settings.data.mapEmbedUrl} className="h-48 w-full rounded-xl border border-app-border!" loading="lazy" />
                   )}
-                  <Field as="div" label="Nearby places">
+                  <Field
+                    as="div"
+                    label="Nearby places (optional)"
+                    hint="Shown under the map on your booking page, e.g. “Airport · 40 min drive”, so guests can judge your location before they book. Leave it empty and the section is not shown."
+                  >
                     <NearbyList value={form.nearby} onChange={(v) => set("nearby", v)} />
                   </Field>
                 </div>
