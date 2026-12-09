@@ -44,7 +44,7 @@ const ENGINE_URL = (import.meta.env.VITE_BOOKING_ENGINE_URL || "https://engine.e
 // every setting the page edits; only the ones that changed are sent
 const FIELDS = [
   "bookingsOpen", "enquiriesOpen", "checkInTime", "checkOutTime", "maxNights", "houseRules", "highlights", "nearby",
-  "payFull", "payPart", "payAtHotel", "partPercent", "razorpayKeyId", "addTax", "taxRate",
+  "payFull", "payPart", "payAtHotel", "partPercent", "addTax", "taxRate",
   "logoUrl", "brandColor", "mapEmbedUrl",
   "cancellationPolicy", "privacyPolicy", "termsAndConditions", "promoCodes", "extras",
 ];
@@ -61,7 +61,8 @@ const TABS = [
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const strip = (rows) => rows.map(({ _key, ...row }) => row);
 
-const changes = (saved, form, secret) => {
+// the Razorpay keys change on the Payment Gateway page (with an email code), not here
+const changes = (saved, form) => {
   const patch = {};
   for (const key of FIELDS) {
     if (same(saved[key], form[key])) continue;
@@ -70,7 +71,6 @@ const changes = (saved, form, secret) => {
   if (patch.houseRules) patch.houseRules = patch.houseRules.map((l) => l.trim()).filter(Boolean);
   if (patch.nearby) patch.nearby = patch.nearby.filter((n) => n.name.trim());
   if (patch.logoUrl === "") patch.logoUrl = null;
-  if (secret.trim()) patch.razorpayKeySecret = secret.trim();
   return patch;
 };
 
@@ -81,7 +81,6 @@ const problemOf = (form, patch) => {
   if (patch.maxNights !== undefined && !(form.maxNights >= 1 && form.maxNights <= 90)) return "Longest stay: 1 to 90 nights";
   if (patch.taxRate !== undefined && !(form.taxRate >= 0 && form.taxRate <= 28)) return "GST: 0 to 28%";
   if (patch.partPercent !== undefined && !(form.partPercent >= 5 && form.partPercent <= 95)) return "Part payment: 5 to 95%";
-  if (patch.razorpayKeyId && !/^rzp_(live|test)_[A-Za-z0-9]+$/.test(form.razorpayKeyId.trim())) return "A Razorpay Key ID starts with rzp_live_ or rzp_test_";
   const badCode = (patch.promoCodes ?? []).find((p) => !/^[A-Z0-9_-]{3,20}$/.test(p.code));
   if (badCode) return `Promo code "${badCode.code || "(empty)"}": 3 to 20 letters or numbers`;
   const badExtra = (patch.extras ?? []).find((e) => !e.name.trim());
@@ -138,15 +137,13 @@ const EngineSettings = () => {
   const settings = useGetEngineSettingsQuery(hid, { skip: !hid, refetchOnMountOrArgChange: true });
   const [save, { isLoading: isSaving }] = useUpdateEngineSettingsMutation();
   const [form, setForm] = useState(null);
-  const [secret, setSecret] = useState("");
   const [tab, setTab] = useState("stay");
 
   useEffect(() => {
     setForm(settings.data ? structuredClone(settings.data) : null);
-    setSecret("");
   }, [settings.data]);
 
-  const patch = useMemo(() => (form && settings.data ? changes(settings.data, form, secret) : {}), [form, settings.data, secret]);
+  const patch = useMemo(() => (form && settings.data ? changes(settings.data, form) : {}), [form, settings.data]);
   const hasChanges = Object.keys(patch).length > 0;
   const problem = useMemo(() => (form ? problemOf(form, patch) : null), [form, patch]);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
@@ -155,8 +152,7 @@ const EngineSettings = () => {
   const onDiscard = async () => {
     if (await confirm("Throw away the changes you made?", { title: "Discard changes?", confirmText: "Discard" })) {
       setForm(structuredClone(settings.data));
-      setSecret("");
-    }
+      }
   };
 
   if (settings.isError) {
@@ -168,7 +164,7 @@ const EngineSettings = () => {
   }
 
   const link = form ? `${ENGINE_URL}/?id=${encodeURIComponent(form.ndid)}&hid=${encodeURIComponent(form.hid)}` : null;
-  const onlineKeys = form && (form.razorpayKeyId.trim() || "") && (form.hasRazorpaySecret || secret.trim());
+  const onlineKeys = Boolean(settings.data?.razorpayReady);
 
   return (
     <PageShell
@@ -276,14 +272,16 @@ const EngineSettings = () => {
               <div className="space-y-5">
                 <SettingsCard icon={CreditCard} title="Razorpay keys" description="Razorpay Dashboard → Account & Settings → API Keys.">
                   <div className="space-y-3">
-                    <Field label="Key ID">
-                      <Input value={form.razorpayKeyId} placeholder="rzp_live_…" className="font-mono" onChange={(e) => set("razorpayKeyId", e.target.value.trim())} />
-                    </Field>
-                    <Field label="Key Secret" hint={form.hasRazorpaySecret ? "A secret is saved. Type a new one only to replace it." : "Never shown again after saving."}>
-                      <Input type="password" autoComplete="new-password" value={secret} placeholder={form.hasRazorpaySecret ? "•••••••• (saved)" : ""} onChange={(e) => setSecret(e.target.value)} />
+                    <Field label="Key ID" as="div">
+                      <p className="truncate rounded-lg border border-app-border! bg-app-surface-secondary px-3 py-2 font-mono text-sm text-app-text">
+                        {form.razorpayKeyId || "Not added yet"}
+                      </p>
                     </Field>
                     {form.payFull && !onlineKeys && <Notice tone="warning">Add both keys, or online payment stays off on your booking page.</Notice>}
-                    {settings.data.razorpayReady && !secret && <Notice tone="accent" icon={CheckCircle2}>Online payment is ready.</Notice>}
+                    {onlineKeys && <Notice tone="accent" icon={CheckCircle2}>Online payment is ready.</Notice>}
+                    <Link to={dashboardPath(PAGES.PAYMENT_GATEWAY)} className="inline-flex text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+                      {form.razorpayKeyId ? "See or change the keys on the Payment Gateway page →" : "Add keys on the Payment Gateway page →"}
+                    </Link>
                   </div>
                 </SettingsCard>
                 <SettingsCard icon={Percent} title="Tax (GST)" description="Added on top of room and add-on prices.">
