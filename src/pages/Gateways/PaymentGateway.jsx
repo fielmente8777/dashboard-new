@@ -12,14 +12,21 @@ import {
 } from "../../redux/api/paymentApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import GatewayCard from "./components/GatewayCard";
-import GatewayKeysDialog from "./components/GatewayKeysDialog";
+import RazorpayKeysDialog from "./components/RazorpayKeysDialog";
+import { useGetEngineSettingsQuery } from "../../redux/api/engineSettingsApi";
 import PaymentsTable from "./components/PaymentsTable";
 import { GATEWAYS, PAGE_SIZE } from "./constants";
 import Icon from "../../components/ui/Icon";
 
 const PaymentGateway = () => {
   const hid = useSelector(selectHid);
-  const [connecting, setConnecting] = useState(null);
+  // "view" | "change" while the Razorpay keys dialog is open
+  const [keysMode, setKeysMode] = useState(null);
+  // whether Razorpay is saved: the booking engine settings say so (never the secret)
+  const engine = useGetEngineSettingsQuery(hid, { skip: !hid, refetchOnMountOrArgChange: true });
+  const razorpay = engine.data
+    ? { keyId: engine.data.razorpayKeyId, ready: engine.data.razorpayReady }
+    : null;
   const [skip, setSkip] = useState(0);
   const [searchId, setSearchId] = useState("");
   // { type: "order" | "payment", id } while a search is showing
@@ -42,7 +49,7 @@ const PaymentGateway = () => {
     [active.data],
   );
 
-  const closeDialog = useCallback(() => setConnecting(null), []);
+  const closeDialog = useCallback(() => setKeysMode(null), []);
 
   const runSearch = (type) => {
     const id = searchId.trim();
@@ -64,7 +71,10 @@ const PaymentGateway = () => {
           <GatewayCard
             key={gateway.id}
             gateway={gateway}
-            onConnect={setConnecting}
+            connection={gateway.id === "Razorpay" ? razorpay : null}
+            onConnect={() => setKeysMode("change")}
+            onView={() => setKeysMode("view")}
+            onUpdate={() => setKeysMode("change")}
           />
         ))}
       </div>
@@ -153,7 +163,7 @@ const PaymentGateway = () => {
         )}
       </Card>
 
-      <GatewayKeysDialog gateway={connecting} onClose={closeDialog} />
+      <RazorpayKeysDialog hid={hid} mode={keysMode} currentKeyId={razorpay?.keyId} onClose={closeDialog} />
     </PageShell>
   );
 };

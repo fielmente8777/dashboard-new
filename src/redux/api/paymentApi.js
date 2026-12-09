@@ -1,4 +1,3 @@
-import handleLocalStorage from "../../utils/handleLocalStorage";
 import { getToken } from "../../utils/session";
 import { baseApi } from "./baseApi";
 
@@ -37,25 +36,10 @@ export const paymentApi = baseApi.injectEndpoints({
       extraOptions: BODY_TOKEN,
     }),
 
-    saveGateway: build.mutation({
-      query: ({ type, apiKey, secretKey }) => ({
-        url: "/razorpay/edit/gateway",
-        method: "POST",
-        body: {
-          Token: getToken(),
-          hId: handleLocalStorage("hid"),
-          type,
-          API_KEY: apiKey,
-          SECRET_KEY: secretKey,
-        },
-      }),
-      extraOptions: BODY_TOKEN,
-    }),
   }),
 });
 
 export const {
   useGetPaymentsQuery,
   useFindPaymentQuery,
-  useSaveGatewayMutation,
 } = paymentApi;
