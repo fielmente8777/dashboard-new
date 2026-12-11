@@ -10,8 +10,6 @@ const NOT_LOGGED = new Set([
   "googleLogin",
   "forgotPassword",
   "resetPassword",
-  "sendExportOtp",
-  "verifyExportOtp",
   "markAllNotificationsRead",
   "markConversationRead",
   "markInstagramConversationRead",

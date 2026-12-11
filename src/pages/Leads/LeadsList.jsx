@@ -604,7 +604,6 @@ const LeadsList = ({ source }) => {
         onClose={() => setDialog(null)}
         pageFilters={filters}
         source={source}
-        requireOtp={Boolean(source.exportNeedsOtp)}
         onExport={handleExport}
       />
     </PageShell>
