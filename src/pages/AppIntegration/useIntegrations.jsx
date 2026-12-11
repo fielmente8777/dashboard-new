@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { announcePropertyChange } from "../../components/Analytics/analyticsRange";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
-import { BASE_URL } from "../../data/constant";
+import { API_URLS } from "../../config/env";
 import { useIntegrationStatus } from "../../hooks/useIntegrationStatus";
 import { useLazyGetAnalyticsPropertiesQuery } from "../../redux/api/analyticsApi";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
@@ -14,6 +14,7 @@ import {
   useDisconnectIntegrationMutation,
   useGetAnalyticsStatusMutation,
   useGetExotelOverviewQuery,
+  useStartAnalyticsConnectMutation,
   useStartGmailAuthMutation,
 } from "../../redux/api/integrationsApi";
 import {
@@ -49,6 +50,14 @@ const errorText = (error, fallback) => getApiErrorMessage(error, error?.message 
 // the hotel and account the connect links are made for
 const tenant = () => ({ hid: localStorage.getItem("hid"), ndid: localStorage.getItem("ndid") });
 
+const GA_CLOSED = { open: false, email: "", properties: [], loading: false, error: "" };
+
+// why the Google sign-in popup came back without a connection
+const GA_FAILED = {
+  cancelled: "Google Analytics was not connected: the Google sign-in was cancelled.",
+  expired: "The Google sign-in took too long. Click Connect again.",
+};
+
 const openPopup = (url, name) => {
   const width = 500;
   const height = 620;
@@ -74,6 +83,7 @@ export const useIntegrations = () => {
 
   const [getGaStatus] = useGetAnalyticsStatusMutation();
   const [getGaProperties] = useLazyGetAnalyticsPropertiesQuery();
+  const [startGaConnect] = useStartAnalyticsConnectMutation();
   const [disconnectGa] = useDisconnectAnalyticsMutation();
   const [connectMetaLead] = useConnectMetaLeadMutation();
   const [startGoogleAdsConnect] = useStartGoogleAdsConnectMutation();
@@ -95,7 +105,9 @@ export const useIntegrations = () => {
   const [busyId, setBusyId] = useState(null);
   const [dialog, setDialog] = useState(null); // "exotel" | "otp-less" | "tracking" | "mailbox"
   const [isGaConnected, setIsGaConnected] = useState(false);
-  const [ga, setGa] = useState({ open: false, email: "", properties: [], loading: false });
+  const [ga, setGa] = useState(GA_CLOSED);
+  // stops listening for the Google Analytics sign-in popup
+  const stopGaRef = useRef(null);
   // set while the user signs in to an app in another tab
   const awaitingRef = useRef(false);
   // Google Business Profile only lists the listings after a sync
@@ -181,15 +193,47 @@ export const useIntegrations = () => {
     senderMailbox: { query: mailboxQuery, checks: senderMailboxChecks(senderMailbox, senderSes) },
   };
 
+  // the Analytics properties of the Google account just signed in to
   const loadGaProperties = async (email) => {
-    setGa({ open: true, email, properties: [], loading: true });
+    setGa({ ...GA_CLOSED, open: true, email, loading: true });
     try {
-      const properties = await getGaProperties(email).unwrap();
-      setGa({ open: true, email, properties, loading: false });
-    } catch {
-      setGa({ open: true, email, properties: [], loading: false });
+      const data = await getGaProperties(tenant().hid).unwrap();
+      setGa({ ...GA_CLOSED, open: true, email: data.email, properties: data.properties });
+    } catch (error) {
+      setGa({ ...GA_CLOSED, open: true, email, error: errorText(error, "Could not load your Analytics properties.") });
     }
   };
+
+  // the sign-in popup of Google Analytics answers with a message to this window
+  const connectGa = async () => {
+    stopGaRef.current?.();
+    // on the click itself: a popup opened after the request gets blocked
+    const popup = openPopup("", "GoogleAnalyticsAuth");
+    if (!popup) {
+      showToast({ message: "Your browser blocked the Google window. Allow pop-ups for this page, then try again.", type: "error" });
+      return;
+    }
+    const onMessage = (event) => {
+      if (event.origin !== new URL(API_URLS.app).origin) return;
+      const { type, email, reason } = event.data || {};
+      if (type !== "GOOGLE_OAUTH_SUCCESS" && type !== "GOOGLE_OAUTH_FAILED") return;
+      stopGaRef.current?.();
+      if (type === "GOOGLE_OAUTH_SUCCESS") loadGaProperties(email);
+      else showToast({ message: GA_FAILED[reason] || "Google Analytics could not be connected. Please try again.", type: "error" });
+    };
+    stopGaRef.current = () => window.removeEventListener("message", onMessage);
+    window.addEventListener("message", onMessage);
+    try {
+      const { url } = await startGaConnect(tenant().hid).unwrap();
+      popup.location.href = url;
+    } catch (error) {
+      popup.close();
+      stopGaRef.current();
+      showToast({ message: errorText(error, "Could not start connecting Google Analytics."), type: "error" });
+    }
+  };
+
+  useEffect(() => () => stopGaRef.current?.(), []);
 
   // gian sends the user back from Google with ?gmail=connected|cancelled|error
   const gmailResult = searchParams.get("gmail");
@@ -238,22 +282,7 @@ export const useIntegrations = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [googleAdsResult]);
 
-  // Google can also send the user back here with ?ga_connected=true&email=…
-  const gaParam = searchParams.get("ga_connected") === "true" && searchParams.get("email");
-  useEffect(() => {
-    if (gaParam) loadGaProperties(gaParam);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gaParam]);
-
-  const closeGa = () => {
-    setGa({ open: false, email: "", properties: [], loading: false });
-    if (gaParam) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("ga_connected");
-      next.delete("email");
-      navigate({ search: next.toString() }, { replace: true });
-    }
-  };
+  const closeGa = () => setGa(GA_CLOSED);
 
   // The tab is opened on the click itself and pointed at the sign-in page once
   // the API answers; opening it after the await gets it eaten by popup blockers
@@ -307,18 +336,8 @@ export const useIntegrations = () => {
           window.location.href = data.url;
           return;
         }
-        case "google_analytics": {
-          openPopup(`${BASE_URL}/google/auth?hid=${localStorage.getItem("hid")}`, "GoogleAnalyticsAuth");
-          const onMessage = (event) => {
-            if (!event.origin.includes("localhost") && !BASE_URL.includes(event.origin)) return;
-            if (event.data?.type === "GOOGLE_OAUTH_SUCCESS") {
-              window.removeEventListener("message", onMessage);
-              loadGaProperties(event.data.email);
-            }
-          };
-          window.addEventListener("message", onMessage);
-          return;
-        }
+        case "google_analytics":
+          return await connectGa();
         case "gmb":
           awaitingGbpRef.current = true;
           return await openInNewTab(
@@ -429,6 +448,7 @@ export const useIntegrations = () => {
         email={ga.email}
         properties={ga.properties}
         loading={ga.loading}
+        error={ga.error}
         onClose={closeGa}
         onSaved={(propertyId) => {
           // Search Console works off this property
