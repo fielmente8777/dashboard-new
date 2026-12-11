@@ -1,86 +1,105 @@
-import { baseApi } from "./baseApi";
+import { baseApi, getApiErrorMessage } from "./baseApi";
 
-// The Google Analytics endpoints are open (the hotel id is in the URL), so
-// no Authorization header is sent.
-const OPEN = { skipAuth: true };
+// Google Analytics and Search Console, from gian-new (/api/v1/google).
+const APP = { service: "app" };
+
+const datesOf = (range) => ({ startDate: range.start, endDate: range.end });
 
 // A report for one hotel and date range. `range` is { start, end } in the
 // Google Analytics date format: "YYYY-MM-DD" (or "7daysAgo", "today", ...).
-const report = (build, path, transformResponse) =>
+const report = (build, name, pick = (data) => data) =>
   build.query({
     query: ({ hid, range }) => ({
-      url: `/google/${path}/${hid}`,
-      params: { startDate: range.start, endDate: range.end },
+      url: `/api/v1/google/analytics/${name}`,
+      params: { hid, ...datesOf(range) },
     }),
-    transformResponse,
+    transformResponse: (response) => pick(response?.data || {}),
     providesTags: ["Analytics"],
-    extraOptions: OPEN,
+    extraOptions: APP,
   });
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Analytics"] });
+// gian-new's error codes -> the states the Search Console screens show
+const SEARCH_ERRORS = {
+  GOOGLE_NOT_CONNECTED: "NOT_CONNECTED",
+  GOOGLE_SIGN_IN_EXPIRED: "SIGN_IN_EXPIRED",
+  SEARCH_CONSOLE_NOT_SET_UP: "NOT_CONFIGURED",
+  GOOGLE_NO_ACCESS: "PERMISSION_DENIED",
+};
+
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Analytics", "SearchSite"] });
 
 export const analyticsApi = api.injectEndpoints({
   endpoints: (build) => ({
-    // { chartData, activePropertyId, email } - or { error } when not connected
-    getAnalyticsOverview: report(build, "analytics-data"),
-    getTrafficSources: report(build, "analytics-traffic-sources", (r) => ({
-      channels: r?.channels || [],
-      sources: r?.sources || [],
-    })),
-    getTopPages: report(build, "analytics-pages", (r) => r?.topPages || []),
-    getConversions: report(build, "analytics-conversions", (r) => ({
-      events: r?.events || [],
-      conversions: r?.conversions || [],
-    })),
-    getDeviceAnalytics: report(build, "analytics-devices", (r) => ({
-      devices: r?.devices || [],
-      browsers: r?.browsers || [],
-      operatingSystems: r?.operatingSystems || [],
-    })),
-    getGeoAnalytics: report(build, "analytics-geo", (r) => ({
-      countries: r?.countries || [],
-      cities: r?.cities || [],
-    })),
+    // { chartData, activePropertyId, email }; a 404 when not connected
+    getAnalyticsOverview: report(build, "overview"),
+    getTrafficSources: report(build, "traffic-sources"), // { channels, sources }
+    getTopPages: report(build, "pages", (data) => data.topPages || []),
+    getConversions: report(build, "conversions"), // { events, conversions, guestActions }
+    getDeviceAnalytics: report(build, "devices"), // { devices, browsers, operatingSystems }
+    getGeoAnalytics: report(build, "geo"), // { countries, cities }
 
     // Google Search Console: the top searches (up to 10) that showed the
-    // website, for the GA property's linked site. { propertyId, range } ->
-    // { errorCode, message, queries: [{ keyword, clicks, impressions, ctr, position }] }
-    // Expected failures (not set up, no access) come back with an errorCode.
+    // hotel's website. { hid, range } ->
+    // { siteUrl, queries: [{ keyword, clicks, impressions, ctr, position }] }
+    // An error is { errorCode, message } (NOT_CONNECTED, NOT_CONFIGURED, ...).
     getSearchQueries: build.query({
-      query: ({ propertyId, range }) => ({
-        url: `/google/analytics-search-queries/${propertyId}`,
-        params: { startDate: range.start, endDate: range.end },
+      query: ({ hid, range }) => ({
+        url: "/api/v1/google/search-console/queries",
+        params: { hid, ...datesOf(range) },
       }),
-      transformResponse: (r) => ({
-        errorCode: r?.error_code || null,
-        message: r?.message || null,
-        queries: r?.topQueries || [],
-      }),
-      // "not set up" is answered with a 404 that still carries the code
+      transformResponse: (response) => response?.data,
       transformErrorResponse: (error) => ({
-        errorCode: error?.data?.error_code || "API_ERROR",
-        message: error?.data?.message || null,
+        errorCode: SEARCH_ERRORS[error?.data?.error?.code] || "API_ERROR",
+        message: getApiErrorMessage(error, ""),
       }),
       providesTags: ["Analytics"],
-      extraOptions: OPEN,
+      // the first answer may have found the website by itself: show it in the settings
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(api.util.invalidateTags(["SearchSite"]));
+        } catch {
+          // shown by the page
+        }
+      },
+      extraOptions: APP,
     }),
 
-    // the Google Analytics properties the connected Google account can read
+    // hid -> { configured, siteUrl, type: "domain" | "url_prefix", domain }
+    getSearchSite: build.query({
+      query: (hid) => ({ url: "/api/v1/google/search-console", params: { hid } }),
+      transformResponse: (response) => response?.data,
+      providesTags: ["SearchSite"],
+      extraOptions: APP,
+    }),
+
+    // { hid, domain, type } - the hotel's own website only
+    saveSearchSite: build.mutation({
+      query: (body) => ({ url: "/api/v1/google/search-console", method: "PUT", body }),
+      invalidatesTags: ["SearchSite", "Analytics"],
+      extraOptions: APP,
+    }),
+
+    // hid -> { email, properties: [{ property_id, name, account }] }, the Google
+    // Analytics properties of the Google account this person signed in to in the
+    // last hour (403 GOOGLE_SIGN_IN_NEEDED otherwise)
     getAnalyticsProperties: build.query({
-      query: (email) => ({ url: "/google/properties", params: { email } }),
-      transformResponse: (response) => response?.properties || [],
-      extraOptions: OPEN,
+      query: (hid) => ({ url: "/api/v1/google/analytics/properties", params: { hid } }),
+      transformResponse: (response) => ({
+        email: response?.data?.email || "",
+        properties: (response?.data?.properties || []).map(({ propertyId, ...rest }) => ({
+          property_id: propertyId,
+          ...rest,
+        })),
+      }),
+      extraOptions: APP,
     }),
 
-    // { hid, email, property_id } - every report reloads for the new property
+    // { hid, propertyId } - every report reloads for the new property
     saveAnalyticsProperty: build.mutation({
-      query: (body) => ({
-        url: "/google/save-property",
-        method: "POST",
-        body,
-      }),
-      invalidatesTags: ["Analytics"],
-      extraOptions: OPEN,
+      query: (body) => ({ url: "/api/v1/google/analytics/connection", method: "PUT", body }),
+      invalidatesTags: ["Analytics", "SearchSite"],
+      extraOptions: APP,
     }),
   }),
 });
@@ -93,6 +112,8 @@ export const {
   useGetDeviceAnalyticsQuery,
   useGetGeoAnalyticsQuery,
   useGetSearchQueriesQuery,
+  useGetSearchSiteQuery,
+  useSaveSearchSiteMutation,
   useGetAnalyticsPropertiesQuery,
   useLazyGetAnalyticsPropertiesQuery,
   useSaveAnalyticsPropertyMutation,

@@ -17,6 +17,7 @@ import {
   useGetAnalyticsPropertiesQuery,
   useSaveAnalyticsPropertyMutation,
 } from "../../redux/api/analyticsApi";
+import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { PAGES, dashboardPath } from "../../routes/paths";
 import {
@@ -75,12 +76,12 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
   const [metricKey, setMetricKey] = useState(METRICS[0].key);
 
   const overview = useAnalyticsReport(useGetAnalyticsOverviewQuery);
-  const { chartData = [], activePropertyId, email, error } = overview.data || {};
+  const { chartData = [], activePropertyId } = overview.data || {};
   const range = useAnalyticsRange();
 
   const canSwitchProperty = hotelEmail === PROPERTY_SWITCHER_EMAIL;
-  const properties = useGetAnalyticsPropertiesQuery(email, {
-    skip: !email || !canSwitchProperty,
+  const properties = useGetAnalyticsPropertiesQuery(hid, {
+    skip: !hid || !canSwitchProperty,
   });
   const [saveProperty, { isLoading: isSwitching }] =
     useSaveAnalyticsPropertyMutation();
@@ -99,7 +100,7 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
   const handlePropertyChange = async (e) => {
     const propertyId = e.target.value;
     const saved = await run(
-      saveProperty({ hid, email, property_id: propertyId }),
+      saveProperty({ hid, propertyId }),
       { error: "Failed to switch property." },
     );
     if (saved) announcePropertyChange(propertyId);
@@ -109,12 +110,12 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
     return <Skeleton className="h-96" />;
   }
 
-  if (overview.isError || error) {
+  if (overview.isError) {
     return (
       <Card>
         <div className="flex h-48 flex-col items-center justify-center gap-2 text-center">
           <p className="text-sm font-medium text-app-text">
-            {error || "Google Analytics is not connected."}
+            {getApiErrorMessage(overview.error, "Google Analytics is not connected.")}
           </p>
           <Link
             to={dashboardPath(PAGES.INTEGRATION)}
@@ -135,14 +136,14 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
       description={`Website traffic · ${range.label}`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          {properties.data?.length > 0 && (
+          {properties.data?.properties.length > 0 && (
             <div className="w-48">
               <Select
                 aria-label="Analytics property"
                 value={activePropertyId || ""}
                 disabled={isSwitching}
                 onChange={handlePropertyChange}
-                options={properties.data.map((property) => ({
+                options={properties.data.properties.map((property) => ({
                   value: property.property_id,
                   label: property.name,
                 }))}

@@ -26,6 +26,7 @@ const NOT_LOGGED = new Set([
   "quotePlan",
   "renderEmail",
   "getAnalyticsStatus",
+  "startAnalyticsConnect",
   "suggestKeywords",
   "fetchSheetLink",
   "browseMediaLink",

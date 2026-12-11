@@ -23,10 +23,7 @@ import Card from "../../components/ui/Card";
 import DateRangePicker from "../../components/ui/DateRangePicker";
 import Icon from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/States";
-import {
-  useGetAnalyticsOverviewQuery,
-  useGetSearchQueriesQuery,
-} from "../../redux/api/analyticsApi";
+import { useGetSearchQueriesQuery } from "../../redux/api/analyticsApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { integrationPath } from "../../routes/paths";
 import Delta from "../GoogleAnalytics/components/Delta";
@@ -52,14 +49,9 @@ const STATES = {
     title: "No Search Console access",
     description: "The connected Google account has no access to this website in Search Console, or the domain below is not the one in Search Console.",
   },
-  BAD_SITE_URL: {
-    icon: Lock,
-    title: "The Search Console address looks wrong",
-    description: "Check the domain below: a Domain property is just the domain (example.com); a URL-prefix property is the full address (https://www.example.com/).",
-  },
-  USER_NOT_FOUND: {
+  SIGN_IN_EXPIRED: {
     icon: Plug,
-    title: "Google account not found",
+    title: "The Google sign-in has expired",
     description: "Reconnect Google Analytics in Integrations, then come back here.",
   },
   API_ERROR: {
@@ -116,7 +108,7 @@ const PositionMove = ({ gain }) => {
 };
 
 // Google Search Console of the hotel's website: how people find it on Google.
-// Built on the core API's Search Console endpoint, which gives the top 10
+// Built on gian-new's Search Console endpoint, which gives the top 10
 // searches for a period; the page compares them with the period before and
 // says what to do about them. The date range is shared with Google Analytics.
 const SearchConsole = () => {
@@ -125,18 +117,15 @@ const SearchConsole = () => {
   const range = useAnalyticsRange();
   const [showSettings, setShowSettings] = useState(false);
 
-  // the Search Console site comes from the Google Analytics property
-  const ga = useGetAnalyticsOverviewQuery({ hid, range: { start: range.start, end: range.end } }, { skip: !hid });
-  const propertyId = ga.data?.activePropertyId || null;
-  const gaMissing = !ga.isLoading && (ga.isError || ga.data?.error || !propertyId);
+  const current = useGetSearchQueriesQuery({ hid, range: { start: range.start, end: range.end } }, { skip: !hid });
+  const previous = useGetSearchQueriesQuery({ hid, range: previousRange(range) }, { skip: !hid || !range.start });
 
-  const current = useGetSearchQueriesQuery({ propertyId, range: { start: range.start, end: range.end } }, { skip: !propertyId });
-  const previous = useGetSearchQueriesQuery({ propertyId, range: previousRange(range) }, { skip: !propertyId || !range.start });
-
-  const errorCode = current.error?.errorCode || current.data?.errorCode || null;
+  const errorCode = current.isError ? current.error?.errorCode || "API_ERROR" : null;
+  // Search Console uses the Google account connected for Google Analytics
+  const gaMissing = errorCode === "NOT_CONNECTED";
   const rows = current.data?.queries || [];
   const previousRows = previous.data?.queries || [];
-  const loading = ga.isLoading || current.isLoading || (Boolean(propertyId) && current.isUninitialized);
+  const loading = current.isLoading || current.isUninitialized;
   const totals = totalsOf(rows);
   const previousTotals = totalsOf(previousRows);
   const table = withPrevious(rows, previousRows);
@@ -196,14 +185,14 @@ const SearchConsole = () => {
           </div>
         ) : (
           <>
-            {(showSettings || errorCode === "NOT_CONFIGURED" || errorCode === "BAD_SITE_URL" || errorCode === "PERMISSION_DENIED") && <GscSettings />}
+            {(showSettings || errorCode === "NOT_CONFIGURED" || errorCode === "PERMISSION_DENIED") && <GscSettings />}
 
             {state ? (
               <Card>
                 <div className="flex flex-col items-center gap-2 py-10 text-center">
                   <Icon icon={state.icon} size="2xl" tone="faint" />
                   <p className="font-semibold text-app-text">{state.title}</p>
-                  <p className="max-w-lg text-sm text-app-text-muted">{current.data?.message && errorCode === "API_ERROR" ? current.data.message : state.description}</p>
+                  <p className="max-w-lg text-sm text-app-text-muted">{(errorCode === "API_ERROR" && current.error?.message) || state.description}</p>
                 </div>
               </Card>
             ) : (
