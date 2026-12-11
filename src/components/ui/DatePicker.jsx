@@ -1,10 +1,11 @@
 import { Calendar as CalendarIcon, Clock } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { parseISODate } from "../../utils/datePresets";
 import Calendar from "./Calendar";
 import DatePopover from "./DatePopover";
 import { inputClassName } from "./Field";
 import Icon from "./Icon";
+import TimePanel from "./TimePanel";
 
 const pad = (number) => String(number).padStart(2, "0");
 
@@ -27,77 +28,6 @@ const displayValue = (mode, value) => {
   return value.end ? `${formatDate(value.start)} - ${formatDate(value.end)}` : `${formatDate(value.start)} -`;
 };
 
-// Every time of the day, `step` minutes apart. On a computer a column that
-// scrolls; on a phone a grid to tap.
-const TimeList = ({ value, step, filterTime, sheet, onPick }) => {
-  const listRef = useRef(null);
-
-  const times = useMemo(() => {
-    const list = Array.from({ length: Math.floor(1440 / step) }, (_, i) => {
-      const minutes = i * step;
-      return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
-    });
-    if (!filterTime) return list;
-    return list.filter((time) => {
-      const date = new Date();
-      const [hours, minutes] = time.split(":").map(Number);
-      date.setHours(hours, minutes, 0, 0);
-      return filterTime(date);
-    });
-    // the filter is a new function each render but only depends on today
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, Boolean(filterTime)]);
-
-  // open on the picked time, or the one coming up next
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list || !times.length) return;
-    const now = new Date();
-    const upcoming = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    const target = value || times.find((time) => time >= upcoming) || times[0];
-    const element = list.querySelector(`[data-time="${target}"]`);
-    if (!element) return;
-    list.scrollTop = element.offsetTop - list.clientHeight / 2 + element.offsetHeight / 2;
-    element.focus({ preventScroll: true });
-    // only when it opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  if (!times.length) {
-    return <p className="p-4 text-center text-sm text-app-text-muted">No times left today.</p>;
-  }
-
-  return (
-    <div
-      ref={listRef}
-      className={`relative min-h-0 overflow-y-auto overscroll-contain p-2 ${
-        sheet ? "grid max-h-[60dvh] grid-cols-3 gap-2 p-3" : "max-h-64 w-36 space-y-0.5"
-      }`}
-    >
-      {times.map((time) => {
-        const active = time === value;
-        return (
-          <button
-            key={time}
-            type="button"
-            data-time={time}
-            onClick={() => onPick(time)}
-            className={`w-full rounded-lg px-3 text-sm tabular-nums transition ${
-              sheet ? "h-11 border border-app-border! text-center" : "h-8 text-left"
-            } ${
-              active
-                ? "border-transparent! bg-primary font-semibold text-white dark:bg-blue-600"
-                : "text-app-text hover:bg-app-surface-secondary"
-            }`}
-          >
-            {formatTime(time)}
-          </button>
-        );
-      })}
-    </div>
-  );
-};
-
 // Date, date range or time field with the app's calendar.
 //
 // The value is a plain string, the same one a native input would give:
@@ -106,7 +36,8 @@ const TimeList = ({ value, step, filterTime, sheet, onPick }) => {
 //   mode="range"  { start: "2026-10-08", end: "2026-10-11" } - the first click
 //                 picks the start, the second the end
 // `min` / `max` take "YYYY-MM-DD"; onChange gets the new value.
-// `filterTime(date)` hides times in mode="time".
+// `timeStep` is how many minutes the arrows move, and `filterTime(date)` blocks
+// times, in mode="time".
 // With `inline` the calendar is shown in place instead of in a popup.
 const DatePicker = ({
   value,
@@ -173,15 +104,13 @@ const DatePicker = ({
         >
           {(sheet) =>
             mode === "time" ? (
-              <TimeList
+              <TimePanel
                 value={value}
                 step={timeStep}
                 filterTime={filterTime}
                 sheet={sheet}
-                onPick={(time) => {
-                  onChange(time);
-                  close();
-                }}
+                onChange={onChange}
+                onDone={close}
               />
             ) : (
               <div className="flex min-h-0 w-full flex-1 flex-col p-3 sm:w-80">
