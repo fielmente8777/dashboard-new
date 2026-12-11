@@ -129,7 +129,7 @@ export const OtpLessDialog = ({ open, onClose }) => {
 };
 
 // After Google sign-in: pick which Analytics property is the hotel's website.
-export const GaPropertyDialog = ({ open, email, properties, loading, onClose, onSaved }) => {
+export const GaPropertyDialog = ({ open, email, properties, loading, error, onClose, onSaved }) => {
   const { showToast } = useToast();
   const [saveProperty] = useSaveAnalyticsPropertyMutation();
   const [selected, setSelected] = useState("");
@@ -140,8 +140,7 @@ export const GaPropertyDialog = ({ open, email, properties, loading, onClose, on
     try {
       await saveProperty({
         hid: localStorage.getItem("hid"),
-        email,
-        property_id: selected,
+        propertyId: selected,
       }).unwrap();
       showToast({ message: "Google Analytics connected" });
       setSelected("");
@@ -172,6 +171,8 @@ export const GaPropertyDialog = ({ open, email, properties, loading, onClose, on
     >
       {loading ? (
         <p className="py-4 text-center text-sm text-app-text-muted">Loading your Analytics properties…</p>
+      ) : error ? (
+        <p className="py-4 text-center text-sm text-app-text-muted">{error}</p>
       ) : properties.length === 0 ? (
         <p className="py-4 text-center text-sm text-app-text-muted">
           This Google account has no Google Analytics 4 properties. Sign in with the account that
