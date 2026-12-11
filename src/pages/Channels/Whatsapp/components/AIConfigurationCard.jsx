@@ -4,6 +4,7 @@ import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import DatePicker from "../../../../components/ui/DatePicker";
 import { Field } from "../../../../components/ui/Field";
+import Segmented from "../../../../components/ui/Segmented";
 import Switch from "../../../../components/ui/Switch";
 import { useToast } from "../../../../context/ToastContext";
 import { updateAutoMessageConfig } from "../../../../redux/api/whatsappBusinessApi";
@@ -17,30 +18,37 @@ const formatTime = (time) => {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 };
 
+const HOURS = [
+  { value: "all-day", label: "24 hours" },
+  { value: "custom", label: "Set hours" },
+];
+
+// The same start and end means all day; an end before the start runs past midnight.
+const ALL_DAY = { from: "00:00", to: "00:00" };
+const DEFAULT_HOURS = { from: "09:00", to: "18:00" };
+
 // When the AI answers WhatsApp messages on its own.
 const AIConfigurationCard = ({ ai, phoneNumber }) => {
   const { showToast } = useToast();
   const [enabled, setEnabled] = useState(false);
+  const [hours, setHours] = useState("custom");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setEnabled(Boolean(ai?.enabled));
-    setFrom(ai?.duration?.from || "");
-    setTo(ai?.duration?.to || "");
+    const { from: start, to: end } = ai?.duration || {};
+    const allDay = Boolean(start) && start === end;
+    setHours(allDay ? "all-day" : "custom");
+    setFrom(allDay ? DEFAULT_HOURS.from : start || "");
+    setTo(allDay ? DEFAULT_HOURS.to : end || "");
   }, [ai]);
 
   const save = async () => {
-    if (enabled) {
-      if (!from || !to) {
-        showToast({ message: "Choose when the AI should start and stop.", type: "error" });
-        return;
-      }
-      if (from >= to) {
-        showToast({ message: "The end time must be after the start time.", type: "error" });
-        return;
-      }
+    if (enabled && hours === "custom" && (!from || !to)) {
+      showToast({ message: "Choose when the AI should start and stop.", type: "error" });
+      return;
     }
 
     setSaving(true);
@@ -49,7 +57,7 @@ const AIConfigurationCard = ({ ai, phoneNumber }) => {
         phoneNumberId: phoneNumber?.id,
         ai: {
           enabled,
-          duration: { from: from || null, to: to || null },
+          duration: hours === "all-day" ? ALL_DAY : { from: from || null, to: to || null },
           timezone: "Asia/Kolkata",
         },
       });
@@ -78,20 +86,30 @@ const AIConfigurationCard = ({ ai, phoneNumber }) => {
     >
       {enabled ? (
         <div className="space-y-3">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From" as="div">
-              <DatePicker mode="time" aria-label="From" value={from} onChange={setFrom} />
-            </Field>
-            <Field label="To" as="div">
-              <DatePicker mode="time" aria-label="To" value={to} onChange={setTo} />
-            </Field>
-          </div>
-          <p className="text-xs text-app-text-muted">
-            The AI replies from{" "}
-            <span className="font-medium text-app-text">{formatTime(from)}</span> to{" "}
-            <span className="font-medium text-app-text">{formatTime(to)}</span> (India
-            time).
-          </p>
+          <Segmented label="AI hours" options={HOURS} value={hours} onChange={setHours} />
+          {hours === "custom" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="From" as="div">
+                <DatePicker mode="time" aria-label="From" value={from} onChange={setFrom} />
+              </Field>
+              <Field label="To" as="div">
+                <DatePicker mode="time" aria-label="To" value={to} onChange={setTo} />
+              </Field>
+            </div>
+          )}
+          {hours === "all-day" || (from && from === to) ? (
+            <p className="text-xs text-app-text-muted">
+              The AI replies{" "}
+              <span className="font-medium text-app-text">24 hours a day, every day</span>.
+            </p>
+          ) : (
+            <p className="text-xs text-app-text-muted">
+              The AI replies every day from{" "}
+              <span className="font-medium text-app-text">{formatTime(from)}</span> to{" "}
+              <span className="font-medium text-app-text">{formatTime(to)}</span>
+              {from && to && from > to ? " the next day" : ""} (India time).
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-sm text-app-text-muted">
