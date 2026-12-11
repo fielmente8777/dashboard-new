@@ -6,6 +6,7 @@ import Button from "../../../../components/ui/Button";
 import { ErrorState } from "../../../../components/ui/States";
 import { useConfirm } from "../../../../context/ConfirmContext";
 import { useApiAction } from "../../../../hooks/useApiAction";
+import { isAssignedTo } from "../../../../hooks/useCurrentMember";
 import {
   useGetTeamUsersQuery,
   useGetWhatsAppTemplatesQuery,
@@ -263,9 +264,18 @@ const ChatPanel = ({
     // who may write is not known until the account has loaded
     if (account.isLoading) return null;
 
-    if (aiEnabled && handling.byOther) {
+    // a person handles the chat: its Attempted by decides who writes ("Set me"
+    // / "Change to me" moves it); no Attempted by = only who took over. The
+    // send API does not check handling; the AI stays paused meanwhile.
+    const attemptedBy = getConversationAssignee(conversation);
+    const attemptedByMe = isAssignedTo(me, attemptedBy, conversation.assigneeEmail);
+    const humanHandled = handling.byMe || handling.byOther;
+    const lockedOut = attemptedBy ? !attemptedByMe : handling.byOther;
+    if (aiEnabled && humanHandled && lockedOut) {
       return (
-        <HandlingBar>A teammate is replying to this conversation.</HandlingBar>
+        <HandlingBar>
+          {attemptedBy ? `${attemptedBy} is replying` : "A teammate is replying"} to this conversation.
+        </HandlingBar>
       );
     }
 
