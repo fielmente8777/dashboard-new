@@ -1,4 +1,4 @@
-import { BadgePercent, CalendarClock, CircleCheck, Download, LoaderCircle, PartyPopper, RefreshCw } from "lucide-react";
+import { AlertTriangle, BadgePercent, CalendarClock, CircleCheck, Download, LoaderCircle, PartyPopper, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Badge from "../../components/ui/Badge";
@@ -10,19 +10,24 @@ import {
   useGetBillingAccountQuery,
   useQuotePlanMutation,
 } from "../../redux/api/billingApi";
+import { useGetTeamSeatsQuery } from "../../redux/api/teamApi";
 import { dashboardPath, PAGES } from "../../routes/paths";
 import AddonList from "./components/AddonList";
 import CycleSelector from "./components/CycleSelector";
 import ModeSwitch from "./components/ModeSwitch";
 import OrderSummary from "./components/OrderSummary";
-import PlanCard from "./components/PlanCard";
-import { day, PHASE_LABELS, PHASE_TONES, purchasable } from "./billingText";
+import PlanCard, { SALES_WHATSAPP_URL } from "./components/PlanCard";
+import PlanComparison from "./components/PlanComparison";
+import UserSeats from "./components/UserSeats";
+import { day, PHASE_LABELS, PHASE_TONES, purchasable, userPrices } from "./billingText";
 import { usePlanCheckout } from "./usePlanCheckout";
 
 // Upgrade and renew, inside the dashboard (the lock screen never covers this page), as two modes:
-//   renew   - only the plan the hotel is on, with its add-ons and seats ticked; more can be added
+//   renew   - only the plan the hotel is on, with its add-ons and users ticked; more can be added
 //   upgrade - every plan to compare and switch to
-// gian-new prices the choice (the browser never sends an amount) and Razorpay takes the payment.
+// The steps: 1 billing cycle, 2 plan (with "Compare plans" under it), 3 users (extra full users and
+// front-desk users), 4 apps. gian-new prices the choice (the browser never sends an amount) and
+// Razorpay takes the payment.
 // A hotel without a paid plan (trial, never paid) only sees "upgrade". ?plan=PRO&cycle=12 (from
 // the website's pricing page) opens "upgrade" with that plan picked.
 //
@@ -34,12 +39,15 @@ export default function PlansPage() {
   const account = useGetBillingAccountQuery();
   const [params] = useSearchParams();
   const [quotePlan] = useQuotePlanMutation();
+  // places taken on the team today; only managers may read it, so a failure just hides the counts
+  const teamSeats = useGetTeamSeatsQuery();
 
   const [mode, setMode] = useState("upgrade");
   const [planId, setPlanId] = useState(null);
   const [cycleMonths, setCycleMonths] = useState(null);
   const [addonCodes, setAddonCodes] = useState([]);
   const [seats, setSeats] = useState(0);
+  const [frontDeskSeats, setFrontDeskSeats] = useState(0);
   const [offerCode, setOfferCode] = useState(params.get("offer")?.toUpperCase() || "");
   const [autoRenew, setAutoRenew] = useState(false);
   const [quote, setQuote] = useState(null);
@@ -81,6 +89,7 @@ export default function PlansPage() {
     if (current && start?.id === current.id) {
       setAddonCodes(data.current.addonCodes ?? []);
       setSeats(data.current.seats ?? 0);
+      setFrontDeskSeats(data.current.frontDeskSeats ?? 0);
     }
     setAutoRenew(Boolean(data.subscription?.autoRenew));
   }, [data, plans, cycles, params]);
@@ -91,7 +100,8 @@ export default function PlansPage() {
     setQuoting(true);
     const timer = setTimeout(async () => {
       try {
-        const result = await quotePlan({ planId, cycleMonths, addonCodes, seats, offerCode: offerCode || null }).unwrap();
+        const choice = { planId, cycleMonths, addonCodes, seats, frontDeskSeats, offerCode: offerCode || null };
+        const result = await quotePlan(choice).unwrap();
         setQuote(result);
         setQuoteError(null);
       } catch (error) {
@@ -102,7 +112,7 @@ export default function PlansPage() {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [planId, cycleMonths, addonCodes, seats, offerCode, quoteRound, quotePlan]);
+  }, [planId, cycleMonths, addonCodes, seats, frontDeskSeats, offerCode, quoteRound, quotePlan]);
 
   if (account.isLoading) {
     return (
@@ -151,6 +161,7 @@ export default function PlansPage() {
       setPlanId(currentPlan.id);
       setAddonCodes(data.current.addonCodes ?? []);
       setSeats(data.current.seats ?? 0);
+      setFrontDeskSeats(data.current.frontDeskSeats ?? 0);
       if (cycles.some((c) => c.months === data.current.cycleMonths)) setCycleMonths(data.current.cycleMonths);
     }
   };
@@ -158,21 +169,44 @@ export default function PlansPage() {
     setPlanId(next.id);
     // add-ons the new plan includes are dropped by the server; drop them here too
     setAddonCodes((codes) => codes.filter((c) => !next.includedApps.includes(c)));
+    // users a plan includes without limit aren't bought
+    if (next.limits.teamMembers < 0) setSeats(0);
+    if (userPrices(next, data.catalogue.settings).frontDesk === 0) setFrontDeskSeats(0);
   };
   const onPay = () =>
-    checkout.pay({ planId, cycleMonths, addonCodes, seats, offerCode: offerCode || null }, quote, { autoRenew });
+    checkout.pay({ planId, cycleMonths, addonCodes, seats, frontDeskSeats, offerCode: offerCode || null }, quote, {
+      autoRenew,
+    });
+  // the ended banner's button: renew the same plan here, or pick it again, or talk to sales
+  const endedPlan = plans.find((p) => p.id === data.subscription?.planId) ?? null;
+  const onRenewEnded = () => {
+    if (currentPlan) onMode("renew");
+    else if (endedPlan && purchasable(endedPlan)) {
+      setMode("upgrade");
+      onChoosePlan(endedPlan);
+    }
+    summaryRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
   const canPayNow = data.paymentsReady && data.canPay && quote && !quoting && !quote.offerError && !checkout.busy;
 
   return (
     <Frame>
-      <CurrentPlan data={data} />
+      {isEnded(data) ? (
+        <EndedBanner
+          data={data}
+          onRenew={currentPlan || (endedPlan && purchasable(endedPlan)) ? onRenewEnded : null}
+        />
+      ) : (
+        <CurrentPlan data={data} />
+      )}
 
       <header className="mt-6">
         <h1 className="text-2xl font-bold tracking-tight text-app-text @2xl:text-3xl">
           {!currentPlan ? "Choose your plan" : renewing ? `Renew your ${currentPlan.name} plan` : "Upgrade or change your plan"}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-app-text-muted">
-          Every plan includes your hotel website, CMS, SEO tools, front desk and payment gateway. Add apps only when you need them.
+          Pay for your property, then for the people who use Eazotel. Every plan includes your hotel website, CMS, SEO tools,
+          front desk and payment gateway.
         </p>
       </header>
 
@@ -215,7 +249,15 @@ export default function PlansPage() {
             </h2>
             {renewing ? (
               <div className="min-w-0 max-w-md pt-3">
-                <PlanCard plan={currentPlan} apps={apps} cycle={cycle} selected current onSelect={() => {}} />
+                <PlanCard
+                  plan={currentPlan}
+                  apps={apps}
+                  cycle={cycle}
+                  settings={data.catalogue.settings}
+                  selected
+                  current
+                  onSelect={() => {}}
+                />
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 pt-3 @xl:grid-cols-2 @4xl:grid-cols-3">
@@ -225,6 +267,7 @@ export default function PlansPage() {
                     plan={p}
                     apps={apps}
                     cycle={cycle}
+                    settings={data.catalogue.settings}
                     selected={p.id === planId}
                     current={data.current?.planId === p.id && data.phase !== "ended" && data.phase !== "stopped"}
                     onSelect={() => onChoosePlan(p)}
@@ -234,6 +277,20 @@ export default function PlansPage() {
             )}
           </section>
 
+          {!renewing && <PlanComparison plans={plans} apps={apps} settings={data.catalogue.settings} selectedId={planId} />}
+
+          {plan && (
+            <UserSeats
+              plan={plan}
+              settings={data.catalogue.settings}
+              seats={seats}
+              onSeats={setSeats}
+              frontDeskSeats={frontDeskSeats}
+              onFrontDeskSeats={setFrontDeskSeats}
+              team={teamSeats.data}
+            />
+          )}
+
           {plan && (
             <AddonList
               plan={plan}
@@ -241,10 +298,6 @@ export default function PlansPage() {
               selected={addonCodes}
               onToggle={(code) => setAddonCodes((codes) => (codes.includes(code) ? codes.filter((c) => c !== code) : [...codes, code]))}
               onSelectAll={(on) => setAddonCodes(on ? allExtras : [])}
-              seats={seats}
-              onSeats={setSeats}
-              seatPrice={data.catalogue.settings.seatPrice}
-              teamIncluded={plan.limits.teamMembers}
             />
           )}
         </div>
@@ -306,6 +359,40 @@ function Frame({ children }) {
   return (
     <div className="@container min-h-full px-4 pt-4 pb-0 @2xl:px-6 @2xl:pt-6">
       <div className="mx-auto max-w-[1400px] pb-6">{children}</div>
+    </div>
+  );
+}
+
+// ended, or stopped because it ran out (not paused by Eazotel)
+const isEnded = (data) =>
+  Boolean(data.subscription) && (data.phase === "ended" || (data.phase === "stopped" && data.subscription.stoppedBy === "expired"));
+
+function EndedBanner({ data, onRenew }) {
+  const sub = data.subscription;
+  const name = sub.planName ? `Your ${sub.planName}` : "Your";
+  const label = `Renew ${sub.planName || "your plan"}`;
+  const button =
+    "inline-flex h-9 shrink-0 items-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-red-700";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-red-500/30! bg-red-500/5 px-4 py-3">
+      <p className="flex min-w-0 items-start gap-2 text-sm text-app-text">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden />
+        <span>
+          <b>
+            {name} plan ended on {day(sub.endDate)}.
+          </b>{" "}
+          Renew to keep your booking engine, leads and team access.
+        </span>
+      </p>
+      {onRenew ? (
+        <button type="button" onClick={onRenew} className={button}>
+          {label}
+        </button>
+      ) : (
+        <a href={SALES_WHATSAPP_URL} target="_blank" rel="noreferrer" className={button}>
+          {label}
+        </a>
+      )}
     </div>
   );
 }
