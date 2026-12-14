@@ -446,19 +446,41 @@ export const GoogleAdsPanel = ({ app, integrations }) => {
 
 // ---------------------------------------------------------------- Meta lead ads
 
-export const MetaLeadsPanel = ({ app }) => {
+export const MetaLeadsPanel = ({ app, integrations }) => {
   const { hid } = useTenant();
   const total = useGetMetaLeadsTotalQuery(hid, { skip: !hid });
+  // gian-new: the pages whose leads reach this property, and the problems it found
+  const meta = integrations?.apps?.apps?.meta_leads;
+  const arriving = (meta?.details?.pages || []).filter((p) => p.leadsArrive);
+  const names = arriving.map((p) => p.name || p.pageId).join(", ");
 
-  const checks = [
-    total.isError
+  const pageCheck = !meta
+    ? null
+    : arriving.length
       ? {
+          id: "page",
+          label: arriving.length === 1 ? "Facebook page" : "Facebook pages",
+          status: "ok",
+          detail: `Leads from ${names} come to this property${meta.managedBy === "eazotel" ? " (linked by Eazotel)" : ""}.`,
+        }
+      : {
           id: "page",
           label: "Facebook page",
           status: "error",
-          detail: "No Facebook page is linked for lead forms. Reconnect and allow access to your page.",
-        }
-      : { id: "page", label: "Facebook page", status: "ok", detail: "A page is linked and its lead forms are read." },
+          detail: "No page sends its leads to this property. Connect again, or ask Eazotel to link your page.",
+        };
+
+  const checks = [
+    ...(meta?.warnings || []).map((w) => ({ id: w.code, label: "Facebook pages", status: "warn", detail: w.message })),
+    pageCheck ||
+      (total.isError
+        ? {
+            id: "page",
+            label: "Facebook page",
+            status: "error",
+            detail: "No Facebook page is linked for lead forms. Reconnect and allow access to your page.",
+          }
+        : { id: "page", label: "Facebook page", status: "ok", detail: "A page is linked and its lead forms are read." }),
     ...(total.isError
       ? []
       : [

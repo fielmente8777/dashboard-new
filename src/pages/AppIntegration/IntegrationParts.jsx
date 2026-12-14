@@ -7,6 +7,7 @@ const PILLS = {
   error: { label: "Action needed", dot: "bg-red-500", tone: "text-red-700 bg-red-500/10 dark:text-red-400" },
   available: { label: "Not connected", dot: "bg-gray-400", tone: "text-app-text-muted bg-app-surface-secondary" },
   locked: { label: "Upgrade", dot: "bg-amber-500", tone: "text-amber-700 bg-amber-500/10 dark:text-amber-400" },
+  guide: { label: "Setup guide", dot: "bg-blue-500", tone: "text-blue-700 bg-blue-500/10 dark:text-blue-400" },
   soon: { label: "Coming soon", dot: "bg-gray-400", tone: "text-app-text-muted bg-app-surface-secondary" },
 };
 
