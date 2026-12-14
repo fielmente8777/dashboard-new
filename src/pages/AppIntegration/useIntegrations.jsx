@@ -11,10 +11,12 @@ import { getApiErrorMessage } from "../../redux/api/baseApi";
 import {
   useConnectMetaLeadMutation,
   useDisconnectAnalyticsMutation,
+  useDisconnectAppMutation,
   useDisconnectIntegrationMutation,
   useGetAnalyticsStatusMutation,
   useGetExotelOverviewQuery,
   useStartGmailAuthMutation,
+  useStartMetaSignInMutation,
 } from "../../redux/api/integrationsApi";
 import {
   useDisconnectGoogleAdsConnectionMutation,
@@ -49,6 +51,33 @@ const errorText = (error, fallback) => getApiErrorMessage(error, error?.message 
 // the hotel and account the connect links are made for
 const tenant = () => ({ hid: localStorage.getItem("hid"), ndid: localStorage.getItem("ndid") });
 
+// the dashboard's app ids -> gian-new's, for the apps gian-new disconnects
+// (it stops the app itself: Meta pages unlinked, Exotel keys removed, Gmail sync stopped)
+const GIAN_NEW_APP = { meta: "meta_leads", exotel: "exotel", gmail: "gmail", google_analytics: "google_analytics" };
+
+// Meta sends the hotel back with ?meta=connected&linked=&kept=&unlinked= | cancelled | expired | no_pages | failed
+export const metaResultToast = (result, params) => {
+  const n = (key) => Number(params.get(key) || 0);
+  const pages = (count) => `${count} page${count === 1 ? "" : "s"}`;
+  if (result === "connected") {
+    const linked = n("linked");
+    const kept = n("kept");
+    const parts = [
+      linked ? `Leads from ${pages(linked)} now come to this property.` : "No page was linked to this property.",
+      kept ? `${pages(kept)} already send${kept === 1 ? "s" : ""} leads to another of your properties or businesses and stayed there.` : "",
+      !linked ? "Contact Eazotel support to link your page." : "",
+    ];
+    return { message: parts.filter(Boolean).join(" "), type: linked ? undefined : "error" };
+  }
+  const messages = {
+    cancelled: "Meta lead ads was not connected: the Facebook sign-in was cancelled.",
+    expired: "The Facebook sign-in took too long. Click Connect again.",
+    no_pages: "No Facebook page was chosen. Click Connect again and tick your hotel's page.",
+    failed: "Meta lead ads could not be connected. Please try again, or contact Eazotel support.",
+  };
+  return { message: messages[result] || messages.failed, type: "error" };
+};
+
 const openPopup = (url, name) => {
   const width = 500;
   const height = 620;
@@ -70,7 +99,9 @@ export const useIntegrations = () => {
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const { subscription } = useSelector((state) => state?.subscription);
-  const { integrationStatus, checkIntegrationStatus } = useIntegrationStatus();
+  const { integrationStatus, apps, checkIntegrationStatus } = useIntegrationStatus();
+  const [disconnectApp] = useDisconnectAppMutation();
+  const [startMetaSignIn] = useStartMetaSignInMutation();
 
   const [getGaStatus] = useGetAnalyticsStatusMutation();
   const [getGaProperties] = useLazyGetAnalyticsPropertiesQuery();
@@ -157,13 +188,13 @@ export const useIntegrations = () => {
   const isConnected = useCallback(
     (app) =>
       app.id === "google_analytics"
-        ? isGaConnected
+        ? (apps?.apps?.google_analytics ? apps.apps.google_analytics.connected : isGaConnected)
         : app.id === "gmb"
           ? gbpLocations.length > 0
           : app.id === "senderMailbox"
             ? Boolean(senderMailbox || senderSes)
             : Boolean(app.statusKey && readPath(integrationStatus, app.statusKey)),
-    [integrationStatus, isGaConnected, gbpLocations.length, senderMailbox, senderSes],
+    [integrationStatus, apps, isGaConnected, gbpLocations.length, senderMailbox, senderSes],
   );
   const isLocked = (app) =>
     Boolean(app.access && subscription?.appAccess && !subscription.appAccess[app.access]);
@@ -179,6 +210,16 @@ export const useIntegrations = () => {
     exotel: { query: exotel, checks: exotelOn ? exotelChecks(exotel.data) : [] },
     metaWhatsapp: { query: whatsapp, checks: whatsappOn ? whatsappChecks(whatsapp.data) : [] },
     senderMailbox: { query: mailboxQuery, checks: senderMailboxChecks(senderMailbox, senderSes) },
+    // e.g. pages of the hotel's own Facebook sign-in that nobody linked: their leads are not saved
+    meta: {
+      query: null,
+      checks: (apps?.apps?.meta_leads?.warnings || []).map((w) => ({
+        id: w.code,
+        label: "Facebook pages",
+        status: "warn",
+        detail: w.message,
+      })),
+    },
   };
 
   const loadGaProperties = async (email) => {
@@ -238,6 +279,17 @@ export const useIntegrations = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [googleAdsResult]);
 
+  const metaResult = searchParams.get("meta");
+  useEffect(() => {
+    if (!metaResult) return;
+    showToast(metaResultToast(metaResult, searchParams));
+    if (metaResult === "connected") refresh();
+    const next = new URLSearchParams(searchParams);
+    ["meta", "linked", "kept", "unlinked", "pages"].forEach((k) => next.delete(k));
+    navigate({ search: next.toString() }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metaResult]);
+
   // Google can also send the user back here with ?ga_connected=true&email=…
   const gaParam = searchParams.get("ga_connected") === "true" && searchParams.get("email");
   useEffect(() => {
@@ -285,11 +337,14 @@ export const useIntegrations = () => {
           // the popup has to open on the click itself (no await before it)
           return whatsappSignup.start();
         case "meta":
-          return await openInNewTab(
-            () => connectMetaLead(tenant()).unwrap(),
-            (r) => r?.result?.docs?.authUrl,
-            app.name,
-          );
+          // gian-new runs the sign-in once Meta is moved there; until then gian does
+          return apps?.capabilities?.metaSignIn
+            ? await openInNewTab(() => startMetaSignIn(tenant().hid).unwrap(), (r) => r?.url, app.name)
+            : await openInNewTab(
+                () => connectMetaLead(tenant()).unwrap(),
+                (r) => r?.result?.docs?.authUrl,
+                app.name,
+              );
         case "googleadsinsights": {
           // same tab: Google sends the user back to this page to pick the accounts
           try {
@@ -344,14 +399,29 @@ export const useIntegrations = () => {
     }
   };
 
+  // what disconnecting really stops, said before it happens
+  const disconnectText = (app) => {
+    if (app.id === "meta") {
+      const pages = (apps?.apps?.meta_leads?.details?.pages || []).map((p) => p.name || p.pageId);
+      return pages.length
+        ? `New leads from ${pages.join(", ")} will no longer reach this property. Leads already saved stay. You can connect again any time.`
+        : "New Facebook and Instagram form leads will no longer reach this property. You can connect again any time.";
+    }
+    if (app.id === "exotel") {
+      return "Calls from the dashboard stop for this property. Your Exotel keys are removed unless another of your properties still uses them.";
+    }
+    if (app.id === "gmail") return "Your mailbox stops syncing with the dashboard. Emails already synced stay.";
+    return `${app.name} will stop syncing with your dashboard. You can connect it again any time.`;
+  };
+
   const disconnect = async (app) => {
     // asks, disconnects on Meta too and shows its own messages
     if (app.id === "metaWhatsapp") return whatsappDisconnect.disconnect();
 
-    const confirmed = await confirm(
-      `${app.name} will stop syncing with your dashboard. You can connect it again any time.`,
-      { title: `Disconnect ${app.name}?`, confirmText: "Disconnect" },
-    );
+    const confirmed = await confirm(disconnectText(app), {
+      title: `Disconnect ${app.name}?`,
+      confirmText: "Disconnect",
+    });
     if (!confirmed) return false;
 
     setBusyId(app.id);
@@ -372,6 +442,16 @@ export const useIntegrations = () => {
         }
         for (const c of own) await disconnectGoogleAds(c.id).unwrap();
         await checkIntegrationStatus();
+      } else if (GIAN_NEW_APP[app.id] && apps) {
+        const result = await disconnectApp({ hid: tenant().hid, app: GIAN_NEW_APP[app.id] }).unwrap();
+        if (app.id === "google_analytics") {
+          setIsGaConnected(false);
+          localStorage.removeItem("activePropertyId");
+          window.dispatchEvent(new CustomEvent("dashboard_property_changed", { detail: {} }));
+        }
+        await checkIntegrationStatus();
+        showToast({ message: result?.message || `${app.name} disconnected` });
+        return true;
       } else if (app.id === "google_analytics") {
         await disconnectGa(tenant().hid).unwrap();
         setIsGaConnected(false);
@@ -445,6 +525,8 @@ export const useIntegrations = () => {
     loaded: loaded && !mailboxQuery.isLoading,
     refresh,
     integrationStatus,
+    // gian-new's answer per app (summary, warnings, details), null when it did not answer
+    apps,
     gbpLocations,
     isConnected,
     isLocked,
