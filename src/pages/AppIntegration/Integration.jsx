@@ -53,9 +53,9 @@ const IntegrationCard = ({ app, state, problem, busy, onConnect }) => (
 
       {/* above the stretched link */}
       <div className="relative z-10">
-        {state === "available" ? (
+        {state === "available" || state === "guide" ? (
           <Button size="sm" icon={Plug} onClick={onConnect} loading={busy}>
-            Connect
+            {state === "guide" ? "Set up" : "Connect"}
           </Button>
         ) : state === "locked" ? (
           <ContactSupportButton size="sm" variant="secondary" icon={Lock}>
