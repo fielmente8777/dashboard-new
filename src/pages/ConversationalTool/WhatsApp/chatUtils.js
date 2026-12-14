@@ -138,15 +138,21 @@ export const matchesSearch = (conversation, search) => {
   );
 };
 
-// who is replying: { byAi, byMe, byOther }
+// who is replying: { byAi, byMe, byOther, byPhone }
+//   byPhone - the AI is paused because someone replied from the WhatsApp Business
+//             app on the phone; nobody in the dashboard holds the chat, so anyone
+//             may write (gian saves this as HUMAN with no assignedTo)
 export const getHandling = (conversation, userEmail) => {
   const handling = conversation?.handling;
   const byAi = !handling || handling.mode === "AI";
-  const mine = String(handling?.assignedTo) === String(userEmail);
+  const human = handling?.mode === "HUMAN";
+  const assignee = handling?.assignedTo ? String(handling.assignedTo).toLowerCase() : "";
+  const mine = Boolean(assignee) && assignee === String(userEmail || "").toLowerCase();
   return {
     byAi,
-    byMe: handling?.mode === "HUMAN" && mine,
-    byOther: handling?.mode === "HUMAN" && !mine,
+    byMe: human && mine,
+    byOther: human && Boolean(assignee) && !mine,
+    byPhone: human && !assignee,
   };
 };
 
