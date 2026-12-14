@@ -1,11 +1,11 @@
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
-// these endpoints have never been sent the Authorization header
-const NODE_OPEN = { service: "node", skipAuth: true };
 const CORE_OPEN = { skipAuth: true };
+// gian-new: src/modules/integrations
+const APP = { service: "app" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "ExotelAccount"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "IntegrationApps", "ExotelAccount"] });
 
 // Connecting and disconnecting apps on the Integrations page.
 // Each answer is passed through as the API sends it.
@@ -25,14 +25,43 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // hid -> { ndid, hid, apps: { whatsapp, meta_leads, exotel, gmail, google_ads,
+    // google_analytics, google_business, sender_email }, canManage, capabilities }
+    // Each app: { connected, summary, managedBy, warnings: [{ code, message }], details }.
+    // Read from each app's own records on gian-new (the flags above drift).
+    // Read it with hooks/useIntegrationStatus.
+    getIntegrationApps: build.query({
+      query: (hid) => ({ url: "/api/v1/integrations", params: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      providesTags: ["IntegrationApps"],
+      extraOptions: APP,
+    }),
+
+    // { hid, app } - app: meta_leads | exotel | gmail | google_analytics
+    // -> { app, changed, message, pages? } (stops the app itself, not just its flag)
+    disconnectApp: build.mutation({
+      query: ({ hid, app }) => ({ url: `/api/v1/integrations/${app}/disconnect`, method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      invalidatesTags: ["Integration", "IntegrationApps", "ExotelAccount"],
+      extraOptions: APP,
+    }),
+
+    // hid -> { url }: Sign in with Meta on gian-new (only when capabilities.metaSignIn)
+    startMetaSignIn: build.mutation({
+      query: (hid) => ({ url: "/api/v1/integrations/meta/start", method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      extraOptions: APP,
+    }),
+
     // { ndid, hid } -> { result: { docs: { authUrl } } }
+    // Signed in: gian takes the account from the token (ndid is only checked against it).
     connectMetaLead: build.mutation({
       query: ({ ndid, hid }) => ({
         url: "/api/v1/auth/meta/start",
         params: { ndid, hid },
         headers: { "x-ndid": ndid, "ngrok-skip-browser-warning": "true" },
       }),
-      extraOptions: NODE_OPEN,
+      extraOptions: NODE,
     }),
 
     // Google Ads connects through gian-new now: googleAdsApi.startGoogleAdsConnect
@@ -63,7 +92,7 @@ export const integrationsApi = api.injectEndpoints({
         params: { hid },
         body,
       }),
-      invalidatesTags: ["Integration", "ExotelAccount"],
+      invalidatesTags: ["Integration", "IntegrationApps", "ExotelAccount"],
       extraOptions: NODE,
     }),
 
@@ -114,6 +143,9 @@ export const integrationsApi = api.injectEndpoints({
 
 export const {
   useGetIntegrationStatusQuery,
+  useGetIntegrationAppsQuery,
+  useDisconnectAppMutation,
+  useStartMetaSignInMutation,
   useConnectMetaLeadMutation,
   useStartGmailAuthMutation,
   useDisconnectIntegrationMutation,
