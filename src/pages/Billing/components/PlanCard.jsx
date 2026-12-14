@@ -1,15 +1,38 @@
-import { ArrowRight, Building2, Check, CircleCheck, Headphones, Home, Sparkles, Users } from "lucide-react";
-import { appIcon, effectiveMonthly, limitText, purchasable, SUPPORT_LABELS } from "../billingText";
+import { ArrowRight, Check, CircleCheck } from "lucide-react";
 import { rupees } from "../../../redux/api/billingApi";
+import {
+  effectiveMonthly,
+  includedUsersText,
+  limitText,
+  purchasable,
+  SUPPORT_LABELS,
+  userPrices,
+} from "../billingText";
 
-const SALES_WHATSAPP_URL = "https://wa.me/15558476687?text=Hi%20Eazotel%2C%20I%27d%20like%20to%20talk%20about%20the%20Enterprise%20plan";
+export const SALES_WHATSAPP_URL =
+  "https://wa.me/15558476687?text=Hi%20Eazotel%2C%20I%27d%20like%20to%20talk%20about%20the%20Enterprise%20plan";
 
-// One plan to choose. The price shown is per month after the chosen cycle's discount.
-export default function PlanCard({ plan, apps, cycle, selected, current, onSelect }) {
+// The card's bullet points: the plan's own (edited in the admin console), or made from its limits.
+const bullets = (plan, apps) => {
+  if (plan.highlights?.length) return plan.highlights;
+  const included = apps.filter((a) => plan.includedApps.includes(a.code)).map((a) => a.name);
+  const credits = plan.limits.aiCreditsPerUser;
+  return [
+    limitText(plan.limits.properties, plan.limits.properties === 1 ? "property" : "properties"),
+    includedUsersText(plan),
+    ...(included.length ? [`${included.join(" + ")} included`] : []),
+    ...(credits > 0 ? [`${credits.toLocaleString("en-IN")} AI credits / user / month`] : []),
+    SUPPORT_LABELS[plan.support] || plan.support,
+  ];
+};
+
+// One plan to choose: the platform fee per property (per month, after the chosen cycle's
+// discount), what one more user costs, and the plan's bullet points.
+export default function PlanCard({ plan, apps, cycle, settings, selected, current, onSelect }) {
   const canBuy = purchasable(plan);
   const monthly = effectiveMonthly(plan.price, cycle);
   const discounted = canBuy && monthly < plan.price;
-  const included = apps.filter((a) => plan.includedApps.includes(a.code));
+  const { extraUser } = userPrices(plan, settings);
 
   return (
     <article
@@ -34,27 +57,24 @@ export default function PlanCard({ plan, apps, cycle, selected, current, onSelec
       <h3 className="text-lg font-bold text-app-text">{plan.name}</h3>
       <p className="mt-1 min-h-10 text-sm leading-snug text-app-text-muted">{plan.tagline}</p>
 
-      <div className="mt-4 min-h-16">
+      <div className="mt-4 min-h-[4.5rem]">
         {canBuy ? (
           <>
             <p className="flex flex-wrap items-baseline gap-x-1.5">
               <span className="text-3xl font-bold tracking-tight text-app-text">{rupees(monthly)}</span>
-              <span className="text-sm text-app-text-muted">/ month</span>
+              <span className="text-sm text-app-text-muted">/month</span>
               {discounted && <span className="text-sm text-app-text-muted line-through">{rupees(plan.price)}</span>}
             </p>
-            <p className="mt-0.5 text-xs text-app-text-muted">
-              {cycle?.months > 1 ? `${rupees(monthly * cycle.months)} billed every ${cycle.label.toLowerCase()} period` : "Billed monthly"} · + GST
+            <p className="mt-1 text-sm font-semibold text-app-text">
+              {plan.limits.teamMembers < 0 ? "Unlimited users" : `+ ${rupees(extraUser)} per extra user / month`}
             </p>
           </>
         ) : (
           <>
-            <p className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-app-text">
-              <span className="grid size-9 shrink-0 place-content-center rounded-lg bg-orange-500/15 text-orange-500">
-                <Building2 className="size-5" aria-hidden />
-              </span>
-              {plan.customPriceLabel || "Let's talk"}
+            <p className="text-3xl font-bold tracking-tight text-app-text">{plan.customPriceLabel || "Let's talk"}</p>
+            <p className="mt-1 text-sm font-semibold text-app-text">
+              {plan.customPriceNote || "Quote built around your properties"}
             </p>
-            <p className="mt-1.5 text-xs text-app-text-muted">{plan.customPriceNote || "A quote built around your properties"}</p>
           </>
         )}
       </div>
@@ -66,7 +86,9 @@ export default function PlanCard({ plan, apps, cycle, selected, current, onSelec
             onClick={onSelect}
             aria-pressed={selected}
             className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-semibold transition ${
-              selected ? "bg-orange-500 text-white" : "border border-app-border! text-app-text hover:border-orange-500! hover:text-orange-600"
+              selected
+                ? "bg-slate-900 text-white dark:bg-orange-500"
+                : "border border-app-border! text-app-text hover:border-orange-500! hover:text-orange-600"
             }`}
           >
             {selected ? (
@@ -74,9 +96,9 @@ export default function PlanCard({ plan, apps, cycle, selected, current, onSelec
                 <CircleCheck className="size-4" /> Selected
               </>
             ) : current ? (
-              "Renew this plan"
+              `Renew ${plan.name}`
             ) : (
-              "Choose plan"
+              `Choose ${plan.name}`
             )}
           </button>
         ) : (
@@ -91,47 +113,14 @@ export default function PlanCard({ plan, apps, cycle, selected, current, onSelec
         )}
       </div>
 
-      <div className="mt-5 space-y-4 border-t border-app-border! pt-4 text-sm">
-        {plan.highlights?.length > 0 && (
-          <ul className="space-y-1.5">
-            {plan.highlights.map((h) => (
-              <li key={h} className="flex gap-2 text-app-text">
-                <Check className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-hidden />
-                {h}
-              </li>
-            ))}
-          </ul>
-        )}
-        {included.length > 0 && (
-          <div>
-            <p className="mb-2 text-[11px] font-semibold tracking-wider text-app-text-muted uppercase">Apps included</p>
-            <div className="flex flex-wrap gap-1.5">
-              {included.map((a) => {
-                const AppIcon = appIcon(a.code);
-                return (
-                  <span key={a.code} className="inline-flex items-center gap-1 rounded-md bg-app-surface-secondary px-2 py-1 text-xs text-app-text">
-                    <AppIcon className="size-3.5 text-orange-500" aria-hidden /> {a.name}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        <ul className="space-y-1 text-xs text-app-text-muted">
-          <li className="flex items-center gap-2">
-            <Users className="size-3.5" aria-hidden /> {limitText(plan.limits.teamMembers, "team members")}
+      <ul className="mt-5 space-y-1.5 border-t border-app-border! pt-4 text-sm">
+        {bullets(plan, apps).map((h) => (
+          <li key={h} className="flex gap-2 text-app-text">
+            <Check className="mt-0.5 size-4 shrink-0 text-emerald-500" aria-hidden />
+            {h}
           </li>
-          <li className="flex items-center gap-2">
-            <Home className="size-3.5" aria-hidden /> {limitText(plan.limits.properties, plan.limits.properties === 1 ? "property" : "properties")}
-          </li>
-          <li className="flex items-center gap-2">
-            <Sparkles className="size-3.5" aria-hidden /> {limitText(plan.limits.aiCreditsMonthly, "AI credits / month")}
-          </li>
-          <li className="flex items-center gap-2">
-            <Headphones className="size-3.5" aria-hidden /> {SUPPORT_LABELS[plan.support] || plan.support}
-          </li>
-        </ul>
-      </div>
+        ))}
+      </ul>
     </article>
   );
 }

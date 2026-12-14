@@ -4,6 +4,7 @@ import { useConfirm } from "../../../context/ConfirmContext";
 import { useApiAction } from "../../../hooks/useApiAction";
 import {
   useDeleteUserMutation,
+  useGetTeamPageQuery,
   useGetTeamUsersQuery,
 } from "../../../redux/api/usersApi";
 import { selectHid } from "../../../redux/slice/UserSlice";
@@ -12,11 +13,18 @@ import { matchesSearch, worksAt } from "../teamUtils";
 // The team list with its search / scope filters and the delete action.
 // scope: "location" = admins + people assigned to the current location,
 //        "all"      = everyone on the account
-export const useTeamMembers = () => {
+// canManage: gian-new's team page (members with their id, user type and what this user may do
+// to each); anyone else only reads the names list.
+export const useTeamMembers = (canManage = true) => {
   const run = useApiAction();
   const { confirm } = useConfirm();
   const hid = useSelector(selectHid);
-  const users = useGetTeamUsersQuery();
+  const page = useGetTeamPageQuery(undefined, { skip: !canManage });
+  const names = useGetTeamUsersQuery(undefined, { skip: canManage });
+  const users = useMemo(
+    () => (canManage ? { ...page, data: page.data?.users } : names),
+    [canManage, page, names],
+  );
   const [deleteUser] = useDeleteUserMutation();
 
   const [search, setSearch] = useState("");
@@ -54,7 +62,7 @@ export const useTeamMembers = () => {
     );
     if (!confirmed) return;
 
-    await run(deleteUser(user.emailId), {
+    await run(deleteUser(user._id), {
       success: "Team member removed",
       error: "Could not remove the team member.",
     });
