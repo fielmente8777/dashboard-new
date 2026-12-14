@@ -25,11 +25,13 @@ export const userLocations = (user) =>
 export const worksAt = (user, hid) =>
   userLocations(user).some((location) => String(location?.hid) === String(hid));
 
-// how many areas the user may use at one location
+// how many areas the user may use at one location: gian-new's areas when the list came from it,
+// else nexon's flags
 export const accessCount = (user, hid) => {
   const location = userLocations(user).find(
     (item) => String(item?.hid) === String(hid),
   );
+  if (Array.isArray(location?.areas)) return location.areas.length;
   return Object.values(location?.accessScope || {}).filter(isGranted).length;
 };
 
