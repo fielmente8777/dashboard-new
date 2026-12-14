@@ -270,7 +270,7 @@ const ProfilePanel = ({
             ),
           },
           { icon: UserRound, label: "Assigned to", value: assignee || "No one" },
-          { icon: Bot, label: "Replying", value: byAi ? "AI" : "Team member" },
+          { icon: Bot, label: "Replying", value: byAi ? "AI" : conversation.handling?.assignedTo ? "Team member" : "WhatsApp app (phone)" },
         ].map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-2 text-app-text-muted">
