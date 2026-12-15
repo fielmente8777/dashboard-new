@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { appForPath, hasApp } from "../../../config/entitlements";
 import { SidebarData } from "../../../data/SideBarData";
-import { accessScopeMap } from "../../../pages/UserMgmt/userAccess";
+import { accessScopeMap, canUse } from "../../../pages/UserMgmt/userAccess";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import { isHiddenForViewer } from "../../ViewOnly/viewOnlyPages";
 import { isViewerSession } from "../../../utils/session";
@@ -21,13 +21,13 @@ export const useSidebarItems = () => {
     const isAdmin = Boolean(authUser?.isAdmin);
     const isOwner = authUser?.role === "owner";
     const locationScope = authUser?.assigned_location?.find(
-      (location) => location?.hid === String(hid),
+      (location) => String(location?.hid) === String(hid),
     )?.accessScope;
 
     const canSeeItem = (item) => {
       if (item.ownerOnly) return isOwner;
       if (isAdmin || !item.key || !locationScope) return true;
-      return Boolean(locationScope[accessScopeMap[item.key]]);
+      return canUse(locationScope, item.key);
     };
 
     const canSeeSubLink = (subLink) => {
@@ -38,7 +38,7 @@ export const useSidebarItems = () => {
         const appAccess = subscription?.appAccess;
         return !appAccess || Boolean(appAccess[accessScopeMap[subLink.key]]);
       }
-      return Boolean(locationScope?.[accessScopeMap[subLink.key]]);
+      return canUse(locationScope, subLink.key);
     };
 
     // a view-only login: no account-management pages (components/ViewOnly/viewOnlyPages.js)
