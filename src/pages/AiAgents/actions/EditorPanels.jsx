@@ -9,7 +9,7 @@ import Segmented from "../../../components/ui/Segmented";
 import Switch from "../../../components/ui/Switch";
 import TagInput from "../../../components/ui/TagInput";
 import {
-  CATEGORIES, CHANNELS, CONDITION_FIELDS, CONDITION_OPS, CONTEXT_VARS, EXECUTOR_TYPES, INPUT_TYPES, MASK, METHODS, RISK_LEVELS, SCHEDULE_MODES,
+  CATEGORIES, CHANNELS, CONDITION_FIELDS, CONDITION_OPS, CONTEXT_VARS, EXECUTOR_TYPES, INPUT_TYPES, MASK, METHODS, PRIORITY_HINT, RISK_LEVELS, SCHEDULE_MODES,
 } from "./actionModel";
 import ScheduleEditor from "./ScheduleEditor";
 import { formatInZone, summarizeWeekly, validateSchedule } from "./scheduleCore";
@@ -89,6 +89,14 @@ export const GeneralPanel = ({ form, set, errors, meta }) => (
           <Input value={form.confirmationText} maxLength={300} onChange={(e) => set("confirmationText", e.target.value)} placeholder="Shall I go ahead and book this for you?" />
         </Field>
       )}
+    </div>
+
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-app-border! p-3">
+      <div>
+        <p className="text-sm font-medium text-app-text">Priority: run before the knowledge base</p>
+        <p className="text-xs text-app-text-muted">{PRIORITY_HINT}</p>
+      </div>
+      <Switch label="Priority: run before the knowledge base" checked={form.priority === "high"} onChange={(on) => set("priority", on ? "high" : "normal")} />
     </div>
   </div>
 );

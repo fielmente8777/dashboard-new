@@ -5,6 +5,20 @@ import { clearSession, getToken, isViewerSession } from "../../utils/session";
 import { viewerUrl } from "../../utils/viewerAccess";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../../utils/aiCreditsEvents";
 
+// This computer only (npm run dev + .env.local): the Front Desk shows the local gian-new's data.
+const LOCAL_DESK_URL = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_FRONT_DESK_URL : "";
+const localDesk = (request, api, extraOptions) => {
+  if (!LOCAL_DESK_URL) return null;
+  // nexon's front desk is live: a local booking's id can be a real booking's there
+  if (request.url.startsWith("/frontdesk/")) {
+    return { error: { status: 403, data: { message: "Changing a stay's dates is off while testing local data." } } };
+  }
+  if (!request.url.startsWith("/api/v1/front-desk")) return null;
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${import.meta.env.VITE_LOCAL_FRONT_DESK_TOKEN}`);
+  return rawBaseQuery({ ...request, url: `${LOCAL_DESK_URL}${request.url}`, headers }, api, extraOptions);
+};
+
 const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
 
 // Every request goes through here. Per endpoint, `extraOptions` can set:
@@ -13,6 +27,8 @@ const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
 const baseQuery = async (args, api, extraOptions = {}) => {
   const { service = "core", skipAuth = false } = extraOptions;
   const request = typeof args === "string" ? { url: args } : args;
+  const local = localDesk(request, api, extraOptions);
+  if (local) return local;
   // a view-only login reads nexon and gian only through gian-new's read-only gateway
   const viewer = isViewerSession() && !(skipAuth && service === "app");
 
