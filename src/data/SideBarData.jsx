@@ -82,6 +82,8 @@ export const SidebarData = [
       { name: "Inbox", link: `channel/inbox`, icon: sub(Inbox) },
       // WhatsApp chats whose 24-hour reply window is closing
       { name: "Reply windows", link: `channel/wa/reply-windows`, icon: sub(Hourglass) },
+      { name: "WhatsApp", link: `channel/wa/chat`, icon: brand(FaWhatsapp) },
+     { name: "Instagram", link: `channel/ig/chat`, icon: brand(FaInstagram) },
     ],
   },
   {
