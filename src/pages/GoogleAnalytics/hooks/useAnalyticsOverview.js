@@ -11,10 +11,12 @@ import {
   useGetAnalyticsPropertiesQuery,
   useSaveAnalyticsPropertyMutation,
 } from "../../../redux/api/analyticsApi";
+import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import { previousRange } from "../analyticsUtils";
 
-// Only this account manages more than one Google Analytics property.
+// Only this account manages more than one Google Analytics property. The list
+// comes only after signing in with Google in Integrations (gian-new's rule).
 const PROPERTY_SWITCHER_EMAIL = "abhijeet@eazotel.com";
 
 // The overview report for the picked range and for the period just before
@@ -34,11 +36,11 @@ export const useAnalyticsOverview = () => {
     { skip: !hid || !range.start },
   );
 
-  const { chartData = [], activePropertyId, email, error } = current.data || {};
+  const { chartData = [], activePropertyId, email } = current.data || {};
 
   const canSwitchProperty = hotelEmail === PROPERTY_SWITCHER_EMAIL;
-  const properties = useGetAnalyticsPropertiesQuery(email, {
-    skip: !email || !canSwitchProperty,
+  const properties = useGetAnalyticsPropertiesQuery(hid, {
+    skip: !hid || !canSwitchProperty,
   });
   const [saveProperty, { isLoading: switching }] = useSaveAnalyticsPropertyMutation();
 
@@ -54,7 +56,7 @@ export const useAnalyticsOverview = () => {
 
   const switchProperty = async (propertyId) => {
     const saved = await run(
-      saveProperty({ hid, email, property_id: propertyId }),
+      saveProperty({ hid, propertyId }),
       { error: "Failed to switch property." },
     );
     if (saved) announcePropertyChange(propertyId);
@@ -66,11 +68,11 @@ export const useAnalyticsOverview = () => {
     previousRows: previous.data?.chartData || [],
     email,
     activePropertyId,
-    properties: properties.data || [],
+    properties: properties.data?.properties || [],
     isLoading: current.isLoading || current.isUninitialized,
     isFetching: current.isFetching || switching,
-    notConnected: current.isError || Boolean(error),
-    error,
+    notConnected: current.isError,
+    error: current.isError ? getApiErrorMessage(current.error, "") : null,
     // a query that never started (no hotel yet) can't be refetched
     refetch: () => {
       if (!current.isUninitialized) current.refetch();

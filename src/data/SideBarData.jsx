@@ -198,7 +198,7 @@ export const SidebarData = [
     icon: top(Search),
     subLinks: [
       { name: "Local SEO", link: `seo/local-seo`, icon: sub(MapPin) },
-      // { name: "Google reviews", link: `gmb/reviews`, icon: sub(Star) },
+      { name: "Google reviews", link: `gmb/reviews`, icon: sub(Star) },
       { name: "Website SEO", link: `seo/website-seo`, icon: sub(Globe) },
     ],
   },
