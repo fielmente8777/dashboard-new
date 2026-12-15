@@ -162,7 +162,7 @@ const CreditUsageChart = () => {
                   tickFormatter={(bucket) => labelOf(bucket, group).replace("Week of ", "")}
                   minTickGap={16}
                 />
-                <YAxis {...axisProps} width={48} tickFormatter={formatCompact} allowDecimals={false} />
+                <YAxis {...axisProps} width={48} tickFormatter={(v) => (v < 10 ? formatCredits(v) : formatCompact(v))} />
                 <Tooltip
                   {...tooltipProps}
                   labelFormatter={(bucket) => labelOf(bucket, group)}

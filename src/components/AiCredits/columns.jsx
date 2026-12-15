@@ -48,6 +48,36 @@ export const usageColumns = [
   },
 ];
 
+const NUMBER = "text-right tabular-nums";
+
+// The chats of one app (WhatsApp, Instagram, website) that used credits.
+export const chatUsageColumns = [
+  {
+    key: "chat",
+    header: "Chat",
+    render: (row) =>
+      row.chatId ? (
+        <div className="max-w-56">
+          <p className="truncate font-medium">{row.name || row.contact || "Unnamed guest"}</p>
+          {row.name && row.contact && <p className="truncate text-xs text-app-text-muted">{row.contact}</p>}
+        </div>
+      ) : (
+        <span className="text-app-text-muted" title="Used before chats were recorded with AI usage">
+          Earlier chats (not recorded)
+        </span>
+      ),
+  },
+  { key: "credits", header: "Credits Used", render: (row) => formatCredits(row.credits), className: `${NUMBER} font-medium` },
+  { key: "requests", header: "AI requests", render: (row) => formatCredits(row.requests), className: NUMBER },
+  {
+    key: "tokens",
+    header: "Tokens",
+    className: NUMBER,
+    render: (row) => <span title={`${row.inputTokens} in / ${row.outputTokens} out`}>{formatTokens(row.totalTokens)}</span>,
+  },
+  { key: "lastUsedAt", header: "Last used", render: (row) => formatDateTime(row.lastUsedAt), className: "whitespace-nowrap" },
+];
+
 export const transactionColumns = [
   { key: "date", header: "Date", render: (row) => formatDateTime(row.date), className: "whitespace-nowrap" },
   {
