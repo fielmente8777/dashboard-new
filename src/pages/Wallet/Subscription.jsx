@@ -167,7 +167,10 @@ const Subscription = () => {
               <p className="mt-1 text-white/80">
                 Billed every {cycleWords(data.current.cycleMonths)}
                 {data.current.addonCodes.length ? ` · ${data.current.addonCodes.length} add-on apps` : ""}
-                {data.current.seats ? ` · ${data.current.seats} extra seats` : ""}
+                {data.current.seats ? ` · ${data.current.seats} extra full ${data.current.seats === 1 ? "user" : "users"}` : ""}
+                {data.current.frontDeskSeats
+                  ? ` · ${data.current.frontDeskSeats} front-desk ${data.current.frontDeskSeats === 1 ? "user" : "users"}`
+                  : ""}
               </p>
             )}
           </div>
@@ -199,7 +202,13 @@ const Subscription = () => {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Fact icon={CalendarDays} label="Valid until" value={day(sub.endDate)} />
-        <Fact icon={Users} label="Team members" value={limitText(data.entitlements.teamMembers, "")} />
+        <Fact
+          icon={Users}
+          label="Users"
+          value={`${limitText(data.entitlements.teamMembers, "full")}${
+            data.entitlements.frontDeskUsers ? ` + ${data.entitlements.frontDeskUsers} front desk` : ""
+          }`}
+        />
         <Fact icon={Home} label="Properties" value={limitText(data.entitlements.properties, "")} />
         <Fact icon={Headphones} label="Support" value={SUPPORT_LABELS[plan?.support] || "—"} />
       </div>
