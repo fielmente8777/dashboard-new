@@ -9,16 +9,12 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:media": "node --test \"src/pages/KnowledgeBase/utils/*.test.js\" \"src/pages/Media/components/browse/*.test.js\"",
-<<<<<<< HEAD
-    "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\"",
+    "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\" \"src/pages/AiAgents/skills/*.test.js\"",
     "test:bookings": "node --test \"src/pages/ReservationDesk/*.test.js\"",
     "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
     "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
     "test:session": "node --test \"src/utils/session.test.js\"",
     "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\""
-=======
-    "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\" \"src/pages/AiAgents/skills/*.test.js\""
->>>>>>> 9a53e2f (instagram and kb)
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",
