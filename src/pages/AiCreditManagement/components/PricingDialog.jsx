@@ -62,7 +62,8 @@ const PricingDialog = ({ open, row, busy = false, onClose, onSubmit }) => {
 
   // a worked example so the admin sees what a typical request costs
   const exampleCost = (1000 / 1e6) * num("inputPrice") + (500 / 1e6) * num("outputPrice") + num("requestPrice");
-  const exampleCredits = Math.ceil(Number((exampleCost * num("creditConversionRate")).toFixed(6)));
+  // rounded up to 0.01 credits, like gian (services/aiCredits/creditAmount.ts)
+  const exampleCredits = Math.ceil(Number((exampleCost * num("creditConversionRate") * 100).toFixed(4))) / 100;
 
   return (
     <Dialog

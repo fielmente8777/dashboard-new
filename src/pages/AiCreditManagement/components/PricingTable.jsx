@@ -58,7 +58,7 @@ const PricingTable = ({ query, onEdit, onCreate }) => {
   return (
     <Card
       title="AI provider pricing"
-      description="Provider and model costs are converted to credits, combined across the operation, then rounded up once at settlement."
+      description="Provider and model costs are converted to credits, combined across the operation, then rounded up once to 0.01 credits at settlement."
       actions={
         <Button size="sm" icon={Plus} onClick={onCreate}>
           New model
