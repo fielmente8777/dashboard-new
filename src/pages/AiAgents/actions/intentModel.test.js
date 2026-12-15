@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { joinUrl, parseCurl, shellWords, splitUrl } from "./curlParser.js";
-import { applySensitivity, cleanIntentGroup, connectionOf, groupActions, placeholdersIn, sensitivityOf, textToExample, exampleToText, toolNameFor } from "./intentModel.js";
+import { applySensitivity, cleanIntentGroup, connectionOf, connectionTestInput, customActionErrorLocation, customActionErrorPath, groupActions, liveRequestWarning, placeholdersIn, sensitivityOf, textToExample, exampleToText, toolNameFor } from "./intentModel.js";
 
 test("cURL: method, URL, headers, JSON body; Bearer goes to Auth, keys marked secret", () => {
   const parsed = parseCurl(`curl -X POST 'https://api.spa.example.com/v2/bookings?src=wa' \\
@@ -76,4 +76,44 @@ test("examples typed as key=value, and placeholders found for variables", () => 
   assert.deepEqual(textToExample("orderId=A-1001, guests=2, vip=true, note=a=b"), { orderId: "A-1001", guests: 2, vip: true, note: "a=b" });
   assert.equal(exampleToText({ orderId: "A-1001", guests: 2 }), "orderId=A-1001, guests=2");
   assert.deepEqual(placeholdersIn({ url: "https://x.com/{{input.orderId}}?d={{ input.date }}", bodyTemplate: '{"g":"{{input.guests}}","h":"{{context.hotelName}}"}', headers: [] }), ["orderId", "date", "guests"]);
+});
+
+test("custom action errors direct the wizard to the generated key, request tabs or test fields", () => {
+  assert.deepEqual(customActionErrorLocation("key"), { step: 1 });
+  assert.deepEqual(customActionErrorLocation("examples[0]"), { step: 1 });
+  assert.deepEqual(customActionErrorLocation("executor.http.bodyTemplate"), { step: 1, tab: "body" });
+  assert.deepEqual(customActionErrorLocation("executor.http.headers[0].value"), { step: 1, tab: "headers" });
+  assert.deepEqual(customActionErrorLocation("executor.http.auth.token"), { step: 1, tab: "auth" });
+  assert.deepEqual(customActionErrorLocation("testInput.firstName"), { step: 2 });
+});
+
+test("custom action validation and test failures identify the method and location", () => {
+  for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+    assert.equal(customActionErrorPath(method, "executor.http.bodyTemplate"), `${method} → Request → Body`);
+    assert.equal(customActionErrorPath(method, "executor.http.auth.token"), `${method} → Request → Auth`);
+    assert.equal(customActionErrorPath(method, "testInput.checkin"), `${method} → Variables & test → Test the connection`);
+    assert.equal(customActionErrorPath(method, "connectionTest"), `${method} → Variables & test → Test the connection`);
+  }
+  assert.equal(liveRequestWarning("GET"), undefined);
+  assert.match(liveRequestWarning("POST"), /create/);
+  assert.match(liveRequestWarning("PUT"), /replace/);
+  assert.match(liveRequestWarning("PATCH"), /update/);
+  assert.match(liveRequestWarning("DELETE"), /remove/);
+});
+
+test("connection test values override examples without saving them to the action", () => {
+  const inputs = [
+    { name: "firstName", type: "text", required: true },
+    { name: "lastName", type: "text", required: true },
+    { name: "children", type: "number", default: 0 },
+    { name: "breakfast", type: "boolean", default: false },
+  ];
+  const sample = { firstName: "Asha", lastName: "Shah", unknown: "ignored" };
+  const empty = connectionTestInput(inputs, { firstName: " " }, sample);
+  assert.equal(empty.errors["testInput.firstName"], "Enter a test value for firstName.");
+  const test = connectionTestInput(inputs, { firstName: "Mary Jane ", children: "0", breakfast: "false" }, sample);
+  assert.equal(test.values.firstName, "Mary Jane ");
+  assert.deepEqual(test.errors, {});
+  assert.deepEqual(test.args, { firstName: "Mary Jane", lastName: "Shah", children: 0, breakfast: false });
+  assert.equal(sample.firstName, "Asha");
 });
