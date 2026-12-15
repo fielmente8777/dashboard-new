@@ -86,16 +86,12 @@ export const AddMediaButton = ({ onAdd }) => {
   const [choosing, setChoosing] = useState(false);
 
   return (
-<<<<<<< HEAD
-    <>
+    <div className="flex flex-col items-start gap-2">
       {/* the hotel's own room / gallery photos, from one place: nothing uploaded twice */}
       <Button variant="dashed" icon={Images} onClick={() => setChoosing(true)}>
         From property photos
       </Button>
       <PropertyPhotoPicker open={choosing} onClose={() => setChoosing(false)} onPick={(links) => links.forEach((url) => onAdd(url))} />
-=======
-    <div className="flex flex-col items-start">
->>>>>>> 9a53e2f (instagram and kb)
       <Button
         variant="dashed"
         icon={ImageIcon}
