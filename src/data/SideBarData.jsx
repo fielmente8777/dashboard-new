@@ -57,8 +57,8 @@ const sub = (icon) => createElement(icon, { size: 15, strokeWidth: 1.75 });
 const brand = (icon) => createElement(icon, { size: 14 });
 
 // The dashboard menu.
-//   key    - on a top-level entry: the access area that shows it
-//            (see accessScopeMap in pages/UserMgmt/userAccess.js)
+//   key    - on a top-level entry: the access area that shows it to team members
+//            (MENU_ACCESS in pages/UserMgmt/userAccess.js: the flags of gian-new's team areas)
 //            on a sub-link: the subscription app that shows it
 //   section - heading the entry is listed under (consecutive entries share it)
 //   access - on a sub-link: the same check as a top-level `key`, for pages
@@ -108,6 +108,7 @@ export const SidebarData = [
     name: "Contacts",
     section: "Engage",
     link: `contacts`,
+    key: "Leads Management",
     icon: top(Contact),
   },
   {
@@ -131,10 +132,10 @@ export const SidebarData = [
       {
         name: "Email campaigns",
         link: `marketing/email-marketing`,
-        access: "WhatsApp",
+        access: "Email Marketing",
         icon: sub(Mail),
       },
-      { name: "Newsletter", link: `newsletter`, icon: sub(Newspaper) },
+      { name: "Newsletter", link: `newsletter`, access: "Email Marketing", icon: sub(Newspaper) },
       // {
       //   name: "Social media",
       //   link: SOCIAL_PORTAL_URL,
@@ -155,6 +156,8 @@ export const SidebarData = [
     name: "Reports",
     section: "Grow",
     link: `reports`,
+    // team members: with "Analytics & Meta insights" (front-desk users get no reports)
+    key: "Reports",
     icon: top(FileBarChart),
   },
   {
@@ -274,6 +277,7 @@ export const SidebarData = [
     name: "AI Assistant",
     section: "Setup",
     link: `ai`,
+    key: "Eazbot",
     icon: top(BrainCircuit),
     subLinks: [
       { name: "Knowledge base", link: `knowledge-base`, icon: sub(BookOpen) },
@@ -291,6 +295,7 @@ export const SidebarData = [
     name: "Payment Gateway",
     section: "Setup",
     link: `payment-gateway`,
+    key: "Payment Gateway",
     icon: top(CreditCard),
   },
   {
