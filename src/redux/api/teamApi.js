@@ -21,7 +21,8 @@ export const teamApi = api.injectEndpoints({
     }),
 
     // What the signed-in user may give new members: { hotelName, properties: [{ hid, name }],
-    // areas: [{ id, label }], maxRows }. Admins get everything; others only what they have.
+    // areas: [{ id, label, keys }], frontDeskAreas, maxRows }. Admins get everything; others only
+    // what they have. The single form, "Add several" and the admin console share this list.
     getTeamAddOptions: build.query({
       query: () => "/api/v1/team/members/options",
       transformResponse: data,
@@ -38,6 +39,16 @@ export const teamApi = api.injectEndpoints({
       }),
       transformResponse: data,
       invalidatesTags: (result, error, { checkOnly }) => (checkOnly ? [] : ["TeamUsers", "TeamActivity"]),
+      extraOptions: APP,
+    }),
+
+    // Users the plan pays for next to users on the team:
+    // { enforced, planName, full: { allowed, used }, frontDesk: { allowed, used },
+    //   extraUserPrice, frontDeskUserPrice }. allowed -1 = unlimited; enforced false = no limit.
+    getTeamSeats: build.query({
+      query: () => "/api/v1/team/seats",
+      transformResponse: data,
+      providesTags: ["TeamUsers"],
       extraOptions: APP,
     }),
 
@@ -59,5 +70,6 @@ export const {
   useRequestTeamWelcomeEmailMutation,
   useGetTeamAddOptionsQuery,
   useAddTeamMembersMutation,
+  useGetTeamSeatsQuery,
   useGetTeamActivityQuery,
 } = teamApi;

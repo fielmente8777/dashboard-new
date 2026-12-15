@@ -14,6 +14,8 @@
     "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
     "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
     "test:session": "node --test \"src/utils/session.test.js\"",
+    "test:billing": "node --test \"src/pages/Billing/*.test.js\"",
+    "test:team-members": "node --test \"src/utils/teamMembers.test.js\" \"src/pages/UserMgmt/seatRules.test.js\"",
     "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\""
   },
   "dependencies": {

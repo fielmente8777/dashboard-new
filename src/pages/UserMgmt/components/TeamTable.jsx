@@ -123,8 +123,11 @@ const TeamTable = ({
           <Badge tone="amber">Owner</Badge>
         ) : user.isAdmin ? (
           <Badge tone="purple">Admin</Badge>
+        ) : user.kind === "front_desk" ? (
+          // only Front desk and Reservation desk: billed as a front-desk user
+          <Badge tone="sky">Front desk</Badge>
         ) : (
-          <Badge>Member</Badge>
+          <Badge>Full user</Badge>
         ),
     },
     {
@@ -159,8 +162,9 @@ const TeamTable = ({
       key: "actions",
       header: <span className="sr-only">Actions</span>,
       className: "w-px",
+      // canEdit / canRemove come from gian-new (never yourself, an admin, or someone outside your properties)
       render: (user) =>
-        user.isAdmin ? null : (
+        user.isAdmin || user.canEdit === false ? null : (
           <div className="flex justify-end gap-1">
             <IconButton icon={Pencil} label="Edit member" onClick={() => onEdit(user)} />
             <IconButton
@@ -178,7 +182,7 @@ const TeamTable = ({
     <DataTable
       columns={columns}
       rows={members}
-      rowKey={(user) => user.emailId}
+      rowKey={(user) => user._id || user.emailId}
       loading={loading}
     />
   );

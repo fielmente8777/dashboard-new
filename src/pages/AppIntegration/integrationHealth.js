@@ -232,6 +232,7 @@ export const senderMailboxChecks = (mailbox, ses = null) => {
 //   available | locked | soon  - not connected
 export const appState = (app, integrations) => {
   if (app.comingSoon) return "soon";
+  if (app.guide) return "guide";
   if (integrations.isLocked(app)) return "locked";
   if (!integrations.isConnected(app)) return "available";
   const problem = headlineCheck(integrations.health[app.id]?.checks);

@@ -1,4 +1,5 @@
 import {
+  ConciergeBell,
   Search,
   ShieldCheck,
   UserPlus,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import { Input } from "../../components/ui/Field";
@@ -16,12 +18,15 @@ import Segmented from "../../components/ui/Segmented";
 import StatCard from "../../components/ui/StatCard";
 import { ErrorState } from "../../components/ui/States";
 import Tabs from "../../components/ui/Tabs";
+import { useGetTeamSeatsQuery } from "../../redux/api/teamApi";
+import { plansPath } from "../../routes/paths";
 import BulkAddMembersDialog from "./components/BulkAddMembersDialog";
 import TeamActivity from "./components/TeamActivity";
 import TeamTable from "./components/TeamTable";
 import ViewerLogins from "./components/ViewerLogins";
 import { useTeamMembers } from "./hooks/useTeamMembers";
 import UserFormDialog from "./UserFormDialog";
+import { seatLine } from "./seatRules";
 
 const SCOPES = [
   { value: "location", label: "This location" },
@@ -31,7 +36,11 @@ const SCOPES = [
 const Usermanagement = () => {
   const authUser = useSelector((state) => state.userProfile.authUser);
   const canManage = Boolean(authUser?.isAdmin);
-  const team = useTeamMembers();
+  const team = useTeamMembers(canManage);
+  // users the plan pays for (only counted on a plan bought on the plans page)
+  const seats = useGetTeamSeatsQuery(undefined, { skip: !canManage });
+  const counted = canManage && seats.data?.enforced;
+  const full = (count) => count.allowed >= 0 && count.used >= count.allowed;
 
   // null = closed, {} = add, { user } = edit
   const [dialog, setDialog] = useState(null);
@@ -55,11 +64,35 @@ const Usermanagement = () => {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Team size" value={team.stats.total} icon={Users} />
-        <StatCard label="Admins" value={team.stats.admins} icon={ShieldCheck} />
-        <StatCard label="Members" value={team.stats.members} icon={UserRound} />
-      </div>
+      {counted ? (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard label="Team size" value={team.stats.total} icon={Users} />
+          <StatCard
+            label={`Full users · ${seats.data.planName || "your plan"}`}
+            value={seatLine(seats.data, "full")}
+            icon={UserRound}
+          />
+          <StatCard label="Front-desk users" value={seatLine(seats.data, "front_desk")} icon={ConciergeBell} />
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard label="Team size" value={team.stats.total} icon={Users} />
+          <StatCard label="Admins" value={team.stats.admins} icon={ShieldCheck} />
+          <StatCard label="Members" value={team.stats.members} icon={UserRound} />
+        </div>
+      )}
+
+      {counted && (full(seats.data.full) || full(seats.data.frontDesk)) && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-lg border border-app-border! bg-app-surface-secondary px-3 py-2 text-sm text-app-text-muted">
+          {full(seats.data.full)
+            ? "Every full-user place on your plan is taken."
+            : "Every front-desk place on your plan is taken."}{" "}
+          Extra full users are ₹{seats.data.extraUserPrice}/month, front-desk users ₹{seats.data.frontDeskUserPrice}/month.
+          <Link to={plansPath()} className="font-semibold text-primary hover:underline">
+            Add users
+          </Link>
+        </p>
+      )}
 
       {canManage && (
         <Tabs
@@ -138,7 +171,6 @@ const Usermanagement = () => {
       <UserFormDialog
         open={Boolean(dialog)}
         user={dialog?.user}
-        accessScope={authUser?.accessScope}
         onClose={() => setDialog(null)}
       />
     </div>

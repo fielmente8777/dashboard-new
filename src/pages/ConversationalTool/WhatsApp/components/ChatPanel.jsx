@@ -164,27 +164,30 @@ const ChatPanel = ({
     setSelectedKeys([]);
   };
 
-  const changeHandling = async (release) => {
+  // `quiet`: no success toast (Take over shows one for everything it did)
+  const changeHandling = async (release, { quiet = false } = {}) => {
     if (release) {
       const confirmed = await confirm(
         "The AI will resume replying to this guest.",
         { title: "Hand back to AI?", confirmText: "Hand back", variant: "primary" },
       );
-      if (!confirmed) return;
+      if (!confirmed) return false;
     }
 
     const result = await run(
       setHandling({ conversationId: conversation._id, userEmail, release }),
       {
-        success: release
-          ? "Conversation handed back to the AI"
-          : "You are now replying to this guest",
+        success: quiet
+          ? undefined
+          : release
+            ? "Conversation handed back to the AI"
+            : "You are now replying to this guest",
         error: release
           ? "Could not hand the conversation back to the AI."
           : "Could not take over. Someone else may already be replying.",
       },
     );
-    if (!result) return;
+    if (!result) return false;
 
     cache.patchConversation(conversation._id, {
       handling:
@@ -193,6 +196,7 @@ const ChatPanel = ({
           ? { mode: "AI", assignedTo: null }
           : { mode: "HUMAN", assignedTo: userEmail }),
     });
+    return true;
   };
 
   const stopFlow = async () => {
@@ -209,6 +213,16 @@ const ChatPanel = ({
       },
     );
     if (stopped) flowSession.refetch();
+    return Boolean(stopped);
+  };
+
+  // One click takes the chat from whatever is replying: the AI and an automated
+  // flow (form) can both be on, and each used to need its own Take over.
+  const aiReplying = aiEnabled && handling.byAi;
+  const flowReplying = flowSession.data === true;
+  const takeOver = async () => {
+    if (aiReplying && !(await changeHandling(false, { quiet: flowReplying }))) return;
+    if (flowReplying) await stopFlow();
   };
 
   // Assigns the chat; gian gives every lead of the guest's number (WhatsApp,
@@ -279,34 +293,24 @@ const ChatPanel = ({
       );
     }
 
-    if (aiEnabled && handling.byAi) {
+    if (aiReplying || flowReplying) {
       return (
         <HandlingBar
           action={
             <Button
               size="sm"
-              loading={isChangingHandling}
-              onClick={() => changeHandling(false)}
+              loading={isChangingHandling || isStoppingFlow}
+              onClick={takeOver}
             >
               Take over
             </Button>
           }
         >
-          The AI is replying to this guest.
-        </HandlingBar>
-      );
-    }
-
-    if (flowSession.data === true) {
-      return (
-        <HandlingBar
-          action={
-            <Button size="sm" loading={isStoppingFlow} onClick={stopFlow}>
-              Take over
-            </Button>
-          }
-        >
-          An automated flow is replying to this guest.
+          {aiReplying && flowReplying
+            ? "The AI and an automated form are replying to this guest."
+            : aiReplying
+              ? "The AI is replying to this guest."
+              : "An automated flow is replying to this guest."}
         </HandlingBar>
       );
     }
@@ -320,7 +324,7 @@ const ChatPanel = ({
         quickReplies={quickReplies.data || []}
         send={send}
         onHandBack={
-          aiEnabled && handling.byMe ? () => changeHandling(true) : undefined
+          aiEnabled && (handling.byMe || handling.byPhone) ? () => changeHandling(true) : undefined
         }
         handingBack={isChangingHandling}
       />

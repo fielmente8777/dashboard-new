@@ -2,7 +2,7 @@ import { ArrowRight, BadgePercent, Info, LoaderCircle, Receipt, RefreshCw, Shiel
 import { useState } from "react";
 import Switch from "../../../components/ui/Switch";
 import { fromPaise } from "../../../redux/api/billingApi";
-import { cycleWords, day } from "../billingText";
+import { cycleWords, day, usersWord } from "../billingText";
 
 const Row = ({ label, value, muted = false, accent = false }) => (
   <div className="flex items-start justify-between gap-3 py-1 text-sm">
@@ -18,7 +18,18 @@ const STEP_TEXT = {
   autorenew: "Setting up auto-renew…",
 };
 
-// What the hotel pays, as the server priced it. Nothing here is computed in the browser.
+// "5 full users + 2 front-desk users · Monthly billing"
+const whoLine = (quote) => {
+  const { full, frontDesk } = quote.users;
+  const people = full < 0 ? "Unlimited users" : `${full} full ${usersWord(full)}`;
+  const desk = frontDesk > 0 ? ` + ${frontDesk} front-desk ${usersWord(frontDesk)}` : "";
+  return `${people}${desk} · ${quote.cycleLabel} billing`;
+};
+
+const months = (n) => `${n} ${n === 1 ? "month" : "months"}`;
+
+// What the hotel pays, as the server priced it. Nothing here is computed in the browser: the plan
+// and user lines are the server's, the apps are added up from its lines.
 export default function OrderSummary({
   quote,
   quoting,
@@ -39,9 +50,12 @@ export default function OrderSummary({
 
   return (
     <aside className="rounded-2xl border border-app-border! bg-app-surface p-4 @md:p-5">
-      <h2 className="flex items-center gap-2 border-b border-app-border! pb-3 text-base font-semibold text-app-text">
-        <Receipt className="size-4 text-orange-500" aria-hidden /> Order summary
-      </h2>
+      <div className="border-b border-app-border! pb-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-app-text">
+          <Receipt className="size-4 text-orange-500" aria-hidden /> Order summary
+        </h2>
+        {quote?.users && <p className="mt-0.5 text-xs text-app-text-muted">{whoLine(quote)}</p>}
+      </div>
 
       {!quote ? (
         <div className="py-10 text-center text-sm text-app-text-muted">
@@ -51,14 +65,10 @@ export default function OrderSummary({
         <div className={`transition-opacity ${quoting ? "opacity-60" : ""}`}>
           <KindNote quote={quote} />
 
-          <div className="mt-3">
-            {quote.lines.map((line) => (
-              <Row key={line.code} label={line.label} value={`${fromPaise(line.monthlyPaise)}/mo`} />
-            ))}
-          </div>
+          <Lines quote={quote} />
 
           <div className="mt-2 border-t border-dashed border-app-border! pt-2">
-            <Row label={`${quote.cycleMonths} × ${fromPaise(quote.monthlyPaise)}`} value={fromPaise(quote.grossPaise)} muted />
+            <Row label={`Billed for ${months(quote.cycleMonths)}`} value={fromPaise(quote.grossPaise)} muted />
             {quote.cycleDiscountPaise > 0 && (
               <Row label={`${quote.cycleLabel} discount (${quote.cycleDiscountPercent}%)`} value={`− ${fromPaise(quote.cycleDiscountPaise)}`} accent />
             )}
@@ -70,6 +80,7 @@ export default function OrderSummary({
           <div className="mt-2 flex items-end justify-between gap-3 border-t border-app-border! pt-3">
             <div>
               <p className="text-sm font-semibold text-app-text">Total today</p>
+              <p className="text-xs text-app-text-muted">incl. {quote.gstPercent}% GST</p>
               <p className="text-xs text-app-text-muted">
                 Valid until {day(quote.periodEnd)}
                 {quote.bonusDays > 0 ? ` (incl. ${quote.bonusDays} bonus days)` : ""}
@@ -98,7 +109,7 @@ export default function OrderSummary({
               id="offer-code"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="e.g. WELCOME20"
+              placeholder="Enter code"
               className="h-9 w-full rounded-lg border border-app-border! bg-app-surface pl-8 pr-8 text-sm text-app-text uppercase outline-none focus:border-orange-500!"
             />
             {offerCode && (
@@ -131,8 +142,14 @@ export default function OrderSummary({
           </p>
           <p className="mt-0.5 text-xs leading-snug text-app-text-muted">
             {quote
-              ? `Renews by itself every ${cycleWords(quote.cycleMonths)} for ${fromPaise(quote.renewalPaise)} (incl. GST). After paying you'll authorise UPI AutoPay or your card once; Razorpay may take a small refundable amount (such as ₹5) to check it. Turn it off any time in Settings.`
-              : "Renew by itself at the end of each period. Turn it off any time."}
+              ? `Renews at ${fromPaise(quote.renewalPaise)} every ${cycleWords(quote.cycleMonths)}. Turn off anytime.`
+              : "Renews by itself at the end of each period. Turn off anytime."}
+            {quote && autoRenew && (
+              <span className="mt-1 block">
+                After paying you&apos;ll authorise UPI AutoPay or your card once. Razorpay may take a small refundable amount
+                (such as ₹5) to check it.
+              </span>
+            )}
           </p>
         </div>
         <Switch checked={autoRenew} onChange={onAutoRenew} label="Auto-renew" disabled={busy} />
@@ -165,7 +182,7 @@ export default function OrderSummary({
             </>
           ) : (
             <>
-              {zoho ? "Get invoice and pay" : "Pay"} {quote ? fromPaise(quote.totalPaise) : ""} <ArrowRight className="size-4" />
+              {zoho ? "Get invoice and pay" : "Pay"} {quote ? fromPaise(quote.totalPaise) : ""}
             </>
           )}
         </button>
@@ -175,6 +192,25 @@ export default function OrderSummary({
         {zoho ? "A Zoho Books invoice opens to pay · your plan renews once it's paid" : "Secure payment by Razorpay · UPI, cards, net banking"}
       </p>
     </aside>
+  );
+}
+
+// The plan and user lines as the server wrote them, then one "Apps" line for the add-ons.
+function Lines({ quote }) {
+  const addons = quote.lines.filter((l) => l.kind === "addon");
+  const appsPaise = addons.reduce((sum, l) => sum + l.monthlyPaise, 0);
+  return (
+    <div className="mt-3">
+      {quote.lines
+        .filter((l) => l.kind !== "addon")
+        .map((line) => (
+          <Row key={`${line.kind}-${line.code}`} label={line.label} value={`${fromPaise(line.monthlyPaise)}/mo`} />
+        ))}
+      <Row label="Apps" value={`${fromPaise(appsPaise)}/mo`} />
+      {addons.length > 0 && (
+        <p className="-mt-0.5 pb-1 text-xs leading-snug text-app-text-muted">{addons.map((l) => l.label).join(", ")}</p>
+      )}
+    </div>
   );
 }
 
