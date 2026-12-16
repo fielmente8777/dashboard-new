@@ -1,6 +1,7 @@
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
+const APP = { service: "app" };
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead"] });
 
@@ -72,12 +73,10 @@ export const leadsApi = api.injectEndpoints({
 
     // Every enquiry of a location, unpaged; the analytics page counts them.
     getAllEnquiries: build.query({
-      query: (hid) => ({
-        url: "/eazotel/get-all-contact-queries",
-        params: { hId: hid },
-      }),
-      transformResponse: (response) => response?.Data || [],
+      query: (hid) => ({ url: "/api/v1/leads/enquiries", params: { hid } }),
+      transformResponse: (response) => response?.data || [],
       providesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
     // { hid, leadId } -> the lead, or null. `hid` is the lead's own location.
@@ -147,21 +146,56 @@ export const leadsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // Adds one lead by hand. Body: { Name, Contact, Email, hId, ndid, Domain,
-    // status, created_from, campaign_name, notes, check_in, check_out, numberOfGuest }
+    // Adds one lead by hand (gian-new). Takes the Add lead form's fields:
+    // { Name, Contact, Email, hId, status, created_from, campaign_name, notes,
+    //   check_in, check_out, numberOfGuest } -> { id (the lead's guest_id), enquiryId }
     createLead: build.mutation({
-      query: (body) => ({ url: "/eazotel/addcontacts", method: "POST", body }),
+      query: (lead) => ({
+        url: "/api/v1/leads/enquiries",
+        method: "POST",
+        body: {
+          hid: String(lead.hId),
+          name: lead.Name,
+          phone: lead.Contact,
+          email: lead.Email || null,
+          source: lead.created_from || null,
+          stage: lead.status || "Open",
+          campaign: lead.campaign_name || null,
+          notes: (lead.notes || []).map(({ activitySource, message, createdAt, updatedAt }) => ({
+            activitySource,
+            message,
+            createdAt,
+            updatedAt,
+          })),
+          checkIn: lead.check_in || null,
+          checkOut: lead.check_out || null,
+          guests: lead.numberOfGuest != null && lead.numberOfGuest !== "" ? String(lead.numberOfGuest) : null,
+        },
+      }),
+      transformResponse: (response) => response?.data,
       invalidatesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
-    // up to 10 lead ids at a time
+    // "I'm interested in services": a request to the Eazotel team (gian-new)
+    requestServices: build.mutation({
+      query: (services) => ({
+        url: "/api/v1/leads/service-requests",
+        method: "POST",
+        body: { services },
+      }),
+      extraOptions: APP,
+    }),
+
+    // up to 100 lead ids at a time
     deleteLeads: build.mutation({
       query: (ids) => ({
-        url: "/eazotel/delete-multiple-contact-queries",
+        url: "/api/v1/leads/enquiries",
         method: "DELETE",
         body: { ids },
       }),
       invalidatesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
     // { hid, leads } - one batch of leads read from a CSV file
@@ -229,6 +263,7 @@ export const {
   useExportLeadsMutation,
   useUpdateLeadMutation,
   useCreateLeadMutation,
+  useRequestServicesMutation,
   useDeleteLeadsMutation,
   useImportLeadsMutation,
   useUploadLeadsImportFileMutation,
