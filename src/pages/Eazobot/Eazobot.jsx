@@ -153,9 +153,6 @@ const Eazobot = () => {
               flow={form.chat_flow}
               kind={bot.kind}
               setQuestion={bot.setQuestion}
-              addQuestion={bot.addQuestion}
-              removeQuestion={bot.removeQuestion}
-              moveQuestion={bot.moveQuestion}
               setOption={bot.setOption}
               addOption={bot.addOption}
               removeOption={bot.removeOption}

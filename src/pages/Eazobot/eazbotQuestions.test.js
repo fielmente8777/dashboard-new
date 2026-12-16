@@ -34,7 +34,7 @@ test("separate check-in and check-out questions are joined for a hotel", () => {
   const dates = fitted.find((q) => q.key === "check-in");
   assert.equal(dates.date_mode, "range");
   assert.equal(dates.active, true);
-  assert.match(dates.question, /check-in and check-out/);
+  assert.equal(dates.question, "When would you like to check in and check out?");
   assert.equal(fitted.length, 3);
 });
 
@@ -55,24 +55,12 @@ test("fitting twice changes nothing more", () => {
   assert.deepEqual(QuestionPresets.fit(once, "stay"), once);
 });
 
-test("added questions are saved under their text; empty ones are dropped", () => {
-  const flow = [
-    ...QuestionPresets.defaults("stay"),
-    { ...QuestionPresets.custom("text"), question: "Any special requests?" },
-    { ...QuestionPresets.custom("text"), question: "Any special requests?" },
-    { ...QuestionPresets.custom("text"), question: "Name" },
-    QuestionPresets.custom("number"),
-  ];
-  const saved = QuestionPresets.forSave(flow);
-  const keys = saved.filter((q) => q.custom).map((q) => q.key);
-  assert.deepEqual(keys, ["Any special requests", "Any special requests (2)", "Name (2)"]);
-  assert.equal(saved.length, 8);
-  // publishing again keeps the same keys
-  assert.deepEqual(QuestionPresets.forSave(saved).map((q) => q.key), saved.map((q) => q.key));
-});
-
-test("a choice question starts with two options", () => {
-  assert.equal(QuestionPresets.custom("select").options.length, 2);
-  assert.equal(QuestionPresets.isBuiltIn({ key: "email" }), true);
-  assert.equal(QuestionPresets.isBuiltIn({ key: "Diet", custom: true }), false);
+test("each date choice has its own question", () => {
+  assert.equal(QuestionPresets.dateQuestion("stay", "range"), "When would you like to check in and check out?");
+  assert.equal(QuestionPresets.dateQuestion("stay", "single"), "When would you like to check in?");
+  assert.equal(QuestionPresets.dateQuestion("restaurant", "single"), "Which date would you like to book a table for?");
+  assert.equal(
+    QuestionPresets.defaults("stay").find((q) => q.key === "check-in").question,
+    "When would you like to check in and check out?",
+  );
 });
