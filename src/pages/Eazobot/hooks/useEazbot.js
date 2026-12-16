@@ -67,26 +67,12 @@ export const useEazbot = () => {
 
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  // --- questions (chat_flow): built-in keys stay; clients add their own ---
+  // --- questions (chat_flow); key and type are fixed by Eazotel ---
   const updateFlow = (update) =>
     setForm((prev) => ({ ...prev, chat_flow: update(prev.chat_flow) }));
 
   const setQuestion = (index, changes) =>
     updateFlow((flow) => flow.map((q, i) => (i === index ? { ...q, ...changes } : q)));
-
-  const addQuestion = (type) => updateFlow((flow) => [...flow, QuestionPresets.custom(type)]);
-
-  const removeQuestion = (index) => updateFlow((flow) => flow.filter((_, i) => i !== index));
-
-  // up (-1) or down (+1) one place
-  const moveQuestion = (index, by) =>
-    updateFlow((flow) => {
-      const to = index + by;
-      if (to < 0 || to >= flow.length) return flow;
-      const next = [...flow];
-      [next[index], next[to]] = [next[to], next[index]];
-      return next;
-    });
 
   const setOptions = (index, update) =>
     updateFlow((flow) =>
@@ -141,9 +127,6 @@ export const useEazbot = () => {
     isReady: Boolean(initial && form) && loadedHid === tenant.hid,
     setField,
     setQuestion,
-    addQuestion,
-    removeQuestion,
-    moveQuestion,
     setOption,
     addOption,
     removeOption,

@@ -105,7 +105,6 @@ export const validateStep = (step, form) => {
 // what the create endpoint expects (the same shape the old page sent)
 export const toPayload = (form) => ({
   ...form,
-  chat_flow: QuestionPresets.forSave(form.chat_flow),
   bot_type: "lead",
   redirection_url: "thankyou",
 });
