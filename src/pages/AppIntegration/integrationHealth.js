@@ -1,3 +1,4 @@
+import { formatMoney as convertedMoney } from "../../utils/currency/CurrencyConverter.js";
 // Health checks for the apps whose own API tells us how they are doing.
 // Each check: { id, label, status: "ok" | "warn" | "error" | "info", detail }.
 // The Integrations list shows the worst one on the card; the app's page
@@ -14,17 +15,8 @@ export const headlineCheck = (checks = []) => {
   return worst === "ok" ? null : checks.find((check) => check.status === worst);
 };
 
-export const formatMoney = (amount, currency = "INR") => {
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount}`;
-  }
-};
+// in the currency picked in the top bar
+export const formatMoney = (amount, currency = "INR") => convertedMoney(amount, { from: currency || "INR", digits: 2 });
 
 export const exotelChecks = (overview) => {
   if (!overview?.connected) return [];

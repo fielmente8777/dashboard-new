@@ -37,6 +37,7 @@ import {
   todayDay,
   todayStats,
 } from "./tapeChartModel";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const RANGES = [
   { value: 7, label: "7 nights" },
@@ -274,6 +275,7 @@ const FrontDesk = () => {
     <PageShell
       title="Front Desk"
       description="Every room and night at a glance. Drag across empty nights to block a room, drag a stay to move it, click a stay for its details."
+      actions={<CurrencySwitcher />}
     >
       {loading && <Skeleton className="h-[32rem] rounded-xl" />}
       {desk.isError && <ErrorState message="Could not load the front desk." onRetry={desk.refetch} />}

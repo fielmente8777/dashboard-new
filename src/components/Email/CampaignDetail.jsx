@@ -19,6 +19,7 @@ import {
   FileText,
   Monitor,
   RefreshCw,
+  Repeat,
   Smartphone,
   TriangleAlert,
   UserPlus,
@@ -49,6 +50,7 @@ import CampaignDeliveryBar from "./CampaignDeliveryBar";
 import CampaignReport from "./CampaignReport";
 import RecipientsTable from "./RecipientsTable";
 import CampaignRunControl from "./CampaignRunControl";
+import { canResend } from "./resendCampaign";
 import MailBody from "./MailBody";
 import { avatarColor, mailFullDate, recipientsSummary, SENDER_VIA, senderNote, sentBy } from "./mailFormat";
 
@@ -607,6 +609,7 @@ function RecipientsPane({ campaignId, initialFilter = "", onOpenPerson, onSendTo
 //   position / total, onPrev / onNext   "3 of 13" and the arrows (optional)
 //   onChanged()                         stopped, started or deleted: refresh the list
 //   onSendTo({ batchId, count, label }) open a new email to the people who opened / clicked
+//   onResend(campaign)                  "Resend" pressed (optional)
 export default function CampaignDetail({
   campaignId,
   onClose,
@@ -618,6 +621,7 @@ export default function CampaignDetail({
   initialTab = "message",
   onTabChange,
   onSendTo,
+  onResend,
 }) {
   const [campaign, setCampaign] = useState(null);
   // the report sits above the email, so only Message / Recipients are tabs ("report" opens on Message)
@@ -686,6 +690,11 @@ export default function CampaignDetail({
         {campaign && (
           <div className="flex items-center gap-1.5 pl-1">
             <CampaignRunControl campaign={campaign} onChanged={refresh} />
+            {onResend && canResend(campaign) && (
+              <Button size="sm" variant="secondary" icon={Repeat} onClick={() => onResend(campaign)} title="Send this email again">
+                Resend
+              </Button>
+            )}
             <CampaignDeleteButton
               campaign={campaign}
               onDeleted={async () => {
