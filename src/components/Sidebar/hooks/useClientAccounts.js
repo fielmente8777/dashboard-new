@@ -92,7 +92,12 @@ export const useClientAccounts = () => {
         if (!after) break;
       }
       if (cancelled) return;
-      all.sort((a, b) => (a.hotelName || "").localeCompare(b.hotelName || ""));
+      // active clients first, then by name
+      all.sort(
+        (a, b) =>
+          Number(b.active !== false) - Number(a.active !== false) ||
+          (a.hotelName || "").localeCompare(b.hotelName || ""),
+      );
       setClients(all);
       setIsOwner(true);
     })().catch(() => {
@@ -120,8 +125,9 @@ export const useClientAccounts = () => {
   const isCurrentClient = (client) =>
     Boolean(accountName) && client?.hotelName === accountName;
 
+  // true once the dashboard has moved to the client's account
   const switchClient = async (client) => {
-    if (switchingTo || isCurrentClient(client)) return;
+    if (switchingTo || isCurrentClient(client)) return false;
     setSwitchingTo(client?.hotelName ?? null);
 
     try {
@@ -146,9 +152,12 @@ export const useClientAccounts = () => {
         // the route loader then loads the client's profile, plan and website
         dispatch(baseApi.util.resetApiState());
         navigate(ROUTES.ROOT);
+        return true;
       }
+      return false;
     } catch {
       // the list stays as it is; they can try again
+      return false;
     } finally {
       setSwitchingTo(null);
     }
