@@ -107,7 +107,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search accounts"
+                placeholder="Name, email, phone, city…"
                 aria-label="Search accounts"
                 className="h-9 w-full rounded-lg bg-white/10 pl-8 pr-3 text-sm text-white outline-none placeholder:text-white/40 focus:ring-1 focus:ring-ternary"
               />
@@ -115,6 +115,11 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
           )}
 
           <div className="max-h-64 space-y-1 overflow-y-auto scrollbar-hidden">
+            {isOwner && search.trim() && clients.length === 0 && (
+              <p className="px-3 py-2 text-xs text-white/50">
+                No account matches "{search.trim()}"
+              </p>
+            )}
             {isOwner &&
               clients.map((client) => {
                 const hotel = Object.values(client?.hotels || {})[0];
@@ -136,6 +141,11 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                       <span className="block truncate text-xs text-white/60">
                         {formatAddress(hotel)}
                       </span>
+                      {search.trim() && client?.hotelEmail && (
+                        <span className="block truncate text-xs text-white/40">
+                          {client.hotelEmail}
+                        </span>
+                      )}
                     </span>
                     {isSwitching ? (
                       <span className="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />
