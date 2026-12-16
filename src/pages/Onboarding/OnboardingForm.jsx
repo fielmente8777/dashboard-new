@@ -9,10 +9,7 @@ import SelectMenu from "../../components/ui/SelectMenu";
 import { PLACES_API_URL } from "../../config/env";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
-import {
-  useCompleteOnboardingMutation,
-  useCreateWebsiteMutation,
-} from "../../redux/api/onboardingApi";
+import { useCreateAccountMutation } from "../../redux/api/onboardingApi";
 import { loadSession } from "../../redux/session";
 import {
   hasBlankProfile,
@@ -152,9 +149,7 @@ const OnboardingForm = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const needsOnboarding = useSelector(selectNeedsOnboarding);
-  const user = useSelector((state) => state.userProfile.user);
-  const [createWebsite] = useCreateWebsiteMutation();
-  const [completeOnboarding] = useCompleteOnboardingMutation();
+  const [createAccount] = useCreateAccountMutation();
 
   const [form, setForm] = useState(loadDraft);
   const [errors, setErrors] = useState({});
@@ -195,29 +190,11 @@ const OnboardingForm = () => {
   };
 
   const finish = async () => {
-    // the profile exists but was saved blank: nexon /createwebsite refuses
-    // an existing profile, so the trial step below fills it in (gian)
-    if (!localStorage.getItem(WEBSITE_CREATED_KEY) && hasBlankProfile(user)) {
-      const [existingHid] = Object.keys(user.Profile.hotels ?? {});
-      localStorage.setItem(WEBSITE_CREATED_KEY, existingHid || "true");
-    }
-
-    if (!localStorage.getItem(WEBSITE_CREATED_KEY)) {
-      setSubmitting("Creating your website...");
-      const website = await createWebsite(form).unwrap();
-      if (!website?.Status) {
-        throw new Error(website?.Message || "Could not create your website.");
-      }
-      localStorage.setItem(WEBSITE_CREATED_KEY, website.hId || "true");
-    }
-
-    setSubmitting("Starting your free trial...");
-    try {
-      await completeOnboarding(form).unwrap();
-    } catch (error) {
-      // 409: the trial already exists, nothing left to do
-      if (error?.status !== 409) throw error;
-    }
+    // one call sets up everything (a blank profile is filled in); a retry
+    // finishes what is missing, so nothing is remembered between attempts
+    setSubmitting("Creating your website and starting your free trial...");
+    const account = await createAccount(form).unwrap();
+    localStorage.setItem(WEBSITE_CREATED_KEY, account?.hid || "true");
 
     setSubmitting("Opening your dashboard...");
     const hid = localStorage.getItem(WEBSITE_CREATED_KEY);
