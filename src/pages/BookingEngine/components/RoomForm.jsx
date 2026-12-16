@@ -12,6 +12,7 @@ import PhotoManager from "../rooms/PhotoManager";
 import PhotoViewer from "../rooms/PhotoViewer";
 import { MAX_PHOTOS, isUploadingPhotos, readyPhotoUrls, toPhotoItems } from "../rooms/photoItems";
 import AmenityPicker from "./AmenityPicker";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const PREVIEW_AMENITIES = 6;
 
@@ -129,7 +130,7 @@ const RoomPreview = ({ form, roomType, amenities, coverUrl, imageCount }) => {
         )}
 
         <p className="border-t border-app-border! pt-3 text-lg font-semibold text-app-text">
-          ₹{price.toLocaleString("en-IN")}
+          {formatMoney(price)}
           <span className="text-xs font-normal text-app-text-muted"> / night</span>
         </p>
       </div>
@@ -338,8 +339,8 @@ const RoomForm = ({ hid, room = null, takenSlots = [], onDone, onCancel }) => {
           </div>
           {room?.weekendPricing?.enabled && (
             <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-app-text-muted">
-              Weekend pricing is on for this room in the calendar: weekdays ₹{Number(room.weekendPricing.weekday ?? 0).toLocaleString("en-IN")},
-              weekends ₹{Number(room.weekendPricing.weekend ?? 0).toLocaleString("en-IN")}. Those are what guests pay.
+              Weekend pricing is on for this room in the calendar: weekdays {formatMoney(Number(room.weekendPricing.weekday ?? 0))},
+              weekends {formatMoney(Number(room.weekendPricing.weekend ?? 0))}. Those are what guests pay.
             </p>
           )}
         </Card>

@@ -16,6 +16,7 @@ import { selectHid } from "../../redux/slice/UserSlice";
 import RateGrid from "./components/RateGrid";
 import Icon from "../../components/ui/Icon";
 import DatePicker from "../../components/ui/DatePicker";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const VIEWS = {
   inventory: { label: "Inventory", unit: "Rooms available" },
@@ -112,6 +113,7 @@ const RoomsAndInventory = () => {
       description="Set how many rooms are available and what they cost, day by day."
       actions={
         <>
+          <CurrencySwitcher />
           {editCount > 0 && (
             <Button
               variant="ghost"

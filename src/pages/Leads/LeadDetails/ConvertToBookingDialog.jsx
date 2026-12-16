@@ -26,6 +26,7 @@ import {
 } from "../../../redux/api/bookingApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { Counter } from "../components/formParts";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 // CGST and SGST, each on the room charge
@@ -48,8 +49,7 @@ const PAYMENT_MODES = [
   { label: "Other", value: "Other" },
 ];
 
-const formatAmount = (amount) =>
-  `₹${Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const formatAmount = (amount) => formatMoney(Number(amount), { digits: 2 });
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 

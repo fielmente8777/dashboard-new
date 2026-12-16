@@ -16,6 +16,7 @@ import { useGetTeamUsersQuery } from "../../../redux/api/callsApi";
 import { formatRange } from "../../../utils/datePresets";
 import { BookingReport } from "../bookingReport";
 import { getStayStatus } from "../constants";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const DATE_BY = [
   { value: "booked", label: "Booked on" },
@@ -37,7 +38,8 @@ const SOURCE_LABELS = Object.fromEntries(Sources.map((s) => [s.value, s.label]))
 
 const EMPTY_FILTERS = { from: "", to: "", dateBy: "booked", payment: [], via: [] };
 
-const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+// on screen: the currency picked in the top bar (the Excel file stays in rupees)
+const rupees = (n) => formatMoney(Number(n || 0), { digits: 0 });
 const count = (n) => Number(n || 0).toLocaleString("en-IN");
 
 const Stat = ({ label, value, caption }) => (

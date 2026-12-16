@@ -24,6 +24,7 @@ const IN_PROGRESS = new Set(["sending", "stopping", "scheduled"]);
 //   onCount(n)                     how many there are, for a tab badge
 //   empty                          shown when there are none yet
 //   onSendTo({ batchId, count, label })  new email to a campaign's openers / clickers
+//   onResend({ batchId, count, label, draft, keptAttachments, resendOf })  "Resend" a sent email
 export default function SentEmailsPanel({
   filter,
   reloadSignal = 0,
@@ -35,6 +36,7 @@ export default function SentEmailsPanel({
   // false where the page shows its own numbers (Email marketing → Performance)
   showStats = true,
   onSendTo,
+  onResend,
 }) {
   const [all, setAll] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -169,6 +171,7 @@ export default function SentEmailsPanel({
         selectedId={openId}
         onSelect={(id) => onOpenChange?.(id)}
         onSendTo={onSendTo}
+        onResend={onResend}
       />
     </div>
   );
