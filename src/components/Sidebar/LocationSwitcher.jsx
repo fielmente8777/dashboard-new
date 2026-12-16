@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
+import { Check, CheckCircle2, ChevronsUpDown, PauseCircle, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useToast } from "../../context/ToastContext";
@@ -15,6 +15,8 @@ const optionClassName =
 
 const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const [isOpen, setIsOpen] = useState(false);
+  // all | active | inactive
+  const [statusFilter, setStatusFilter] = useState("all");
   const { showToast } = useToast();
   const { authUser, loading } = useSelector((state) => state.userProfile);
   const { hid, locations, currentLocation, switchLocation } =
@@ -38,6 +40,25 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const initial = (currentLocation?.local || accountName || "?")
     .charAt(0)
     .toUpperCase();
+
+  const isActive = (client) => client?.active !== false;
+  const activeCount = clients.filter(isActive).length;
+  const shownClients = clients.filter((client) =>
+    statusFilter === "all" ? true : statusFilter === "active" ? isActive(client) : !isActive(client),
+  );
+  const filters = [
+    { value: "all", label: "All", count: clients.length },
+    { value: "active", label: "Active", count: activeCount },
+    { value: "inactive", label: "Inactive", count: clients.length - activeCount },
+  ];
+
+  // close the list once the dashboard has moved to the other account
+  const handleSwitch = async (client) => {
+    if (await switchClient(client)) {
+      setIsOpen(false);
+      setStatusFilter("all");
+    }
+  };
 
   const handleSelect = (location) => {
     switchLocation(location.hid);
@@ -114,14 +135,38 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
             </div>
           )}
 
+          {isOwner && clients.length > 0 && (
+            <div className="mb-1 flex gap-1" role="group" aria-label="Show clients">
+              {filters.map(({ value, label, count }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
+                    statusFilter === value ? "bg-white/15 text-white" : "text-white/55 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {value === "active" && <span className="size-1.5 rounded-full bg-emerald-400" />}
+                  {value === "inactive" && <span className="size-1.5 rounded-full bg-rose-400" />}
+                  {label}
+                  <span className="tabular-nums text-white/45">{count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="max-h-64 space-y-1 overflow-y-auto scrollbar-hidden">
-            {isOwner && search.trim() && clients.length === 0 && (
+            {isOwner && (search.trim() || statusFilter !== "all") && shownClients.length === 0 && (
               <p className="px-3 py-2 text-xs text-white/50">
-                No account matches "{search.trim()}"
+                {search.trim()
+                  ? `No ${statusFilter === "all" ? "" : `${statusFilter} `}account matches "${search.trim()}"`
+                  : `No ${statusFilter} accounts`}
               </p>
             )}
             {isOwner &&
-              clients.map((client) => {
+              shownClients.map((client) => {
+                const active = isActive(client);
                 const hotel = Object.values(client?.hotels || {})[0];
                 const isCurrent = isCurrentClient(client);
                 const isSwitching = switchingTo === client?.hotelName;
@@ -130,13 +175,25 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                   <button
                     key={client?.ndid || client?.hotelName}
                     type="button"
-                    onClick={() => switchClient(client)}
+                    onClick={() => handleSwitch(client)}
+                    title={active ? "Active: services running" : "Inactive: paused or subscription ended"}
                     disabled={Boolean(switchingTo)}
                     className={`${optionClassName} ${isCurrent ? "bg-white/10" : "hover:bg-white/10"} ${switchingTo && !isSwitching ? "opacity-50" : ""}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-white">
-                        {client?.hotelName}
+                      <span className="flex items-center gap-1.5">
+                        <span className={`truncate text-sm font-medium ${active ? "text-white" : "text-white/55"}`}>
+                          {client?.hotelName}
+                        </span>
+                        {active ? (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-400/15 px-1.5 py-px text-[10px] font-medium text-emerald-300">
+                            <CheckCircle2 size={10} aria-hidden /> Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-400/15 px-1.5 py-px text-[10px] font-medium text-rose-300">
+                            <PauseCircle size={10} aria-hidden /> Inactive
+                          </span>
+                        )}
                       </span>
                       <span className="block truncate text-xs text-white/60">
                         {formatAddress(hotel)}
