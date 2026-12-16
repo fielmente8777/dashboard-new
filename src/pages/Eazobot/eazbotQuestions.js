@@ -1,8 +1,7 @@
 // The questions a bot asks (chat_flow), set by the kind of business.
 //
 // The chat widget turns these keys into the lead: name, email, phone,
-// check-in, check-out and "number of guest". Any other key is a question the
-// client added; its answer goes into the lead's message as "question: answer".
+// check-in, check-out and "number of guest".
 //
 // Dates: a hotel asks for check-in and check-out in one calendar (the
 // "check-in" question with date_mode "range"); a restaurant asks for one date
@@ -11,37 +10,37 @@
 export const CHECK_IN = "check-in";
 export const CHECK_OUT = "check-out";
 export const GUESTS = "number of guest";
-const BUILT_IN_KEYS = ["name", "email", "phone", CHECK_IN, CHECK_OUT, GUESTS];
-
-// the answer types a client can pick for a question they add
-export const CUSTOM_TYPES = [
-  { value: "text", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "email", label: "Email" },
-  { value: "date", label: "Date" },
-  { value: "select", label: "Choice list" },
-];
 
 const isShown = (item) => item?.active ?? true;
 
 const options = (values) => values.map((value) => ({ label: value, value, active: true }));
 
-// texts per kind of business; name, email and phone are the same for all
+// texts per kind of business; name, email and phone are the same for all.
+// `dates` is the date question for each choice: one calendar (range) or one date.
 const KINDS = {
   stay: {
-    dates: "When would you like to stay? Please pick your check-in and check-out dates.",
+    dates: {
+      range: "When would you like to check in and check out?",
+      single: "When would you like to check in?",
+    },
     dateMode: "range",
     guests: "How many guests will be staying?",
     guestOptions: ["1", "2", "3", "4", "5+"],
   },
   travel: {
-    dates: "When are you planning to travel? Please pick your start and end dates.",
+    dates: {
+      range: "When would you like to start and end your trip?",
+      single: "When would you like to travel?",
+    },
     dateMode: "range",
     guests: "How many people are travelling?",
     guestOptions: ["1", "2", "3", "4", "5+"],
   },
   restaurant: {
-    dates: "Which date would you like to book a table for?",
+    dates: {
+      range: "Which dates would you like to book for?",
+      single: "Which date would you like to book a table for?",
+    },
     dateMode: "single",
     guests: "How many people will be joining?",
     guestOptions: ["1", "2", "3", "4", "5", "6+"],
@@ -63,6 +62,12 @@ export class QuestionPresets {
     return "stay";
   }
 
+  // the date question's text for a choice ("range" or "single")
+  static dateQuestion(kind, mode) {
+    const k = KINDS[kind] || KINDS.stay;
+    return k.dates[mode] || k.dates.range;
+  }
+
   // a new bot's questions
   static defaults(kind) {
     const k = KINDS[kind] || KINDS.stay;
@@ -70,7 +75,13 @@ export class QuestionPresets {
       { key: "name", question: "May I know your name?", type: "text", active: true },
       { key: "phone", question: "What's your phone number?", type: "number", active: true },
       { key: "email", question: "What's your email address?", type: "email", active: true },
-      { key: CHECK_IN, question: k.dates, type: "date", date_mode: k.dateMode, active: true },
+      {
+        key: CHECK_IN,
+        question: k.dates[k.dateMode],
+        type: "date",
+        date_mode: k.dateMode,
+        active: true,
+      },
       { key: GUESTS, question: k.guests, type: "select", active: true, options: options(k.guestOptions) },
     ];
   }
@@ -93,40 +104,8 @@ export class QuestionPresets {
       ...checkIn,
       date_mode: "range",
       active: isShown(checkIn) || isShown(checkOut),
-      question: checkOut && OLD_DATE_TEXT.test(checkIn.question || "") ? k.dates : checkIn.question,
+      question: checkOut && OLD_DATE_TEXT.test(checkIn.question || "") ? k.dates.range : checkIn.question,
     };
     return flow.filter((q) => q !== checkOut).map((q) => (q === checkIn ? joined : q));
-  }
-
-  static isBuiltIn(question) {
-    return BUILT_IN_KEYS.includes(question.key) && !question.custom;
-  }
-
-  // a question the client adds; its key is set from its text on publish
-  static custom(type) {
-    const question = { key: `custom-${Date.now()}`, question: "", type, active: true, custom: true };
-    if (type === "select") question.options = options(["Option 1", "Option 2"]);
-    return question;
-  }
-
-  // On publish, a custom question's key becomes its text ("Any special
-  // requests?" -> "Any special requests"), so the lead reads well. Keys stay
-  // unique and never take a built-in key. Empty questions are dropped.
-  static forSave(flow) {
-    const used = new Set(flow.filter((q) => !q.custom).map((q) => q.key));
-    return flow
-      .filter((q) => !q.custom || String(q.question || "").trim())
-      .map((q) => {
-        if (!q.custom) return q;
-        const base =
-          String(q.question).trim().replace(/[?!.:]+$/, "").replace(/\s+/g, " ").slice(0, 50) ||
-          "Question";
-        let key = base;
-        for (let n = 2; used.has(key) || BUILT_IN_KEYS.includes(key.toLowerCase()); n += 1) {
-          key = `${base} (${n})`;
-        }
-        used.add(key);
-        return { ...q, key };
-      });
   }
 }
