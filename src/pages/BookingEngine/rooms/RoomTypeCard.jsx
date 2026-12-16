@@ -3,8 +3,9 @@ import { useState } from "react";
 import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
 import { roomTypeLabel } from "../constants";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
-const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+const money = (n) => formatMoney(Number(n || 0));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // "18 Jul 2025, 1:06 pm" in the browser's time
 const when = (iso) =>
