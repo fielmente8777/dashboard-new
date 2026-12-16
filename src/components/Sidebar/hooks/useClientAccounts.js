@@ -14,6 +14,35 @@ const authHeaders = () => ({
   Authorization: `Bearer ${getToken()}`,
 });
 
+const SEARCH_FIELDS = [
+  "hotelName",
+  "hotelEmail",
+  "marketingEmail",
+  "email",
+  "Email",
+  "hotelPhone",
+  "phone",
+  "domain",
+  "ndid",
+  "uId",
+];
+const PROPERTY_FIELDS = ["local", "name", "city", "state", "country", "pinCode"];
+
+/** Everything about one client that the search box can match, lowercased. */
+export const clientSearchText = (client) => {
+  const properties = Object.entries(client?.hotels || {}).flatMap(
+    ([hid, hotel]) => [hid, ...PROPERTY_FIELDS.map((field) => hotel?.[field])],
+  );
+  const values = [...SEARCH_FIELDS.map((field) => client?.[field]), ...properties]
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .map(String);
+  // phone numbers also match without spaces, dashes or the plus
+  const phones = [client?.hotelPhone, client?.phone]
+    .filter(Boolean)
+    .map((phone) => String(phone).replace(/[^\d]/g, ""));
+  return [...values, ...phones].join(" ").toLowerCase();
+};
+
 // Owner accounts only: the list of client accounts and switching into one.
 export const useClientAccounts = () => {
   const dispatch = useDispatch();
@@ -40,22 +69,15 @@ export const useClientAccounts = () => {
       .catch(() => setClients([]));
   }, [isOwner]);
 
+  // every word typed must appear somewhere: name, emails, phone, website, ndid,
+  // or any property's name and place ("radiance gmail" finds it too)
   const filteredClients = useMemo(() => {
-    if (!debouncedSearch) return clients;
+    const words = debouncedSearch.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return clients;
 
     return clients.filter((client) => {
-      const hotel = Object.values(client?.hotels || {})[0];
-      return [
-        client?.hotelName,
-        hotel?.name,
-        hotel?.city,
-        hotel?.state,
-        hotel?.country,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(debouncedSearch);
+      const haystack = clientSearchText(client);
+      return words.every((word) => haystack.includes(word));
     });
   }, [clients, debouncedSearch]);
 
