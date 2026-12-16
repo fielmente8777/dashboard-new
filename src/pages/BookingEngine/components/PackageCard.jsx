@@ -1,5 +1,6 @@
 import Badge from "../../../components/ui/Badge";
 import MediaCard from "../../../components/ui/MediaCard";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 // `status`: { label, tone } shown as a badge under the title (optional).
 const PackageCard = ({
@@ -25,7 +26,7 @@ const PackageCard = ({
       </p>
     )}
     <p className="mt-auto pt-2 text-base font-semibold text-app-text">
-      ₹{Number(price || 0).toLocaleString("en-IN")}
+      {formatMoney(Number(price || 0))}
     </p>
   </MediaCard>
 );

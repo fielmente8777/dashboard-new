@@ -12,6 +12,7 @@ import {
   Newspaper,
   Paperclip,
   Pause,
+  Repeat,
   Send,
   TriangleAlert,
   User,
@@ -21,6 +22,7 @@ import { formatNumber, percent } from "../../pages/EmailMarketing/emailUtils.js"
 import Button from "../ui/Button";
 import CampaignDeleteButton from "./CampaignDeleteButton";
 import CampaignRunControl from "./CampaignRunControl";
+import { canResend } from "./resendCampaign";
 import { recipientsSummary, sentWhen } from "./mailFormat";
 
 // newsletters are campaigns named "Newsletter: …" (pages/Newsletter)
@@ -119,6 +121,8 @@ export default function SentMailList({
   onToggle,
   onToggleAll,
   onBadAddresses,
+  // "Resend" on each finished email (optional)
+  onResend,
   now = Date.now(),
 }) {
   const deletable = campaigns.filter(canDelete);
@@ -255,6 +259,21 @@ export default function SentMailList({
                             <Paperclip className="size-3.5" />
                             {c.attachments.length} file{c.attachments.length === 1 ? "" : "s"}
                           </span>
+                        )}
+                        {onResend && canResend(c) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onResend(c);
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            title="Send this email again"
+                            className="inline-flex items-center gap-1 rounded-md border border-app-border! px-1.5 py-0.5 font-medium text-app-text hover:bg-app-surface-secondary"
+                          >
+                            <Repeat className="size-3.5" />
+                            Resend
+                          </button>
                         )}
                       </p>
                       {failed > 0 && (

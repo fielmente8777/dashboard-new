@@ -1,11 +1,13 @@
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 // The "Compare plans" table, made from the catalogue (gian-new /billing/account → catalogue), so
-// it always says what the server charges. Pure (no imports), so `npm run test:billing` runs it.
+// it always says what the server charges. No React imports, so `npm run test:billing` runs it.
 //   plans    - [{ code, name, price, isCustom, includedApps, limits, support, extraUserPrice, frontDeskUserPrice }]
 //   apps     - the active apps [{ code, name, price, sortOrder }]
 //   settings - { seatPrice, frontDeskSeatPrice }
 // Each row: { label, cells: [text per plan], tone: [null | "included" per plan], bold? }
 
-const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+// rupees, or "≈ 5,10 €" when another currency is picked in the top bar (charged in rupees)
+const inr = (n) => formatMoney(Number(n || 0), { approx: true });
 const SUPPORT = { none: "Community", standard: "Email", premium: "Priority", enterprise: "Dedicated account manager" };
 const custom = (plan) => plan.isCustom && !(plan.price > 0);
 

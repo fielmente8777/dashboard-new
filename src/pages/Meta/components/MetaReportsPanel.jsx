@@ -16,14 +16,10 @@ import {
 } from "../../../redux/api/metaReportApi";
 import CreateReportButton from "./CreateReportButton";
 import MetaReportSettings from "./MetaReportSettings";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
-const inr = (value, currency = "INR") => {
-  try {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(value || 0);
-  } catch {
-    return `${currency} ${Math.round(value || 0)}`;
-  }
-};
+// in the ad account's currency, shown in the one picked in the top bar
+const inr = (value, currency = "INR") => formatMoney(value || 0, { from: currency || "INR", digits: 0 });
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
 const when = (date) =>
   new Date(date).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

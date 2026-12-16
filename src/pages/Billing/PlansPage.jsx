@@ -21,6 +21,8 @@ import PlanComparison from "./components/PlanComparison";
 import UserSeats from "./components/UserSeats";
 import { day, PHASE_LABELS, PHASE_TONES, purchasable, userPrices } from "./billingText";
 import { usePlanCheckout } from "./usePlanCheckout";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
+import { useCurrency } from "../../hooks/useCurrency";
 
 // Upgrade and renew, inside the dashboard (the lock screen never covers this page), as two modes:
 //   renew   - only the plan the hotel is on, with its add-ons and users ticked; more can be added
@@ -36,6 +38,7 @@ import { usePlanCheckout } from "./usePlanCheckout";
 // stuck to the bottom, the order summary beside the plans from about 900px of page width. The plans
 // column is its own container too, so its grids follow the column's width, not the page's.
 export default function PlansPage() {
+  const { code: currencyCode } = useCurrency();
   const account = useGetBillingAccountQuery();
   const [params] = useSearchParams();
   const [quotePlan] = useQuotePlanMutation();
@@ -200,14 +203,22 @@ export default function PlansPage() {
         <CurrentPlan data={data} />
       )}
 
-      <header className="mt-6">
-        <h1 className="text-2xl font-bold tracking-tight text-app-text @2xl:text-3xl">
-          {!currentPlan ? "Choose your plan" : renewing ? `Renew your ${currentPlan.name} plan` : "Upgrade or change your plan"}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-app-text-muted">
-          Pay for your property, then for the people who use Eazotel. Every plan includes your hotel website, CMS, SEO tools,
-          front desk and payment gateway.
-        </p>
+      <header className="mt-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-app-text @2xl:text-3xl">
+            {!currentPlan ? "Choose your plan" : renewing ? `Renew your ${currentPlan.name} plan` : "Upgrade or change your plan"}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-app-text-muted">
+            Pay for your property, then for the people who use Eazotel. Every plan includes your hotel website, CMS, SEO tools,
+            front desk and payment gateway.
+          </p>
+          {currencyCode !== "INR" && (
+            <p className="mt-1 text-xs text-app-text-muted">
+              Prices are shown in {currencyCode} at today&apos;s rate; you are charged in Indian rupees (₹).
+            </p>
+          )}
+        </div>
+        <CurrencySwitcher />
       </header>
 
       {data.catalogue.offers.length > 0 && (

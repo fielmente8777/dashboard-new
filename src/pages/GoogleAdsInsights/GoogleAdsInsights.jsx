@@ -23,6 +23,7 @@ import PerformanceChart from "./components/PerformanceChart";
 import { ALL, formatDate, hasMetrics, timeAgo } from "./googleAdsUtils";
 import { useAdsManage } from "./hooks/useAdsManage";
 import { useGoogleAds } from "./hooks/useGoogleAds";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const TITLE = "Google Ads";
 const DESCRIPTION = "Spend, clicks and conversions from your Google Ads campaigns.";
@@ -253,6 +254,7 @@ const GoogleAdsInsights = () => {
       actions={
         <>
           <DateRangePicker value={ads.range} onChange={ads.setRange} />
+          <CurrencySwitcher />
           {!noAccounts && syncButton()}
           {!noAccounts && <ServiceReportButton part="googleAds" />}
           {manage.canManage && (

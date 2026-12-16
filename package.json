@@ -16,7 +16,9 @@
     "test:session": "node --test \"src/utils/session.test.js\"",
     "test:billing": "node --test \"src/pages/Billing/*.test.js\"",
     "test:team-members": "node --test \"src/utils/teamMembers.test.js\" \"src/pages/UserMgmt/seatRules.test.js\"",
-    "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\""
+    "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\"",
+    "test:currency": "node --test \"src/utils/currency/*.test.js\"",
+    "test:email-resend": "node --test \"src/components/Email/resendCampaign.test.js\""
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",

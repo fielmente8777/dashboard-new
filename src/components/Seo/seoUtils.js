@@ -1,9 +1,10 @@
 import { getApiErrorMessage } from "../../redux/api/baseApi";
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 
 // Helpers shared by the Local SEO and Website SEO pages.
 
 export const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString());
-export const fmtCurrency = (n) => (n == null ? "—" : `₹${Number(n).toFixed(2)}`);
+export const fmtCurrency = (n) => (n == null ? "—" : formatMoney(Number(n), { digits: 2, minDigits: 2 }));
 export const fmtRank = (n) => (n == null ? "—" : `#${Number(n).toFixed(1).replace(/\.0$/, "")}`);
 
 export const formatDate = (date, options = { day: "numeric", month: "short" }) =>
