@@ -39,10 +39,10 @@ const SECTIONS = [
     description: "Holiday packages promoted in your ads.",
   },
   {
-    page: PAGES.BOOKING_CUSTOMIZATION,
+    page: PAGES.BOOKING_ENGINE_SETTINGS,
     icon: Palette,
-    title: "Customization",
-    description: "Colours of the booking engine your guests see.",
+    title: "Engine settings & look",
+    description: "Brand colour, logo, banner, check-in times and policies guests see.",
   },
   {
     page: PAGES.RESERVATION_DESK,

@@ -1,45 +1,32 @@
-import { getToken } from "../../utils/session";
 import { baseApi } from "./baseApi";
 
-// these endpoints read the token from the body, not the header
-const BODY_TOKEN = { skipAuth: true };
-
-const SEARCH = {
-  order: { url: "/razorpay/v1/filtered/orders", idKey: "orderid" },
-  payment: { url: "/razorpay/v1/filtered/payments", idKey: "payid" },
-};
+// The hotel's Razorpay payments, read on gian-new (/api/v1/booking-desk/payments) with the keys
+// saved in the booking engine settings; the secret never reaches the browser.
+const APP = { service: "app" };
 
 export const paymentApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    // One page of Razorpay payments. `hid` is part of the argument so each
-    // hotel location gets its own cached list.
+    // One page of Razorpay payments (raw Razorpay items). `hid` is part of the argument so each
+    // hotel location gets its own cached list. Empty when no keys are saved.
     getPayments: build.query({
       query: ({ hid, skip }) => ({
-        url: "/razorpay/v1/payments",
-        method: "POST",
-        body: { token: getToken(), hId: String(hid), skip: String(skip) },
+        url: "/api/v1/booking-desk/payments",
+        params: { hid, skip, count: 10 },
       }),
-      transformResponse: (response) =>
-        response?.status ? response.Details?.items || [] : [],
-      extraOptions: BODY_TOKEN,
+      transformResponse: (response) => response?.data ?? [],
+      extraOptions: APP,
     }),
 
-    // Looks up one payment. type: "order" | "payment"
+    // One payment (pay_…) or order (order_…). type: "order" | "payment" (the id says which)
     findPayment: build.query({
-      query: ({ hid, type, id }) => ({
-        url: SEARCH[type].url,
-        method: "POST",
-        body: { token: getToken(), hId: String(hid), [SEARCH[type].idKey]: id },
+      query: ({ hid, id }) => ({
+        url: `/api/v1/booking-desk/payments/${encodeURIComponent(id)}`,
+        params: { hid },
       }),
-      transformResponse: (response) =>
-        response?.status && response.Details ? [response.Details] : [],
-      extraOptions: BODY_TOKEN,
+      transformResponse: (response) => (response?.data ? [response.data] : []),
+      extraOptions: APP,
     }),
-
   }),
 });
 
-export const {
-  useGetPaymentsQuery,
-  useFindPaymentQuery,
-} = paymentApi;
+export const { useGetPaymentsQuery, useFindPaymentQuery } = paymentApi;
