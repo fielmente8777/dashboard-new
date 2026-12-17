@@ -122,9 +122,11 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // { client_id, client_secret } -> { Status, Message }
+    // { hid, clientId, clientSecret } -> { app: "otpless", connected, hid } (was nexon /otp/connect)
     connectOtpLess: build.mutation({
-      query: (body) => ({ url: "/otp/connect", method: "POST", body }),
+      query: (body) => ({ url: "/api/v1/integrations/otpless", method: "POST", body }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
     // Google Analytics: hid -> { connected, email, propertyId }
