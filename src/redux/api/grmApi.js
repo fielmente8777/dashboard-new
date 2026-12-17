@@ -21,6 +21,15 @@ export const grmApi = baseApi.injectEndpoints({
       extraOptions: { service: "app" },
     }),
 
+    // { hid, page } - guests' reviews at the end of their stay, newest first:
+    // { items: [{ bookingId, roomNumber, guestName, guestPhoneNumber, rating 1-5, comment, suggestion, updatedAt }],
+    //   total, average, page, limit }
+    getGuestFeedback: build.query({
+      query: ({ hid, page = 1 }) => ({ url: "/api/v1/grm/feedback", params: { hid, page, limit: 20 } }),
+      transformResponse: (response) => ({ items: response?.data || [], ...(response?.meta || {}) }),
+      extraOptions: { service: "app" },
+    }),
+
     // { hid, requestId, status } - status is one of REQUEST_STATUSES in pages/Grm/constants
     updateRequestStatus: build.mutation({
       query: ({ hid, requestId, status }) => ({
@@ -37,4 +46,5 @@ export const {
   useGetGuestRequestsQuery,
   useGetEmergencyRequestsQuery,
   useUpdateRequestStatusMutation,
+  useGetGuestFeedbackQuery,
 } = grmApi;

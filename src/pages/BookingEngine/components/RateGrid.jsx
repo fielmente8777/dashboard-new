@@ -7,7 +7,8 @@ const isWeekend = (value) => [0, 6].includes(toDate(value).getDay());
 // One editable number per room type and day.
 //   values: { [roomTypeId]: { [date]: value } }  what is saved
 //   edits:  same shape, only the cells changed and not saved yet
-const RateGrid = ({ values, edits, dates, today, unit, onChange }) => (
+//   names:  { [roomTypeId]: the hotel's room name }; max: { [roomTypeId]: highest value } (inventory)
+const RateGrid = ({ values, names, max, edits, dates, today, unit, onChange }) => (
   <div className="overflow-x-auto rounded-xl border border-app-border!">
     <table className="w-full min-w-max border-collapse text-sm">
       <thead>
@@ -49,7 +50,7 @@ const RateGrid = ({ values, edits, dates, today, unit, onChange }) => (
           <tr key={roomId} className="border-t border-app-border!">
             <th className="sticky left-0 z-10 bg-app-surface px-4 py-3 text-left">
               <span className="block font-semibold text-app-text">
-                {getRoomTypeName(roomId)}
+                {names?.[roomId] || getRoomTypeName(roomId)}
               </span>
               <span className="text-xs font-normal text-app-text-muted">
                 {unit}
@@ -67,8 +68,10 @@ const RateGrid = ({ values, edits, dates, today, unit, onChange }) => (
                   <input
                     type="number"
                     min="0"
+                    max={max?.[roomId]}
+                    step="1"
                     inputMode="numeric"
-                    aria-label={`${getRoomTypeName(roomId)} on ${date}`}
+                    aria-label={`${names?.[roomId] || getRoomTypeName(roomId)} on ${date}`}
                     value={isEdited ? edited : (values[roomId][date] ?? "")}
                     onChange={(e) => onChange(roomId, date, e.target.value)}
                     className={`w-full rounded-lg border bg-app-surface px-2 py-1.5 text-center tabular-nums text-app-text outline-none transition focus:ring-1 focus:ring-blue-500 ${
