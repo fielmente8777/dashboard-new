@@ -22,7 +22,7 @@ const localDesk = (request, api, extraOptions) => {
 const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
 
 // Every request goes through here. Per endpoint, `extraOptions` can set:
-//   service  - which backend to call: "core" (default) | "node" | "salesAgent" | "grm"
+//   service  - which backend to call: "core" (default) | "node" | "salesAgent" | "app"
 //   skipAuth - true for public endpoints (login, forgot password, ...)
 const baseQuery = async (args, api, extraOptions = {}) => {
   const { service = "core", skipAuth = false } = extraOptions;
