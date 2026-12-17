@@ -3,7 +3,7 @@ import { baseApi } from "./baseApi";
 const NODE = { service: "node" };
 const APP = { service: "app" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead", "LeadWebhooks"] });
 
 // "a" | ["a", "b"] | "" -> "a" | "a,b" | undefined
 const toListParam = (value) => {
@@ -250,6 +250,26 @@ syncMetaLeads: build.mutation({
   extraOptions: NODE,
 }),
 
+    // hid -> { google|wordpress|webflow: { usedOld, movedAt } }: whether the old gian webhook brought
+    // this account leads, and whether the hotel said it moved to the new link (Settings → Lead webhooks)
+    getLeadWebhookStatus: build.query({
+      query: (hid) => ({ url: "/api/v1/leads/webhooks", params: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      providesTags: ["LeadWebhooks"],
+      extraOptions: APP,
+    }),
+    // { hid, kind, moved } -> the new status
+    setLeadWebhookMoved: build.mutation({
+      query: ({ hid, kind, moved }) => ({ url: `/api/v1/leads/webhooks/${kind}`, method: "PUT", body: { hid: String(hid), moved } }),
+      transformResponse: (response) => response?.data ?? null,
+      onQueryStarted: (arg, { dispatch, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data }) => data && dispatch(leadsApi.util.upsertQueryData("getLeadWebhookStatus", arg.hid, data)),
+          () => {},
+        ),
+      extraOptions: APP,
+    }),
+
   }),
 });
 
@@ -269,4 +289,6 @@ export const {
   useUploadLeadsImportFileMutation,
   usePreviewLeadsImportMutation,
   useSyncMetaLeadsMutation,
+  useGetLeadWebhookStatusQuery,
+  useSetLeadWebhookMovedMutation,
 } = leadsApi;
