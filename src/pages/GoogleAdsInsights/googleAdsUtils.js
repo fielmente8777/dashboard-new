@@ -4,6 +4,7 @@ import {
   presetRange,
   toISODate,
 } from "../../utils/datePresets";
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 
 export const ALL = "all";
 
@@ -15,9 +16,9 @@ const compact = new Intl.NumberFormat("en-IN", {
 
 export const formatNumber = (n) => nf.format(Math.round(n || 0));
 export const formatCompact = (n) => compact.format(n || 0);
-export const formatCurrency = (n) =>
-  `₹${nf.format(Number((n || 0).toFixed(2)))}`;
-export const formatCurrencyCompact = (n) => `₹${compact.format(n || 0)}`;
+// rupees, or the currency picked in the top bar
+export const formatCurrency = (n) => formatMoney(Number(n) || 0, { digits: 2 });
+export const formatCurrencyCompact = (n) => formatMoney(Number(n) || 0, { compact: true });
 export const formatPercent = (n) => `${((n || 0) * 100).toFixed(2)}%`;
 export const formatRoas = (n) => `${(n || 0).toFixed(2)}×`;
 

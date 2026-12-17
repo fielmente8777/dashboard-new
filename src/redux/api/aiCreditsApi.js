@@ -65,6 +65,24 @@ export const aiCreditsApi = baseApi
         extraOptions: NODE,
       }),
 
+      // { totals: { credits, totalTokens }, items: [{ group, credits, totalTokens, requests, chats, byChat, lastUsedAt }] }
+      // params: { from, to }. One combined row per app (WhatsApp, Instagram, ...).
+      getAiUsageBreakdown: build.query({
+        query: (params) => ({ url: `${BASE}/usage/breakdown`, params: clean(params) }),
+        transformResponse: result,
+        providesTags: ["AiWallet"],
+        extraOptions: NODE,
+      }),
+
+      // { items: [{ chatId, name, contact, credits, totalTokens, requests, lastUsedAt }], pagination }
+      // params: { group, from, to, page, limit }. The chats of one app that used credits.
+      getAiUsageChats: build.query({
+        query: (params) => ({ url: `${BASE}/usage/chats`, params: clean(params) }),
+        transformResponse: result,
+        providesTags: ["AiWallet"],
+        extraOptions: NODE,
+      }),
+
       // packageId -> { orderId, amount (paise), currency, keyId, credits, packageName }
       createAiRecharge: build.mutation({
         query: (packageId) => ({ url: `${BASE}/recharge`, method: "POST", body: { packageId } }),
@@ -208,6 +226,8 @@ export const {
   useGetAiStatusQuery,
   useGetAiTransactionsQuery,
   useGetAiUsageQuery,
+  useGetAiUsageBreakdownQuery,
+  useGetAiUsageChatsQuery,
   useCreateAiRechargeMutation,
   useVerifyAiRechargeMutation,
   useGetAdminAiOverviewQuery,

@@ -33,6 +33,7 @@ import {
   Newspaper,
   Package,
   Palette,
+  SlidersHorizontal,
   PenLine,
   PhoneCall,
   ReceiptText,
@@ -56,8 +57,8 @@ const sub = (icon) => createElement(icon, { size: 15, strokeWidth: 1.75 });
 const brand = (icon) => createElement(icon, { size: 14 });
 
 // The dashboard menu.
-//   key    - on a top-level entry: the access area that shows it
-//            (see accessScopeMap in pages/UserMgmt/userAccess.js)
+//   key    - on a top-level entry: the access area that shows it to team members
+//            (MENU_ACCESS in pages/UserMgmt/userAccess.js: the flags of gian-new's team areas)
 //            on a sub-link: the subscription app that shows it
 //   section - heading the entry is listed under (consecutive entries share it)
 //   access - on a sub-link: the same check as a top-level `key`, for pages
@@ -81,6 +82,8 @@ export const SidebarData = [
       { name: "Inbox", link: `channel/inbox`, icon: sub(Inbox) },
       // WhatsApp chats whose 24-hour reply window is closing
       { name: "Reply windows", link: `channel/wa/reply-windows`, icon: sub(Hourglass) },
+      { name: "WhatsApp", link: `channel/wa/chat`, icon: brand(FaWhatsapp) },
+     { name: "Instagram", link: `channel/ig/chat`, icon: brand(FaInstagram) },
     ],
   },
   {
@@ -105,6 +108,7 @@ export const SidebarData = [
     name: "Contacts",
     section: "Engage",
     link: `contacts`,
+    key: "Leads Management",
     icon: top(Contact),
   },
   {
@@ -128,10 +132,10 @@ export const SidebarData = [
       {
         name: "Email campaigns",
         link: `marketing/email-marketing`,
-        access: "WhatsApp",
+        access: "Email Marketing",
         icon: sub(Mail),
       },
-      { name: "Newsletter", link: `newsletter`, icon: sub(Newspaper) },
+      { name: "Newsletter", link: `newsletter`, access: "Email Marketing", icon: sub(Newspaper) },
       // {
       //   name: "Social media",
       //   link: SOCIAL_PORTAL_URL,
@@ -152,6 +156,8 @@ export const SidebarData = [
     name: "Reports",
     section: "Grow",
     link: `reports`,
+    // team members: with "Analytics & Meta insights" (front-desk users get no reports)
+    key: "Reports",
     icon: top(FileBarChart),
   },
   {
@@ -194,6 +200,7 @@ export const SidebarData = [
     icon: top(Search),
     subLinks: [
       { name: "Local SEO", link: `seo/local-seo`, icon: sub(MapPin) },
+      // hidden until Google approves the Business Profile API and reviews run on gian-new
       // { name: "Google reviews", link: `gmb/reviews`, icon: sub(Star) },
       { name: "Website SEO", link: `seo/website-seo`, icon: sub(Globe) },
     ],
@@ -209,6 +216,7 @@ export const SidebarData = [
       { name: "Rooms & inventory", link: `booking-engine/rooms-and-inventory`, icon: sub(Package) },
       { name: "Price packages", link: `booking-engine/price-packages`, icon: sub(Tags) },
       { name: "Ads packages", link: `booking-engine/ads-packages`, icon: sub(Megaphone) },
+      { name: "Engine settings", link: `booking-engine/settings`, icon: sub(SlidersHorizontal) },
       { name: "Customization", link: `booking-engine/customization`, icon: sub(Palette) },
     ],
   },
@@ -235,6 +243,12 @@ export const SidebarData = [
         link: `grm/all-requests`,
         access: "GRM",
         icon: sub(MessagesSquare),
+      },
+      {
+        name: "Guest services",
+        link: `grm/configuration`,
+        access: "GRM",
+        icon: sub(SlidersHorizontal),
       },
       {
         name: "Request settings",
@@ -270,6 +284,7 @@ export const SidebarData = [
     name: "AI Assistant",
     section: "Setup",
     link: `ai`,
+    key: "Eazbot",
     icon: top(BrainCircuit),
     subLinks: [
       { name: "Knowledge base", link: `knowledge-base`, icon: sub(BookOpen) },
@@ -287,6 +302,7 @@ export const SidebarData = [
     name: "Payment Gateway",
     section: "Setup",
     link: `payment-gateway`,
+    key: "Payment Gateway",
     icon: top(CreditCard),
   },
   {

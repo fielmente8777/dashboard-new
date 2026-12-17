@@ -1,6 +1,6 @@
 import { redirect } from "react-router-dom";
 import store from "../redux/Store";
-import { loadSession, loadWebsiteData } from "../redux/session";
+import { loadSession } from "../redux/session";
 import {
   getUserNdid,
   selectNeedsOnboarding,
@@ -12,10 +12,13 @@ import { getCookie } from "../utils/handleCookies";
 import { clearSession, isViewerSession } from "../utils/session";
 import { emptyAccountDestination } from "../utils/viewerRules";
 import { resolveHid } from "../utils/resolveLocation";
+import { adoptHandoffSignIn } from "../utils/signInHandoff";
 
 // Runs before a protected page renders: a signed-out user never sees it, and
 // the page opens with the account and the selected hotel already known.
 export const protectedLoader = async ({ request, params }) => {
+  // the website's ?id= link or an old nexon sign-in becomes a gian-new session first
+  if (!isViewerSession()) await adoptHandoffSignIn();
   const token = getCookie("token");
   if (!token) throw redirect(ROUTES.LOGIN);
 
@@ -59,8 +62,6 @@ export const protectedLoader = async ({ request, params }) => {
   // An ended or paused subscription no longer redirects to the plans page:
   // DashboardLayout shows the renew screen in place of every page instead
   // (components/SubscriptionLock), so the sidebar and top bar stay.
-
-  store.dispatch(loadWebsiteData(currentHid));
 
   // "/" has no page of its own, and another location's url is not this
   // session's: open the selected location's dashboard

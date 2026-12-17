@@ -8,6 +8,7 @@ import { Input } from "../ui/Field";
 import Icon from "../ui/Icon";
 import BadAddressesDialog from "./BadAddressesDialog";
 import CampaignDetail from "./CampaignDetail";
+import ResendCampaignDialog from "./ResendCampaignDialog";
 import SentMailList from "./SentMailList";
 
 // the status filters, in this order; one shows only when some email has it
@@ -49,7 +50,9 @@ const useNow = () => {
 // (the Gmail-style reading pane). The page owns which one is open
 // (selectedId / onSelect), so other parts of it can open one too.
 //   onRefresh() refreshing loadedAt   the always-visible Refresh and "Updated x ago"
-export default function CampaignsList({ campaigns, loading, selectedId, onSelect, onChanged, onSendTo, onRefresh, refreshing = false, loadedAt }) {
+//   onResend({ batchId, count, label, draft, keptAttachments, resendOf })  "Resend": open the compose
+//                                     window with the old email for the people picked (optional)
+export default function CampaignsList({ campaigns, loading, selectedId, onSelect, onChanged, onSendTo, onResend, onRefresh, refreshing = false, loadedAt }) {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const now = useNow();
@@ -57,6 +60,18 @@ export default function CampaignsList({ campaigns, loading, selectedId, onSelect
   const [picked, setPicked] = useState(() => new Set());
   const [deleting, setDeleting] = useState(false);
   const [badFor, setBadFor] = useState(null);
+  // the campaign whose "Resend" was pressed (row or reading pane)
+  const [resendFor, setResendFor] = useState(null);
+  const resendDialog = onResend ? (
+    <ResendCampaignDialog
+      campaign={resendFor}
+      onClose={() => setResendFor(null)}
+      onResend={(next) => {
+        setResendFor(null);
+        onResend(next);
+      }}
+    />
+  ) : null;
   // removed in this visit, shown before the reload brings the campaign's own note
   const [removedNow, setRemovedNow] = useState({});
   const [status, setStatus] = useState("all");
@@ -146,6 +161,7 @@ export default function CampaignsList({ campaigns, loading, selectedId, onSelect
   if (selectedId) {
     const index = visible.findIndex((c) => c._id === selectedId);
     return (
+      <>
       <CampaignDetail
         key={selectedId}
         campaignId={selectedId}
@@ -158,7 +174,10 @@ export default function CampaignsList({ campaigns, loading, selectedId, onSelect
         total={index >= 0 ? visible.length : 0}
         onPrev={index > 0 ? () => onSelect(visible[index - 1]._id) : undefined}
         onNext={index >= 0 && index < visible.length - 1 ? () => onSelect(visible[index + 1]._id) : undefined}
+        onResend={onResend ? setResendFor : undefined}
       />
+      {resendDialog}
+      </>
     );
   }
 
@@ -242,6 +261,7 @@ export default function CampaignsList({ campaigns, loading, selectedId, onSelect
         onToggle={toggle}
         onToggleAll={toggleAll}
         onBadAddresses={setBadFor}
+        onResend={onResend ? setResendFor : undefined}
         now={now}
       />
 
@@ -253,6 +273,7 @@ export default function CampaignsList({ campaigns, loading, selectedId, onSelect
           onChanged?.();
         }}
       />
+      {resendDialog}
     </section>
   );
 }

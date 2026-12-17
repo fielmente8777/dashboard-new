@@ -9,14 +9,19 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:media": "node --test \"src/pages/KnowledgeBase/utils/*.test.js\" \"src/pages/Media/components/browse/*.test.js\"",
-    "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\"",
+    "test:ai-agents": "node --test \"src/pages/AiAgents/actions/*.test.js\" \"src/pages/AiAgents/skills/*.test.js\"",
     "test:bookings": "node --test \"src/pages/ReservationDesk/*.test.js\"",
     "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
     "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
     "test:session": "node --test \"src/utils/session.test.js\"",
     "test:session-view": "node --test \"src/utils/sessionView.test.js\"",
-    "test:team-members": "node --test \"src/utils/teamMembers.test.js\"",
-    "test:lead-view": "node --test \"src/utils/leadView.test.js\""
+    "test:lead-view": "node --test \"src/utils/leadView.test.js\"",
+    "test:billing": "node --test \"src/pages/Billing/*.test.js\"",
+    "test:team-members": "node --test \"src/utils/teamMembers.test.js\" \"src/pages/UserMgmt/seatRules.test.js\"",
+    "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\"",
+    "test:currency": "node --test \"src/utils/currency/*.test.js\"",
+    "test:email-resend": "node --test \"src/components/Email/resendCampaign.test.js\"",
+    "test:eazbot": "node --test \"src/pages/Eazobot/*.test.js\""
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",

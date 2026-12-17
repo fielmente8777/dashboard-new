@@ -16,6 +16,7 @@ export const CATEGORIES = ["All", "Messaging", "Leads & ads", "Analytics"];
 //   access     - subscription.appAccess key that unlocks it
 //   openPage   - dashboard page to manage it once connected (openLabel names it)
 //   comingSoon - shown but not connectable yet
+//   guide      - set up elsewhere (no connected state here): shows a "Set up" guide
 //   features   - what it adds to the dashboard, shown on its page
 //   steps      - how connecting works, shown on its page
 //   providerUrl - the app's own dashboard, for things only it can change
@@ -118,6 +119,8 @@ export const INTEGRATIONS = [
     description: "Let guests sign in with WhatsApp or phone, without passwords.",
     icon: <KeyRound className="size-6 text-[#6366F1]" />,
     category: "Messaging",
+    // the connect API was never built: shown, not connectable
+    comingSoon: true,
     providerUrl: "https://otpless.com/dashboard",
     features: ["One-tap guest sign-in on your booking engine", "No passwords to forget"],
     steps: [
@@ -219,7 +222,8 @@ export const INTEGRATIONS = [
     description: "See who visits your website and which pages they look at.",
     icon: <MdOutlineTrackChanges className="size-6 text-[#7C3AED]" />,
     category: "Analytics",
-    statusKey: "WebsiteTracking",
+    // installed with the Eazbot code on the website: nothing to connect or disconnect here
+    guide: true,
     openPage: PAGES.WEBSITE_VISITORS,
     openLabel: "Open visitors",
     features: [

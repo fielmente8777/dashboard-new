@@ -6,6 +6,7 @@ import { useGetBalanceAlertQuery } from "../../redux/api/callsApi";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import Icon from "../ui/Icon";
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 
 // The calling-balance pop-up, shown when the dashboard opens.
 //
@@ -30,13 +31,8 @@ const readDismissed = (key) => {
   }
 };
 
-const money = (amount, currency = "INR") => {
-  try {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return `${currency} ${Number(amount).toFixed(2)}`;
-  }
-};
+// in the currency picked in the top bar
+const money = (amount, currency = "INR") => formatMoney(amount, { from: currency || "INR", digits: 2 });
 
 const runsOutText = (iso) => {
   if (!iso) return null;

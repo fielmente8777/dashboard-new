@@ -7,14 +7,30 @@ import Icon from "../../../components/ui/Icon";
 import IconButton from "../../../components/ui/IconButton";
 import { EmptyState } from "../../../components/ui/States";
 import Switch from "../../../components/ui/Switch";
+import { CHECK_IN, QuestionPresets } from "../eazbotQuestions";
 
 const isShown = (item) => item.active ?? true;
 const CHOICE_TYPES = ["select", "radio", "checkbox"];
 
-// The questions the bot asks, in order. The question text can be reworded
-// and choice questions can have their options edited; the key and answer
-// type are set by Eazotel.
-const QuestionsSection = ({ flow, setQuestion, setOption, addOption, removeOption }) => {
+// the date question's choices, worded per kind of business
+const DATE_MODES = {
+  stay: { range: "Check-in & check-out dates", single: "One date" },
+  travel: { range: "Start & end dates", single: "One date" },
+  restaurant: { range: "Two dates", single: "One date" },
+};
+
+const isDateQuestion = (question) => question.key === CHECK_IN && question.type === "date";
+
+const typeLabel = (question) => {
+  if (!isDateQuestion(question)) return question.type;
+  return question.date_mode === "single" ? "date" : "dates";
+};
+
+// The questions the bot asks, in order. The question text can be reworded,
+// choice questions can have their options edited, and the date question asks
+// for check-in & check-out together or for one date; the key and answer type
+// are set by Eazotel.
+const QuestionsSection = ({ flow, kind = "stay", setQuestion, setOption, addOption, removeOption }) => {
   const [open, setOpen] = useState(null);
 
   if (flow.length === 0) {
@@ -34,6 +50,7 @@ const QuestionsSection = ({ flow, setQuestion, setOption, addOption, removeOptio
         const options = question.options || [];
         const hasChoices = CHOICE_TYPES.includes(question.type) || options.length > 0;
         const expanded = open === index;
+        const dateMode = question.date_mode === "single" ? "single" : "range";
 
         return (
           <li
@@ -50,7 +67,7 @@ const QuestionsSection = ({ flow, setQuestion, setOption, addOption, removeOptio
                 onChange={(e) => setQuestion(index, { question: e.target.value })}
                 className="flex-1"
               />
-              <Badge className="hidden sm:inline-flex">{question.type}</Badge>
+              <Badge className="hidden sm:inline-flex">{typeLabel(question)}</Badge>
               {hasChoices && (
                 <Button
                   size="sm"
@@ -72,6 +89,37 @@ const QuestionsSection = ({ flow, setQuestion, setOption, addOption, removeOptio
                 onChange={(value) => setQuestion(index, { active: value })}
               />
             </div>
+
+            {isDateQuestion(question) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-app-border! px-3 py-2 text-xs">
+                <span className="text-app-text-muted">Ask for:</span>
+                {["range", "single"].map((mode) => {
+                  const active = dateMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      // the question is reworded to match the choice
+                      onClick={() =>
+                        !active &&
+                        setQuestion(index, {
+                          date_mode: mode,
+                          question: QuestionPresets.dateQuestion(kind, mode),
+                        })
+                      }
+                      className={`rounded-full border px-3 py-1 transition ${
+                        active
+                          ? "border-app-accent! bg-app-accent-soft text-app-accent-text"
+                          : "border-app-border! text-app-text-muted hover:text-app-text"
+                      }`}
+                    >
+                      {(DATE_MODES[kind] || DATE_MODES.stay)[mode]}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {expanded && (
               <div className="space-y-2 border-t border-app-border! bg-app-surface-secondary/40 p-3">

@@ -1,3 +1,4 @@
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 // `value` is the id the payment filter endpoint expects
 export const PAYMENT_FILTERS = [
   { value: "1", label: "Pay at Hotel" },
@@ -31,10 +32,9 @@ export const isCheckedIn = (booking) =>
 export const isCheckedOut = (booking) =>
   Boolean(booking?.isCheckedOut ?? booking?.checked_out);
 
+// rupees, or the currency picked in the top bar
 export const formatPrice = (amount) =>
-  amount === undefined || amount === null || amount === ""
-    ? "—"
-    : `₹${Number(amount).toLocaleString("en-IN")}`;
+  amount === undefined || amount === null || amount === "" ? "—" : formatMoney(Number(amount));
 
 // A stay date as a local day. "2026-11-01" is read as that calendar day
 // (not UTC midnight); anything else goes through Date. null when unreadable.

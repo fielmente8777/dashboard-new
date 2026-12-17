@@ -108,6 +108,7 @@ export const PAGES = {
   BOOKING_PRICE_PACKAGES: "booking-engine/price-packages",
   BOOKING_ADS_PACKAGES: "booking-engine/ads-packages",
   BOOKING_CUSTOMIZATION: "booking-engine/customization",
+  BOOKING_ENGINE_SETTINGS: "booking-engine/settings",
   RESERVATION_DESK: "reservation-desk",
   FRONT_DESK: "front-desk",
   PAYMENT_GATEWAY: "payment-gateway",
@@ -116,6 +117,7 @@ export const PAGES = {
   GRM_ALL_REQUESTS: "grm/all-requests",
   GRM_EMERGENCY: "grm/emergency-request",
   GRM_SETTINGS: "grm/settings",
+  GRM_SETUP: "grm/configuration",
   GRM_ANALYTICS: "grm/analytics",
   GRM_FEEDBACK: "grm/guest-feedback",
 

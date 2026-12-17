@@ -1,143 +1,179 @@
-import { getToken } from "../../utils/session";
 import { baseApi } from "./baseApi";
 
-// these endpoints read the token from the URL or the body, not the header
-const NO_HEADER = { skipAuth: true };
-
-// A POST that carries the token and the hotel id in its body. Called with
-// { hid, ...fields }.
-const post = (build, url, invalidatesTags, tokenKey = "token") =>
-  build.mutation({
-    query: ({ hid, ...body }) => ({
-      url,
-      method: "POST",
-      body: { [tokenKey]: getToken(), hId: String(hid), ...body },
-    }),
-    invalidatesTags,
-    extraOptions: NO_HEADER,
-  });
+// The booking engine's hotel side, on gian-new (/api/v1/booking-desk). It writes nexon's own
+// collections in nexon's shapes, so the live booking engine, Google Hotel Ads links and old pages
+// all read what is saved here. Answers come as { data, meta }.
+const APP = { service: "app" };
+const data = (response) => response?.data ?? null;
 
 const api = baseApi.enhanceEndpoints({
-  addTagTypes: ["Room", "Inventory", "Price", "MealPackage", "AdPackage", "Engine"],
+  addTagTypes: ["Inventory", "Price", "MealPackage", "AdPackage", "Engine"],
 });
+
+// saved photo links; an old http:// one is read over https so it can be saved again on edit
+const secure = (urls) => (urls || []).map((u) => String(u).replace(/^http:\/\//i, "https://"));
+
+// gian-new package views -> the field names the pages have always used
+const mealView = (p) => ({
+  ...p,
+  planId: p.id,
+  packageName: p.name,
+  packageDesc: p.description,
+  packagePrice: p.price,
+  packageImage: secure(p.images),
+  planStart: p.validFrom,
+  planEnd: p.validTo,
+});
+const holidayView = (p) => ({
+  ...p,
+  packageId: p.id,
+  packageName: p.name,
+  packageDesc: p.description,
+  packagePrice: p.price,
+  packageImage: secure(p.images),
+  packageStart: p.validFrom,
+  packageEnd: p.validTo,
+});
+
+// { slot: { date: "12" } } edits -> [{ slot, values: { date: 12 } }]; empty cells are left alone
+const toChanges = (edits) =>
+  Object.entries(edits)
+    .map(([slot, values]) => ({
+      slot: String(slot),
+      values: Object.fromEntries(
+        Object.entries(values)
+          .filter(([, v]) => v !== "" && v !== null && v !== undefined)
+          .map(([date, v]) => [date, Math.round(Number(v))]),
+      ),
+    }))
+    .filter((c) => Object.keys(c.values).length > 0);
 
 export const bookingEngineApi = api.injectEndpoints({
   endpoints: (build) => ({
-    // --- rooms (the list itself is bookingApi.getRooms) ---
-    addRoom: build.mutation({
-      query: (room) => ({
-        url: `/room/create/${getToken()}`,
-        method: "POST",
-        body: room,
+    // --- inventory and prices: one window of nights for every room type ---
+    // { hid, from?, days? } -> { inventory: { slot: { date: left } }, price: { slot: { date: rupees } },
+    //                            names: { slot: name }, units: { slot: rooms }, prev, next }
+    getCalendar: build.query({
+      query: ({ hid, from, days = 7 }) => ({
+        url: "/api/v1/booking-desk/calendar",
+        params: { hid, days, ...(from ? { from } : {}) },
       }),
-      invalidatesTags: ["Room", "Inventory", "Price"],
-      extraOptions: NO_HEADER,
+      transformResponse: (response) => {
+        const cal = response?.data;
+        const out = { inventory: {}, price: {}, names: {}, units: {}, prev: cal?.prev, next: cal?.next, from: cal?.from };
+        for (const room of cal?.rooms ?? []) {
+          out.names[room.slot] = room.name;
+          out.units[room.slot] = room.units;
+          out.inventory[room.slot] = {};
+          out.price[room.slot] = {};
+          for (const night of room.nights) {
+            out.inventory[room.slot][night.date] = night.left;
+            out.price[room.slot][night.date] = night.price;
+          }
+        }
+        return out;
+      },
+      providesTags: ["Inventory", "Price"],
+      extraOptions: APP,
     }),
 
-    // { hid, roomId } - rooms are deleted by their room type id
-    deleteRoom: build.mutation({
-      query: ({ hid, roomId }) => ({
-        url: `/room/delete/${roomId}`,
-        method: "POST",
-        body: { token: getToken(), hId: hid },
-      }),
-      invalidatesTags: ["Room", "Inventory", "Price"],
-      extraOptions: NO_HEADER,
+    // { hid, edits: { slot: { date: value } } }
+    saveInventory: build.mutation({
+      query: ({ hid, edits }) => ({ url: "/api/v1/booking-desk/inventory", method: "PATCH", body: { hid: String(hid), changes: toChanges(edits) } }),
+      transformResponse: data,
+      invalidatesTags: ["Inventory"],
+      extraOptions: APP,
     }),
-
-    // --- inventory and prices: one week per room type ---
-    // { hid, range? } - range is { date, operation: "next" | "prev" } to move
-    // to another week; without it the current week is returned.
-    // Resolves with { values: { [roomTypeId]: { [date]: value } }, next, prev }.
-    getInventory: build.query({
-      query: ({ hid, range }) =>
-        range
-          ? {
-              url: `/inventory/getinventory/all/nextprev/${getToken()}/${hid}`,
-              method: "POST",
-              body: range,
-            }
-          : `/inventory/getinventory/all/${getToken()}/${hid}`,
-      transformResponse: (response) => ({
-        values: response?.Inventory || {},
-        next: response?.next,
-        prev: response?.prev,
-      }),
-      providesTags: ["Inventory"],
-      extraOptions: NO_HEADER,
+    savePrices: build.mutation({
+      query: ({ hid, edits }) => ({ url: "/api/v1/booking-desk/prices", method: "PATCH", body: { hid: String(hid), changes: toChanges(edits) } }),
+      transformResponse: data,
+      invalidatesTags: ["Price"],
+      extraOptions: APP,
     }),
-
-    getPrices: build.query({
-      query: ({ hid, range }) =>
-        range
-          ? {
-              url: `/price/getprice/all/nextprev/${getToken()}`,
-              method: "POST",
-              body: { ...range, hId: String(hid) },
-            }
-          : `/price/getprice/all/${getToken()}/${hid}`,
-      transformResponse: (response) => ({
-        values: response?.Prices || {},
-        next: response?.next,
-        prev: response?.prev,
-      }),
-      providesTags: ["Price"],
-      extraOptions: NO_HEADER,
-    }),
-
-    // { hid, bulkinventory: { [roomTypeId]: { [date]: value } } }
-    saveInventory: post(build, "/inventory/update/bulk/inventory", ["Inventory"]),
-    // { hid, bulkprice: { [roomTypeId]: { [date]: value } } }
-    savePrices: post(build, "/price/update/bulkprice", ["Price"]),
 
     // --- meal (price) packages ---
     getMealPackages: build.query({
-      query: (hid) => `/mpackage/packages/${getToken()}/${hid}`,
-      transformResponse: (response) => response?.Packages || [],
+      query: (hid) => ({ url: "/api/v1/booking-desk/meal-plans", params: { hid } }),
+      transformResponse: (response) => (response?.data ?? []).map(mealView),
       providesTags: ["MealPackage"],
-      extraOptions: NO_HEADER,
+      extraOptions: APP,
     }),
-    createMealPackage: post(build, "/mpackage/packages/create", ["MealPackage"]),
+    // { hid, name, description, price, images: [https], validFrom, validTo, perRoom }
+    createMealPackage: build.mutation({
+      query: (body) => ({ url: "/api/v1/booking-desk/meal-plans", method: "POST", body }),
+      transformResponse: data,
+      invalidatesTags: ["MealPackage"],
+      extraOptions: APP,
+    }),
+    // { id, ...the same body as create } (every field is replaced)
+    updateMealPackage: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/v1/booking-desk/meal-plans/${id}`, method: "PUT", body }),
+      transformResponse: data,
+      invalidatesTags: ["MealPackage"],
+      extraOptions: APP,
+    }),
     // { hid, planId }
-    deleteMealPackage: post(build, "/mpackage/packages/delete", ["MealPackage"]),
+    deleteMealPackage: build.mutation({
+      query: ({ hid, planId }) => ({ url: `/api/v1/booking-desk/meal-plans/${planId}`, method: "DELETE", params: { hid } }),
+      invalidatesTags: ["MealPackage"],
+      extraOptions: APP,
+    }),
 
-    // --- ad packages ---
+    // --- holiday (ad) packages ---
     getAdPackages: build.query({
-      query: (hid) => `/rpackage/ad/packages/${getToken()}/${hid}`,
-      transformResponse: (response) => response?.Packages || [],
+      query: (hid) => ({ url: "/api/v1/booking-desk/packages", params: { hid } }),
+      transformResponse: (response) => (response?.data ?? []).map(holidayView),
       providesTags: ["AdPackage"],
-      extraOptions: NO_HEADER,
+      extraOptions: APP,
     }),
-    createAdPackage: post(build, "/rpackage/ad/packages/create", ["AdPackage"]),
+    // { hid, name, description, inclusions, itinerary, guests, days, nights, price, images, validFrom, validTo, roomSlot }
+    createAdPackage: build.mutation({
+      query: (body) => ({ url: "/api/v1/booking-desk/packages", method: "POST", body }),
+      transformResponse: data,
+      invalidatesTags: ["AdPackage"],
+      extraOptions: APP,
+    }),
+    // { id, ...the same body as create } (every field is replaced)
+    updateAdPackage: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/v1/booking-desk/packages/${id}`, method: "PUT", body }),
+      transformResponse: data,
+      invalidatesTags: ["AdPackage"],
+      extraOptions: APP,
+    }),
     // { hid, packageId }
-    deleteAdPackage: post(build, "/rpackage/ad/packages/delete", ["AdPackage"]),
-
-    // --- look of the public booking engine ---
-    // Resolves with the engine details: { Colors, BgImage, Labels, ... }
-    getEngineDetails: build.query({
-      query: (hid) => `/booking/getengine/${getToken()}/${hid}`,
-      transformResponse: (response) => response?.Details || null,
-      providesTags: ["Engine"],
-      extraOptions: NO_HEADER,
+    deleteAdPackage: build.mutation({
+      query: ({ hid, packageId }) => ({ url: `/api/v1/booking-desk/packages/${packageId}`, method: "DELETE", params: { hid } }),
+      invalidatesTags: ["AdPackage"],
+      extraOptions: APP,
     }),
-    // { hid, BackgroundColor, BoardColor, ButtonColor }
-    saveEngineColors: post(build, "/cms/edit/engine/colors", ["Engine"], "Token"),
+
+    // one image (Blob/File, already shrunk by utils/imageCompress.js) -> { url, size, type }
+    // folder: "packages" | "website" | "engine" | "rooms"
+    uploadMediaImage: build.mutation({
+      query: ({ hid, file, folder = "website" }) => ({
+        url: "/api/v1/media/images",
+        method: "POST",
+        params: { hid, folder },
+        headers: { "Content-Type": file.type || "image/webp" },
+        body: file,
+      }),
+      transformResponse: data,
+      extraOptions: APP,
+    }),
   }),
 });
 
 export const {
-  useAddRoomMutation,
-  useDeleteRoomMutation,
-  useGetInventoryQuery,
-  useGetPricesQuery,
+  useGetCalendarQuery,
   useSaveInventoryMutation,
   useSavePricesMutation,
   useGetMealPackagesQuery,
   useCreateMealPackageMutation,
+  useUpdateMealPackageMutation,
   useDeleteMealPackageMutation,
   useGetAdPackagesQuery,
   useCreateAdPackageMutation,
+  useUpdateAdPackageMutation,
   useDeleteAdPackageMutation,
-  useGetEngineDetailsQuery,
-  useSaveEngineColorsMutation,
+  useUploadMediaImageMutation,
 } = bookingEngineApi;

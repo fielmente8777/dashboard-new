@@ -21,6 +21,7 @@ import RechargePackages from "./components/RechargePackages";
 import TransactionHistory from "./components/TransactionHistory";
 import UsageBreakdown from "./components/UsageBreakdown";
 import WalletBalance from "./components/WalletBalance";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const LoadingWallet = () => (
   <>
@@ -114,12 +115,14 @@ const AiWallet = () => {
       title="Credits & Wallet"
       description="All your credit balances, plus AI credit usage and recharges"
       actions={
-        data &&
-        !suspended && (
-          <Button icon={Zap} onClick={() => openRecharge()}>
-            Recharge AI credits
-          </Button>
-        )
+        <>
+          <CurrencySwitcher />
+          {data && !suspended && (
+            <Button icon={Zap} onClick={() => openRecharge()}>
+              Recharge AI credits
+            </Button>
+          )}
+        </>
       }
     >
       <AllCredits aiQuery={aiQuery} aiLevel={data ? state : null} />

@@ -31,7 +31,7 @@ export const { getApplicantsRequest, getApplicantsSuccess, getApplicantsFailure 
 
 export default applicantsSlice.reducer;
 
-// Loads the applications into this slice. The answer's Data is used even for
+// Loads the applications into this slice. The answer's data is used even for
 // a 4xx, as before; only a failed request (offline) counts as an error.
 // `token` keeps one cache entry per account.
 export const fetchApplicants = (token) => async (dispatch) => {
@@ -40,7 +40,7 @@ export const fetchApplicants = (token) => async (dispatch) => {
         const result = await dispatch(
             talentApi.endpoints.getApplications.initiate(token, { subscribe: false, forceRefetch: true }),
         );
-        const data = responseBody(result)?.Data;
+        const data = responseBody(result)?.data;
         dispatch(getApplicantsSuccess(data));
         return { success: true, response: data };
     } catch (error) {

@@ -53,6 +53,7 @@ const SIGN_IN_DAYS = 30;
 
 export const setAppSession = (accessToken, { remember } = {}) => {
   localStorage.removeItem(VIEWER_KEY);
+  localStorage.removeItem("eazotel_staff_access");
   localStorage.setItem(TOKEN_KEY, accessToken);
   setCookie(TOKEN_KEY, SIGNED_IN_MARKER, remember ? { days: SIGN_IN_DAYS } : { session: true });
 };
