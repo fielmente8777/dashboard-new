@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import Button from "../../components/ui/Button";
@@ -15,6 +15,7 @@ import {
   useCreateAdPackageMutation,
   useDeleteAdPackageMutation,
   useGetAdPackagesQuery,
+  useUpdateAdPackageMutation,
 } from "../../redux/api/bookingEngineApi";
 import { useGetRoomTypesQuery } from "../../redux/api/roomsApi";
 import { roomTypeLabel } from "./constants";
@@ -51,6 +52,7 @@ const AdsPackages = () => {
     refetchOnMountOrArgChange: true,
   });
   const [createPackage] = useCreateAdPackageMutation();
+  const [updatePackage] = useUpdateAdPackageMutation();
   const [deletePackage] = useDeleteAdPackageMutation();
 
   const [tab, setTab] = useState("list");
@@ -58,6 +60,8 @@ const AdsPackages = () => {
   const [itinerary, setItinerary] = useState("");
   const [images, setImages] = useState([]);
   const [saving, setSaving] = useState(false);
+  // the package being changed; null while adding a new one
+  const [editing, setEditing] = useState(null);
 
   const list = packages.data || [];
   const setField = (name) => (e) =>
@@ -66,38 +70,74 @@ const AdsPackages = () => {
   // the package's room: the one chosen, else the hotel's only / first room type
   const roomSlot = form.roomSlot || roomOptions[0]?.value || "";
 
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setItinerary("");
+    setImages([]);
+    setEditing(null);
+  };
+
+  // opens the form filled with the package, its saved photos kept
+  const startEdit = (pack) => {
+    setEditing(pack);
+    setForm({
+      name: pack.packageName || "",
+      description: pack.packageDesc || "",
+      inclusion: pack.inclusions || "",
+      guests: String(pack.guests ?? ""),
+      days: String(pack.days ?? ""),
+      nights: String(pack.nights ?? ""),
+      price: String(pack.packagePrice ?? ""),
+      start: pack.packageStart || "",
+      end: pack.packageEnd || "",
+      roomSlot: pack.roomSlot ? String(pack.roomSlot) : "",
+    });
+    setItinerary(pack.itinerary || "");
+    setImages(pack.packageImage || []);
+    setTab("add");
+  };
+
+  const changeTab = (next) => {
+    if (next !== "add" && editing) resetForm();
+    setTab(next);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
 
     const packageImage = await uploadAll(images);
-    const created =
-      packageImage &&
-      (await run(
-        createPackage({
-          hid: String(hid),
-          name: form.name.trim(),
-          description: form.description.trim(),
-          inclusions: form.inclusion.trim(),
-          itinerary,
-          guests: String(form.guests),
-          price: Math.round(Number(form.price)),
-          days: Math.round(Number(form.days)),
-          nights: Math.round(Number(form.nights)),
-          images: packageImage,
-          validFrom: form.start,
-          validTo: form.end,
-          roomSlot,
-        }),
-        { success: "Package added", error: "Could not add the package." },
-      ));
+    const body = packageImage && {
+      hid: String(hid),
+      name: form.name.trim(),
+      description: form.description.trim(),
+      inclusions: form.inclusion.trim(),
+      itinerary,
+      guests: String(form.guests),
+      price: Math.round(Number(form.price)),
+      days: Math.round(Number(form.days)),
+      nights: Math.round(Number(form.nights)),
+      images: packageImage,
+      validFrom: form.start,
+      validTo: form.end,
+      roomSlot,
+    };
+    const saved =
+      body &&
+      (editing
+        ? await run(updatePackage({ id: editing.packageId, ...body }), {
+            success: "Package updated",
+            error: "Could not update the package.",
+          })
+        : await run(createPackage(body), {
+            success: "Package added",
+            error: "Could not add the package.",
+          }));
 
     setSaving(false);
-    if (created) {
+    if (saved) {
       // the form (and its editor) is unmounted with the tab, so it starts empty next time
-      setForm(EMPTY_FORM);
-      setItinerary("");
-      setImages([]);
+      resetForm();
       setTab("list");
     }
   };
@@ -122,16 +162,16 @@ const AdsPackages = () => {
       actions={
         <Tabs
           value={tab}
-          onChange={setTab}
+          onChange={changeTab}
           tabs={[
             { value: "list", label: `Packages (${list.length})` },
-            { value: "add", label: "Add package" },
+            { value: "add", label: editing ? "Edit package" : "Add package" },
           ]}
         />
       }
     >
       {tab === "add" ? (
-        <Card title="Add package">
+        <Card title={editing ? `Edit "${editing.packageName}"` : "Add package"}>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Package name" className="lg:col-span-2">
@@ -227,21 +267,35 @@ const AdsPackages = () => {
             </div>
 
             <Field label="Itinerary" as="div">
-              <RichTextEditor value="" onChange={setItinerary} height={300} />
+              <RichTextEditor
+                key={editing?.packageId || "new"}
+                value={editing?.itinerary || ""}
+                onChange={setItinerary}
+                height={300}
+              />
             </Field>
 
             <Field label="Images" as="div">
               <ImageListPicker files={images} onChange={setImages} />
             </Field>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              {editing && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => changeTab("list")}
+                >
+                  Cancel
+                </Button>
+              )}
               <Button
                 type="submit"
-                icon={Plus}
+                icon={editing ? Save : Plus}
                 loading={saving}
                 disabled={!hasValidDates || !roomSlot}
               >
-                Add package
+                {editing ? "Save changes" : "Add package"}
               </Button>
             </div>
           </form>
@@ -261,6 +315,7 @@ const AdsPackages = () => {
               price={pack.packagePrice}
               start={pack.packageStart}
               end={pack.packageEnd}
+              onEdit={() => startEdit(pack)}
               onDelete={() => handleDelete(pack)}
             />
           ))}

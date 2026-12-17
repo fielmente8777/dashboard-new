@@ -10,6 +10,9 @@ const api = baseApi.enhanceEndpoints({
   addTagTypes: ["Inventory", "Price", "MealPackage", "AdPackage", "Engine"],
 });
 
+// saved photo links; an old http:// one is read over https so it can be saved again on edit
+const secure = (urls) => (urls || []).map((u) => String(u).replace(/^http:\/\//i, "https://"));
+
 // gian-new package views -> the field names the pages have always used
 const mealView = (p) => ({
   ...p,
@@ -17,7 +20,7 @@ const mealView = (p) => ({
   packageName: p.name,
   packageDesc: p.description,
   packagePrice: p.price,
-  packageImage: p.images,
+  packageImage: secure(p.images),
   planStart: p.validFrom,
   planEnd: p.validTo,
 });
@@ -27,7 +30,7 @@ const holidayView = (p) => ({
   packageName: p.name,
   packageDesc: p.description,
   packagePrice: p.price,
-  packageImage: p.images,
+  packageImage: secure(p.images),
   packageStart: p.validFrom,
   packageEnd: p.validTo,
 });
@@ -102,6 +105,13 @@ export const bookingEngineApi = api.injectEndpoints({
       invalidatesTags: ["MealPackage"],
       extraOptions: APP,
     }),
+    // { id, ...the same body as create } (every field is replaced)
+    updateMealPackage: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/v1/booking-desk/meal-plans/${id}`, method: "PUT", body }),
+      transformResponse: data,
+      invalidatesTags: ["MealPackage"],
+      extraOptions: APP,
+    }),
     // { hid, planId }
     deleteMealPackage: build.mutation({
       query: ({ hid, planId }) => ({ url: `/api/v1/booking-desk/meal-plans/${planId}`, method: "DELETE", params: { hid } }),
@@ -119,6 +129,13 @@ export const bookingEngineApi = api.injectEndpoints({
     // { hid, name, description, inclusions, itinerary, guests, days, nights, price, images, validFrom, validTo, roomSlot }
     createAdPackage: build.mutation({
       query: (body) => ({ url: "/api/v1/booking-desk/packages", method: "POST", body }),
+      transformResponse: data,
+      invalidatesTags: ["AdPackage"],
+      extraOptions: APP,
+    }),
+    // { id, ...the same body as create } (every field is replaced)
+    updateAdPackage: build.mutation({
+      query: ({ id, ...body }) => ({ url: `/api/v1/booking-desk/packages/${id}`, method: "PUT", body }),
       transformResponse: data,
       invalidatesTags: ["AdPackage"],
       extraOptions: APP,
@@ -152,9 +169,11 @@ export const {
   useSavePricesMutation,
   useGetMealPackagesQuery,
   useCreateMealPackageMutation,
+  useUpdateMealPackageMutation,
   useDeleteMealPackageMutation,
   useGetAdPackagesQuery,
   useCreateAdPackageMutation,
+  useUpdateAdPackageMutation,
   useDeleteAdPackageMutation,
   useUploadMediaImageMutation,
 } = bookingEngineApi;
