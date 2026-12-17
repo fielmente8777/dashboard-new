@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
-import { Field, Input, Textarea } from "../../components/ui/Field";
+import { Field, Input, Select, Textarea } from "../../components/ui/Field";
 import ImageListPicker from "../../components/ui/ImageListPicker";
 import PageShell from "../../components/ui/PageShell";
 import RichTextEditor from "../../components/ui/RichTextEditor";
@@ -16,6 +16,8 @@ import {
   useDeleteAdPackageMutation,
   useGetAdPackagesQuery,
 } from "../../redux/api/bookingEngineApi";
+import { useGetRoomTypesQuery } from "../../redux/api/roomsApi";
+import { roomTypeLabel } from "./constants";
 import { selectHid } from "../../redux/slice/UserSlice";
 import PackageCard from "./components/PackageCard";
 import PackageList from "./components/PackageList";
@@ -31,13 +33,19 @@ const EMPTY_FORM = {
   price: "",
   start: "",
   end: "",
+  roomSlot: "",
 };
 
 const AdsPackages = () => {
   const hid = useSelector(selectHid);
   const { confirm } = useConfirm();
   const run = useApiAction();
-  const { uploadAll } = useImageUpload();
+  const { uploadAll } = useImageUpload("packages");
+  const roomTypes = useGetRoomTypesQuery(hid, { skip: !hid });
+  const roomOptions = (roomTypes.data || []).map((room) => ({
+    value: String(room.slot),
+    label: room.name || roomTypeLabel(room),
+  }));
   const packages = useGetAdPackagesQuery(hid, {
     skip: !hid,
     refetchOnMountOrArgChange: true,
@@ -55,6 +63,8 @@ const AdsPackages = () => {
   const setField = (name) => (e) =>
     setForm({ ...form, [name]: e.target.value });
   const hasValidDates = form.start && form.end && form.start <= form.end;
+  // the package's room: the one chosen, else the hotel's only / first room type
+  const roomSlot = form.roomSlot || roomOptions[0]?.value || "";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -65,19 +75,19 @@ const AdsPackages = () => {
       packageImage &&
       (await run(
         createPackage({
-          hid,
-          packageName: form.name.trim(),
-          packageDesc: form.description.trim(),
-          packageInclusion: form.inclusion.trim(),
-          packageItinerary: itinerary,
-          packageguests: form.guests,
-          packagePrice: form.price,
-          NoofDays: form.days,
-          NoofNight: form.nights,
-          packageImage,
-          packageStart: form.start,
-          packageEnd: form.end,
-          roomTypeProvided: "1",
+          hid: String(hid),
+          name: form.name.trim(),
+          description: form.description.trim(),
+          inclusions: form.inclusion.trim(),
+          itinerary,
+          guests: String(form.guests),
+          price: Math.round(Number(form.price)),
+          days: Math.round(Number(form.days)),
+          nights: Math.round(Number(form.nights)),
+          images: packageImage,
+          validFrom: form.start,
+          validTo: form.end,
+          roomSlot,
         }),
         { success: "Package added", error: "Could not add the package." },
       ));
@@ -172,6 +182,15 @@ const AdsPackages = () => {
                   placeholder="2"
                 />
               </Field>
+              <Field label="Room type">
+                <Select
+                  aria-label="Room type"
+                  value={roomSlot}
+                  options={roomOptions}
+                  placeholder={roomTypes.isLoading ? "Loading…" : "Add a room type first"}
+                  onChange={(e) => setForm({ ...form, roomSlot: e.target.value })}
+                />
+              </Field>
               <Field label="Start date">
                 <DatePicker
                   value={form.start}
@@ -220,7 +239,7 @@ const AdsPackages = () => {
                 type="submit"
                 icon={Plus}
                 loading={saving}
-                disabled={!hasValidDates}
+                disabled={!hasValidDates || !roomSlot}
               >
                 Add package
               </Button>

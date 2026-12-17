@@ -15,7 +15,7 @@ import {
   useGetMealPackagesQuery,
 } from "../../redux/api/bookingEngineApi";
 import { selectHid } from "../../redux/slice/UserSlice";
-import { fileToBase64 } from "../../utils/file";
+import { useImageUpload } from "../../hooks/useImageUpload";
 import PackageCard from "./components/PackageCard";
 import PackageList from "./components/PackageList";
 import { MAX_PACKAGE_IMAGES } from "./constants";
@@ -47,6 +47,7 @@ const PricePackage = () => {
   const [createPackage, { isLoading: isCreating }] =
     useCreateMealPackageMutation();
   const [deletePackage] = useDeleteMealPackageMutation();
+  const { uploadAll, isUploading } = useImageUpload("packages");
 
   const [tab, setTab] = useState("all");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -70,19 +71,19 @@ const PricePackage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // this endpoint takes the images themselves (base64), not uploaded URLs
-    const packageImage = await Promise.all(images.map(fileToBase64));
+    const uploaded = await uploadAll(images);
+    if (!uploaded) return;
 
     const created = await run(
       createPackage({
-        hid,
-        packageName: form.name.trim(),
-        packageDesc: form.description.trim(),
-        packagePrice: form.price,
-        packageImage,
-        planStart: form.start,
-        planEnd: form.end,
-        isPerRoom: "false",
+        hid: String(hid),
+        name: form.name.trim(),
+        description: form.description.trim(),
+        price: Math.round(Number(form.price)),
+        images: uploaded,
+        validFrom: form.start,
+        validTo: form.end,
+        perRoom: false,
       }),
       { success: "Package added", error: "Could not add the package." },
     );
@@ -185,7 +186,7 @@ const PricePackage = () => {
                 <Button
                   type="submit"
                   icon={Plus}
-                  loading={isCreating}
+                  loading={isCreating || isUploading}
                   disabled={!hasValidDates}
                 >
                   Add package
