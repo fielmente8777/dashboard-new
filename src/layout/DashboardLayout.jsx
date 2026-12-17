@@ -44,7 +44,10 @@ export default function DashboardLayout({ children }) {
   }, [viewOnly, page, hid]);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    // pinned to the screen and clipped (not just overflow-hidden, which a focus or
+    // scrollIntoView can still scroll): only the page area below scrolls, so the sidebar
+    // and top bar never slide up and leave a blank strip
+    <div className="fixed inset-0 flex overflow-clip">
       <Sidebar />
 
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden scrollbar-hidden bg-app-bg transition-colors duration-200">
