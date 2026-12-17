@@ -16,6 +16,10 @@ export const ROOM_TYPES = [
 ];
 
 export const getRoomTypeId = (name) => ROOM_TYPES.indexOf(name) + 1;
+// a room's type as shown: the hotel's own name ("Other") or the standard one of its slot
+export const roomTypeLabel = (room) => room?.typeName || getRoomTypeName(room?.slot);
+// the "Other" choice in the room type list (the hotel types its own name)
+export const OTHER_ROOM_TYPE = "__other";
 export const getRoomTypeName = (id) =>
   ROOM_TYPES[Number(id) - 1] || `Room type ${id}`;
 
@@ -95,3 +99,20 @@ export const POPULAR_FACILITIES = [
 ];
 
 export const MAX_PACKAGE_IMAGES = 5;
+
+// ---- packages (Price packages, Ads packages) ----
+// "YYYY-MM-DD" of today, in the browser's own time zone
+export const todayISO = () => new Date().toLocaleDateString("en-CA");
+
+// where a package is in its life, from its first and last dates
+export const packageStatus = (start, end, today = todayISO()) => {
+  if (end && end < today) return "expired";
+  if (start && start > today) return "upcoming";
+  return "current";
+};
+
+export const PACKAGE_STATUSES = {
+  current: { label: "Running", tone: "green" },
+  upcoming: { label: "Upcoming", tone: "blue" },
+  expired: { label: "Expired", tone: "gray" },
+};

@@ -1,4 +1,5 @@
 import { CHATBOT_WIDGET_SCRIPT_URL } from "../../config/env";
+import { QuestionPresets } from "./eazbotQuestions";
 
 export const COLOR_SWATCHES = ["#4F46E5", "#2563EB", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#111827"];
 
@@ -55,31 +56,10 @@ export const toForm = (bot) => {
   return form;
 };
 
-// The questions a new bot starts with. The keys are the ones the chat widget
-// turns into a lead (name, email, phone, check-in, check-out, number of guest).
-// `active` must be true: the widget skips any question without it.
-export const DEFAULT_CHAT_FLOW = [
-  { key: "name", question: "May I know your name?", type: "text", active: true },
-  { key: "email", question: "What's your email address?", type: "email", active: true },
-  { key: "phone", question: "What's your phone number?", type: "number", active: true },
-  { key: "check-in", question: "When would you like to check in?", type: "date", active: true },
-  { key: "check-out", question: "And when will you check out?", type: "date", active: true },
-  {
-    key: "number of guest",
-    question: "How many guests will be staying?",
-    type: "select",
-    active: true,
-    options: ["1", "2", "3", "4", "5+"].map((count) => ({
-      label: count,
-      value: count,
-      active: true,
-    })),
-  },
-];
-
 // fills an empty bot name, email, phone, description, messages and questions,
-// so a new bot is ready to publish and the user only edits what they want
-export const withDefaults = (form, { name, email, phone }) => ({
+// so a new bot is ready to publish and the user only edits what they want.
+// `kind` (stay, travel, restaurant) picks the questions: see eazbotQuestions.js
+export const withDefaults = (form, { name, email, phone, kind }) => ({
   ...form,
   bot_name: form.bot_name || name || "",
   email: form.email || email || "",
@@ -97,7 +77,9 @@ export const withDefaults = (form, { name, email, phone }) => ({
   chat_terminate_message:
     form.chat_terminate_message ||
     "Thank you! Our team will get back to you shortly.",
-  chat_flow: form.chat_flow.length ? form.chat_flow : DEFAULT_CHAT_FLOW,
+  chat_flow: form.chat_flow.length
+    ? QuestionPresets.fit(form.chat_flow, kind)
+    : QuestionPresets.defaults(kind),
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

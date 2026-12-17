@@ -97,9 +97,13 @@ export default function PageError() {
   if (staleChunk) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-lg font-semibold text-app-text">A new version is available</p>
+        <p className="text-lg font-semibold text-app-text">Your dashboard has been updated</p>
+        <p className="max-w-md text-sm text-app-text-muted">
+          We&apos;ve just added new features and fixes. Reload the page to get the latest version.
+          Your data and settings are safe.
+        </p>
         <Button icon={RotateCcw} onClick={() => window.location.reload()}>
-          Reload
+          Reload dashboard
         </Button>
       </div>
     );

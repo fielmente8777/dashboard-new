@@ -8,8 +8,8 @@ import { getToken, isViewerSession } from "./session";
 //   /api/v1/viewer/proxy/<core|node|app>/<the usual path>
 // The gateway lets reads through and refuses changes (403 VIEW_ONLY), and
 // talks to nexon / gian with a token that never reaches the browser.
-// gian-new ("app") goes through the gateway too: it lets only the Google Ads
-// reads through. Other backends (GRM, sales agent) are not served to viewers.
+// gian-new ("app") goes through the gateway too: it lets only the Google Ads,
+// Analytics and Search Console reads through. Other backends (GRM, sales agent) are not served to viewers.
 
 const GATEWAY_SERVICES = ["core", "node", "app"];
 

@@ -10,18 +10,19 @@ import {
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["TeamUsers"] });
 const app = { service: "app" };
 
-// The account's team, on gian-new (dashboard v3). Pages still read nexon's older user shape:
-//   { _id, emailId, phone, displayName, userName, role, isAdmin,
-//     assigned_location: [{ hid, disPlayLocation, accessScope }] }
-// utils/teamMembers.js converts both ways. View-only logins are never in these lists (they have
-// their own screen, Team Management > View-only logins).
-
 // gian-new's access areas ({ id, keys }), needed to turn the form's flags into areas
 const areasFor = async (baseQuery) => {
   const result = await baseQuery("/api/v1/team/members/options");
   return result.error ? { error: result.error } : { areas: result.data?.data?.areas ?? [] };
 };
 
+// The account's team.
+// - getTeamUsers (gian-new /team/directory): names for "assigned to", "called by" and the like.
+// - the Team page and adding, changing and removing people: gian-new (/api/v1/team/members), so
+//   access is saved as gian-new's areas (the same list as the admin console) and the plan's
+//   user limits apply. utils/teamMembers.js converts between the two shapes.
+// A user is { _id, emailId, phone, displayName, userName, role, access_id (the password), isAdmin,
+// createdAt, assigned_location: [{ hid, disPlayLocation, accessScope }] }
 export const usersApi = api.injectEndpoints({
   endpoints: (build) => ({
     // Names for "assigned to", "called by" and the like: any signed-in user may read it.
@@ -33,8 +34,9 @@ export const usersApi = api.injectEndpoints({
       extraOptions: app,
     }),
 
-    // The Team page (admins and Team management only):
-    // { hotelName, properties, areas, maxRows, users: [older shape + canEdit, canRemove, isYou] }
+    // The Team page (admins and Team management only), from gian-new:
+    // { hotelName, properties, areas, frontDeskAreas, maxRows,
+    //   users: [older shape + _id, kind, canEdit, canRemove, isYou] }
     getTeamPage: build.query({
       query: () => "/api/v1/team/members",
       transformResponse: (response) => {
@@ -45,7 +47,8 @@ export const usersApi = api.injectEndpoints({
       extraOptions: app,
     }),
 
-    // One person from the add form (older shape). The form asks for the welcome email itself.
+    // One person from the add form (older shape), saved by gian-new with its access areas.
+    // The form asks for the welcome email itself. A full plan answers 409 TEAM_SEATS_FULL.
     createUser: build.mutation({
       async queryFn(user, _api, _extra, baseQuery) {
         const { areas, error } = await areasFor(baseQuery);

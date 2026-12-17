@@ -42,6 +42,7 @@ import {
   plural,
   shortDay,
 } from "./constants";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const SummaryTile = ({ icon, label, value, caption, tone, loading }) => (
   <div className="rounded-xl border border-app-border! bg-app-surface p-4">
@@ -270,6 +271,7 @@ const ReservationDesk = () => {
       description="Every booking, from your booking engine, leads and the front desk, with today's arrivals and departures."
       actions={
         <>
+          <CurrencySwitcher />
           <Button
             variant="secondary"
             icon={RefreshCw}

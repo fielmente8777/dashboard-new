@@ -1,3 +1,4 @@
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 // Shared look-ups for the WhatsApp broadcast pages.
 
 // Meta's tier-1 sending limit: unique contacts per 24 hours
@@ -67,11 +68,8 @@ export const percent = (part, whole) =>
 
 export const formatNumber = (value) => (value || 0).toLocaleString("en-IN");
 
-export const formatRupees = (value) =>
-  `₹${(value || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+// rupees, or the currency picked in the top bar
+export const formatRupees = (value) => formatMoney(value || 0, { digits: 2, minDigits: 2 });
 
 // What the create API expects for the chosen template and its values.
 export const buildCampaignTemplate = (template, values) => ({

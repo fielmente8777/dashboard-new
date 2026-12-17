@@ -1,8 +1,8 @@
 import { baseApi } from "./baseApi";
 import { fromSessionView } from "../../utils/sessionView";
 
-// Kept for the whole session. The slices (userProfile, subscription,
-// hotelsWebsiteData) copy each answer, and pages read it from there.
+// Kept for the whole session. The slices (userProfile, subscription) copy the answer, and
+// pages read it from there. (Website content is on gian-new: redux/api/websiteApi.js.)
 // Load and refresh them with the thunks in redux/session.js.
 const SESSION_SECONDS = 24 * 60 * 60;
 
@@ -22,14 +22,5 @@ export const sessionApi = baseApi.injectEndpoints({
       extraOptions: { service: "app" },
     }),
 
-    // { token, hid } -> { WebsiteData | Hotels, Newsletter }
-    // hid picks the selected location's website out of the answer.
-    // Still nexon (website content moves to gian-new in a later phase): with a gian-new sign-in
-    // it answers { Status: false } and the website pages show no data until then.
-    getWebsiteData: build.query({
-      query: ({ token }) => `/cms/get/navbar?id=${token}`,
-      keepUnusedDataFor: SESSION_SECONDS,
-      extraOptions: { skipAuth: true },
-    }),
   }),
 });

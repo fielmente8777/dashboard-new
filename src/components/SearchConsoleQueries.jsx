@@ -1,15 +1,25 @@
-import axios from "axios";
-import { Eye, Lock, MousePointerClick, Percent, Search, Settings } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { BASE_URL } from "../data/constant";
+import { Eye, Lock, MousePointerClick, Percent, Plug, Search, Settings } from "lucide-react";
+import { useSelector } from "react-redux";
+import { useGetSearchQueriesQuery } from "../redux/api/analyticsApi";
+import { selectHid } from "../redux/slice/UserSlice";
 import { useAnalyticsRange } from "./Analytics/analyticsRange";
 import Card from "./ui/Card";
 import DataTable from "./ui/DataTable";
 import Icon from "./ui/Icon";
 import { EmptyState, Skeleton } from "./ui/States";
 
-// What to show for each error_code the backend can answer with.
+// What to show for each errorCode of the search report (redux/api/analyticsApi).
 const STATES = {
+  NOT_CONNECTED: {
+    icon: Plug,
+    title: "Google isn't connected for this hotel",
+    description: "Connect Google Analytics in Integrations to see your Google searches.",
+  },
+  SIGN_IN_EXPIRED: {
+    icon: Plug,
+    title: "The Google sign-in has expired",
+    description: "Connect Google Analytics again in Integrations.",
+  },
   NOT_CONFIGURED: {
     icon: Settings,
     title: "Search Console isn't set up for this hotel",
@@ -31,7 +41,6 @@ const STATES = {
     description: "There's no Search Console data for the selected dates.",
   },
 };
-STATES.BAD_SITE_URL = STATES.PERMISSION_DENIED;
 
 const Total = ({ icon, label, value }) => (
   <div className="flex items-center gap-2 rounded-lg bg-app-surface-secondary px-3 py-1.5">
@@ -42,53 +51,14 @@ const Total = ({ icon, label, value }) => (
 );
 
 // The searches people used to find the hotel's website on Google, for the
-// Google Analytics property and date range picked on the page.
+// date range picked on the page.
 const SearchConsoleQueries = () => {
   const range = useAnalyticsRange();
-  const [queries, setQueries] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [statusCode, setStatusCode] = useState(null);
-  const [propertyId, setPropertyId] = useState(() => localStorage.getItem("activePropertyId"));
-
-  // the backend works out the site from the GA property
-  const fetchQueries = useCallback(async ({ start, end }, property) => {
-    if (!property) {
-      setLoading(false);
-      setStatusCode("NOT_CONFIGURED");
-      return;
-    }
-    try {
-      setLoading(true);
-      const { data } = await axios.get(
-        `${BASE_URL}/google/analytics-search-queries/${property}`,
-        { params: { startDate: start, endDate: end, t: Date.now() } },
-      );
-      // expected failures come back as 200 with an error_code
-      setStatusCode(data.error_code || null);
-      setQueries(data.topQueries || []);
-      if (!data.error_code) {
-        window.dispatchEvent(new CustomEvent("gsc_configured", { detail: { property_id: property } }));
-      }
-    } catch (err) {
-      console.error("GSC fetch failed:", err);
-      setStatusCode("API_ERROR");
-      setQueries([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchQueries(range, propertyId);
-  }, [range, propertyId, fetchQueries]);
-
-  // the property can be switched in the Google Analytics card
-  useEffect(() => {
-    const onProperty = (e) =>
-      setPropertyId(e.detail?.property_id || localStorage.getItem("activePropertyId"));
-    window.addEventListener("dashboard_property_changed", onProperty);
-    return () => window.removeEventListener("dashboard_property_changed", onProperty);
-  }, []);
+  const hid = useSelector(selectHid);
+  const report = useGetSearchQueriesQuery({ hid, range: { start: range.start, end: range.end } }, { skip: !hid });
+  const queries = report.currentData?.queries || [];
+  const loading = report.isUninitialized || (report.isFetching && !report.currentData);
+  const statusCode = report.isError ? report.error?.errorCode || "API_ERROR" : null;
 
   const totals = queries.reduce(
     (acc, q) => ({ clicks: acc.clicks + (q.clicks || 0), impressions: acc.impressions + (q.impressions || 0) }),

@@ -1,13 +1,14 @@
 import { BarChart3, Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_COLORS, axisProps, formatCompact, gridProps, tooltipProps } from "../../../components/Charts/chartTheme";
+import { CHART_COLORS, axisProps, gridProps, tooltipProps } from "../../../components/Charts/chartTheme";
 import Icon from "../../../components/ui/Icon";
 import IconButton from "../../../components/ui/IconButton";
 import Segmented from "../../../components/ui/Segmented";
 import { Skeleton } from "../../../components/ui/States";
 import { Sources } from "../../../data/constant";
 import { BookingReport } from "../bookingReport";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 // one series per chart, so one hue (checked against both chart surfaces)
 const BAR_COLOR = CHART_COLORS[0];
@@ -22,8 +23,9 @@ const METRICS = [
   { value: "value", label: "Value" },
 ];
 
-const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-const fmt = (metric) => (metric === "value" ? (v) => `₹${formatCompact(v)}` : (v) => Number(v || 0).toLocaleString("en-IN"));
+// the currency picked in the top bar
+const rupees = (n) => formatMoney(Number(n || 0), { digits: 0 });
+const fmt = (metric) => (metric === "value" ? (v) => formatMoney(Number(v || 0), { compact: true }) : (v) => Number(v || 0).toLocaleString("en-IN"));
 const pad = (n) => String(n).padStart(2, "0");
 
 // the last `count` months, oldest first: [{ key: "2026-07", label: "Jul" }]

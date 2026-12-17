@@ -1,11 +1,10 @@
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
-// these endpoints have never been sent the Authorization header
-const NODE_OPEN = { service: "node", skipAuth: true };
-const CORE_OPEN = { skipAuth: true };
+// gian-new: src/modules/integrations, and Google Analytics
+const APP = { service: "app" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "ExotelAccount"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "IntegrationApps", "ExotelAccount", "Analytics", "SearchSite"] });
 
 // Connecting and disconnecting apps on the Integrations page.
 // Each answer is passed through as the API sends it.
@@ -25,14 +24,43 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // hid -> { ndid, hid, apps: { whatsapp, meta_leads, exotel, gmail, google_ads,
+    // google_analytics, google_business, sender_email }, canManage, capabilities }
+    // Each app: { connected, summary, managedBy, warnings: [{ code, message }], details }.
+    // Read from each app's own records on gian-new (the flags above drift).
+    // Read it with hooks/useIntegrationStatus.
+    getIntegrationApps: build.query({
+      query: (hid) => ({ url: "/api/v1/integrations", params: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      providesTags: ["IntegrationApps"],
+      extraOptions: APP,
+    }),
+
+    // { hid, app } - app: meta_leads | exotel | gmail | google_analytics
+    // -> { app, changed, message, pages? } (stops the app itself, not just its flag)
+    disconnectApp: build.mutation({
+      query: ({ hid, app }) => ({ url: `/api/v1/integrations/${app}/disconnect`, method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      invalidatesTags: ["Integration", "IntegrationApps", "ExotelAccount"],
+      extraOptions: APP,
+    }),
+
+    // hid -> { url }: Sign in with Meta on gian-new (only when capabilities.metaSignIn)
+    startMetaSignIn: build.mutation({
+      query: (hid) => ({ url: "/api/v1/integrations/meta/start", method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      extraOptions: APP,
+    }),
+
     // { ndid, hid } -> { result: { docs: { authUrl } } }
+    // Signed in: gian takes the account from the token (ndid is only checked against it).
     connectMetaLead: build.mutation({
       query: ({ ndid, hid }) => ({
         url: "/api/v1/auth/meta/start",
         params: { ndid, hid },
         headers: { "x-ndid": ndid, "ngrok-skip-browser-warning": "true" },
       }),
-      extraOptions: NODE_OPEN,
+      extraOptions: NODE,
     }),
 
     // Google Ads connects through gian-new now: googleAdsApi.startGoogleAdsConnect
@@ -63,7 +91,7 @@ export const integrationsApi = api.injectEndpoints({
         params: { hid },
         body,
       }),
-      invalidatesTags: ["Integration", "ExotelAccount"],
+      invalidatesTags: ["Integration", "IntegrationApps", "ExotelAccount"],
       extraOptions: NODE,
     }),
 
@@ -94,26 +122,41 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // { client_id, client_secret } -> { Status, Message }
+    // { hid, clientId, clientSecret } -> { app: "otpless", connected, hid } (was nexon /otp/connect)
     connectOtpLess: build.mutation({
-      query: (body) => ({ url: "/otp/connect", method: "POST", body }),
+      query: (body) => ({ url: "/api/v1/integrations/otpless", method: "POST", body }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
-    // Google Analytics: hid -> { connected }
+    // Google Analytics: hid -> { connected, email, propertyId }
     getAnalyticsStatus: build.mutation({
-      query: (hid) => ({ url: `/google/status/${hid}` }),
-      extraOptions: CORE_OPEN,
+      query: (hid) => ({ url: "/api/v1/google/analytics/connection", params: { hid } }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
+    }),
+
+    // hid -> { url } - Google's sign-in page, for a popup. The popup posts
+    // { type: "GOOGLE_OAUTH_SUCCESS", email } or { type: "GOOGLE_OAUTH_FAILED", reason } back.
+    startAnalyticsConnect: build.mutation({
+      query: (hid) => ({ url: "/api/v1/google/analytics/connect", method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
     disconnectAnalytics: build.mutation({
-      query: (hid) => ({ url: "/google/disconnect", method: "POST", body: { hid } }),
-      extraOptions: CORE_OPEN,
+      query: (hid) => ({ url: "/api/v1/google/analytics/connection", method: "DELETE", params: { hid } }),
+      invalidatesTags: ["Analytics", "SearchSite"],
+      extraOptions: APP,
     }),
   }),
 });
 
 export const {
   useGetIntegrationStatusQuery,
+  useGetIntegrationAppsQuery,
+  useDisconnectAppMutation,
+  useStartMetaSignInMutation,
   useConnectMetaLeadMutation,
   useStartGmailAuthMutation,
   useDisconnectIntegrationMutation,
@@ -122,5 +165,6 @@ export const {
   useRefreshExotelOverviewMutation,
   useConnectOtpLessMutation,
   useGetAnalyticsStatusMutation,
+  useStartAnalyticsConnectMutation,
   useDisconnectAnalyticsMutation,
 } = integrationsApi;

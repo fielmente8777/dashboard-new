@@ -1,5 +1,5 @@
 import { Bot, Check, Copy, MessageCircle, Play, ShieldCheck, Sparkles, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import CodeBlock from "../../../components/ui/CodeBlock";
@@ -99,20 +99,21 @@ const Variables = ({ form }) => {
 
 const sampleValue = (input, sample) => sample?.[input.name] ?? input.default ?? (input.type === "boolean" ? false : input.type === "enum" ? input.enumValues?.[0] || "" : "");
 
-const TestRunner = ({ form, actionId, channel, hid, runNonce }) => {
+const TestRunner = ({ form, actionId, channel, hid, testRequest, onTestStarted }) => {
   const [testAction, { isLoading }] = useTestAiAgentActionMutation();
   const { confirm } = useConfirm();
   const [values, setValues] = useState({});
   const [live, setLive] = useState(false);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
+  const started = useRef(null);
 
-  const run = async (confirmed = false) => {
-    if (live && !confirmed && !(await confirm("This calls the real API or changes real data (bookings, leads, messages). Run it?", { title: "Run for real", confirmText: "Run for real", variant: "danger" }))) return;
+  const run = async (runLive = false) => {
+    if (runLive && !(await confirm("This calls the real API or changes real data (bookings, leads, messages). Run it?", { title: "Run for real", confirmText: "Run for real", variant: "danger" }))) return;
     setError("");
     const input = Object.fromEntries(form.inputs.map((i) => [i.name, values[i.name] ?? sampleValue(i, form.sampleInput)]).filter(([, v]) => v !== ""));
     try {
-      setReport(await testAction({ channel, hid, id: actionId, input, live, action: toPayload(form) }).unwrap());
+      setReport(await testAction({ channel, hid, id: actionId, input, live: runLive, action: toPayload(form) }).unwrap());
     } catch (e) {
       setReport(null);
       const fields = e?.data?.errors;
@@ -120,15 +121,19 @@ const TestRunner = ({ form, actionId, channel, hid, runNonce }) => {
     }
   };
 
-  // "Save & Test" in the editor
+  // "Save & Test" always previews the action that was just saved.
   useEffect(() => {
-    if (runNonce && actionId) run(true);
+    if (!testRequest || testRequest.actionId !== actionId || started.current === testRequest) return;
+    started.current = testRequest;
+    onTestStarted(null);
+    setLive(false);
+    run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runNonce]);
+  }, [testRequest, actionId]);
 
   if (!actionId) return <p className="text-xs text-app-text-muted">Save the action first, then test it here.</p>;
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(); }}>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(live); }}>
       {form.inputs.map((input) => (
         <Field key={input.name} label={`${input.name}${input.required ? " *" : ""}`} as={input.type === "enum" || input.type === "boolean" ? "div" : "label"}>
           {input.type === "enum" || input.type === "boolean" ? (
@@ -164,13 +169,13 @@ const TestRunner = ({ form, actionId, channel, hid, runNonce }) => {
   );
 };
 
-const ActionSidePanel = ({ form, actionId, channel, hid, runNonce }) => (
+const ActionSidePanel = ({ form, actionId, channel, hid, testRequest, onTestStarted }) => (
   <div className="flex min-w-0 flex-col gap-4">
     <Panel title="Action preview" icon={ShieldCheck}><Preview form={form} /></Panel>
     <Panel title="Variables & outputs" icon={Copy}><Variables form={form} /></Panel>
     <Panel title="Test this action" icon={Play}>
       <p className="mb-3 text-xs text-app-text-muted">Uses the form as it is now ({typeLabel(form.executor.type)}). No AI credits.</p>
-      <TestRunner key={actionId || "new"} form={form} actionId={actionId} channel={channel} hid={hid} runNonce={runNonce} />
+      <TestRunner key={actionId || "new"} form={form} actionId={actionId} channel={channel} hid={hid} testRequest={testRequest} onTestStarted={onTestStarted} />
     </Panel>
   </div>
 );

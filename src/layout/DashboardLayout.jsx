@@ -15,7 +15,8 @@ import ViewOnlyPageNotice from "../components/ViewOnly/ViewOnlyPageNotice";
 import { isHiddenForViewer } from "../components/ViewOnly/viewOnlyPages";
 import { isViewerSession } from "../utils/session";
 import { reportViewerPage } from "../utils/viewerPageReporter";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
+import { useCurrency } from "../hooks/useCurrency";
 
 export default function DashboardLayout({ children }) {
   // an ended or paused subscription shows the renew screen in place of every page
@@ -31,6 +32,9 @@ export default function DashboardLayout({ children }) {
   const missingApp = app && !hasApp(subscription, app) ? app : null;
   // a new page opens at the top; Back returns to where it was
   const scrollRef = usePageScroll();
+  // another currency picked (top bar or a page's switcher): the page is drawn again, like
+  // Google Ads reloads when its currency changes, so no price is left in the old one
+  const { viewKey } = useCurrency();
   // a view-only login: a banner over every page, and the account-management pages closed
   const viewOnly = isViewerSession();
   const closedForViewer = viewOnly && isHiddenForViewer(page);
@@ -40,7 +44,10 @@ export default function DashboardLayout({ children }) {
   }, [viewOnly, page, hid]);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    // pinned to the screen and clipped (not just overflow-hidden, which a focus or
+    // scrollIntoView can still scroll): only the page area below scrolls, so the sidebar
+    // and top bar never slide up and leave a blank strip
+    <div className="fixed inset-0 flex overflow-clip">
       <Sidebar />
 
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden scrollbar-hidden bg-app-bg transition-colors duration-200">
@@ -57,7 +64,7 @@ export default function DashboardLayout({ children }) {
           ) : missingApp ? (
             <FeatureLock app={missingApp} />
           ) : (
-            children
+            <Fragment key={viewKey}>{children}</Fragment>
           )}
           {/* room for the AI assistant button at the bottom right (chatbot/ChatbotWidget.jsx):
               the last row of any page can be scrolled clear of it. Full-screen chat pages

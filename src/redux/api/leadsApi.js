@@ -2,10 +2,9 @@ import { baseApi } from "./baseApi";
 import { toLegacyLead, toLegacyLeadStats } from "../../utils/leadView";
 
 const NODE = { service: "node" };
-// gian-new (dashboard v3)
 const APP = { service: "app" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Lead", "LeadWebhooks"] });
 
 // "a" | ["a", "b"] | "" -> "a" | "a,b" | undefined
 const toListParam = (value) => {
@@ -88,12 +87,10 @@ export const leadsApi = api.injectEndpoints({
 
     // Every enquiry of a location, unpaged; the analytics page counts them.
     getAllEnquiries: build.query({
-      query: (hid) => ({
-        url: "/eazotel/get-all-contact-queries",
-        params: { hId: hid },
-      }),
-      transformResponse: (response) => response?.Data || [],
+      query: (hid) => ({ url: "/api/v1/leads/enquiries", params: { hid } }),
+      transformResponse: (response) => response?.data || [],
       providesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
     // { hid, leadId } -> the lead, or null. `hid` is the lead's own location.
@@ -163,21 +160,56 @@ export const leadsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // Adds one lead by hand. Body: { Name, Contact, Email, hId, ndid, Domain,
-    // status, created_from, campaign_name, notes, check_in, check_out, numberOfGuest }
+    // Adds one lead by hand (gian-new). Takes the Add lead form's fields:
+    // { Name, Contact, Email, hId, status, created_from, campaign_name, notes,
+    //   check_in, check_out, numberOfGuest } -> { id (the lead's guest_id), enquiryId }
     createLead: build.mutation({
-      query: (body) => ({ url: "/eazotel/addcontacts", method: "POST", body }),
+      query: (lead) => ({
+        url: "/api/v1/leads/enquiries",
+        method: "POST",
+        body: {
+          hid: String(lead.hId),
+          name: lead.Name,
+          phone: lead.Contact,
+          email: lead.Email || null,
+          source: lead.created_from || null,
+          stage: lead.status || "Open",
+          campaign: lead.campaign_name || null,
+          notes: (lead.notes || []).map(({ activitySource, message, createdAt, updatedAt }) => ({
+            activitySource,
+            message,
+            createdAt,
+            updatedAt,
+          })),
+          checkIn: lead.check_in || null,
+          checkOut: lead.check_out || null,
+          guests: lead.numberOfGuest != null && lead.numberOfGuest !== "" ? String(lead.numberOfGuest) : null,
+        },
+      }),
+      transformResponse: (response) => response?.data,
       invalidatesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
-    // up to 10 lead ids at a time
+    // "I'm interested in services": a request to the Eazotel team (gian-new)
+    requestServices: build.mutation({
+      query: (services) => ({
+        url: "/api/v1/leads/service-requests",
+        method: "POST",
+        body: { services },
+      }),
+      extraOptions: APP,
+    }),
+
+    // up to 100 lead ids at a time
     deleteLeads: build.mutation({
       query: (ids) => ({
-        url: "/eazotel/delete-multiple-contact-queries",
+        url: "/api/v1/leads/enquiries",
         method: "DELETE",
         body: { ids },
       }),
       invalidatesTags: ["Lead"],
+      extraOptions: APP,
     }),
 
     // { hid, leads } - one batch of leads read from a CSV file
@@ -232,41 +264,26 @@ syncMetaLeads: build.mutation({
   extraOptions: NODE,
 }),
 
-    // --- one-time password that guards the export ---
-    // sends the code to the account's WhatsApp number
-    // { hid, channel: "whatsapp" | "email" }. Email goes only to the owner's login email and the
-    // marketing email; the answer's result.docs.sentTo lists them masked.
-    sendExportOtp: build.mutation({
-      query: ({ hid, channel = "whatsapp" }) => ({
-        url: "/api/v1/otp/send-otp",
-        method: "POST",
-        params: { hid, channel },
-      }),
-      extraOptions: NODE,
+    // hid -> { google|wordpress|webflow: { usedOld, movedAt } }: whether the old gian webhook brought
+    // this account leads, and whether the hotel said it moved to the new link (Settings → Lead webhooks)
+    getLeadWebhookStatus: build.query({
+      query: (hid) => ({ url: "/api/v1/leads/webhooks", params: { hid } }),
+      transformResponse: (response) => response?.data ?? null,
+      providesTags: ["LeadWebhooks"],
+      extraOptions: APP,
     }),
-
-    // where the export code can be emailed, masked: { email: ["ow***@hotel.com", ...] }
-    getExportOtpTargets: build.query({
-      query: () => "/api/v1/otp/targets",
-      transformResponse: (response) => response?.result ?? response?.data ?? response,
-      extraOptions: NODE,
-    }),
-
-    // { ndid, otp } -> true when the code is right
-    verifyExportOtp: build.mutation({
-      query: (body) => ({
-        url: "/api/v1/otp/verify-otp",
-        method: "POST",
-        body,
-      }),
-      transformResponse: (response) => ({
-        verified: Boolean(
-          response?.result?.success && response?.result?.docs?.response,
+    // { hid, kind, moved } -> the new status
+    setLeadWebhookMoved: build.mutation({
+      query: ({ hid, kind, moved }) => ({ url: `/api/v1/leads/webhooks/${kind}`, method: "PUT", body: { hid: String(hid), moved } }),
+      transformResponse: (response) => response?.data ?? null,
+      onQueryStarted: (arg, { dispatch, queryFulfilled }) =>
+        queryFulfilled.then(
+          ({ data }) => data && dispatch(leadsApi.util.upsertQueryData("getLeadWebhookStatus", arg.hid, data)),
+          () => {},
         ),
-        message: response?.result?.responseMessage || response?.responseMessage,
-      }),
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
+
   }),
 });
 
@@ -281,12 +298,12 @@ export const {
   useExportLeadsMutation,
   useUpdateLeadMutation,
   useCreateLeadMutation,
+  useRequestServicesMutation,
   useDeleteLeadsMutation,
   useImportLeadsMutation,
   useUploadLeadsImportFileMutation,
   usePreviewLeadsImportMutation,
   useSyncMetaLeadsMutation,
-  useSendExportOtpMutation,
-  useGetExportOtpTargetsQuery,
-  useVerifyExportOtpMutation,
+  useGetLeadWebhookStatusQuery,
+  useSetLeadWebhookMovedMutation,
 } = leadsApi;

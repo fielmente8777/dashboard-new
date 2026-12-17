@@ -50,9 +50,17 @@ describe("teamMembers: gian-new areas <-> the dashboard's access flags", () => {
     assert.equal(user._id, "m1");
     assert.equal(user.emailId, "riya@lake.test");
     assert.deepEqual(user.assigned_location, [
-      { hid: "11111111", disPlayLocation: "Lake View", accessScope: { enquiriesManagement: true, leadgenform: true } },
+      {
+        hid: "11111111",
+        disPlayLocation: "Lake View",
+        accessScope: { enquiriesManagement: true, leadgenform: true },
+        areas: ["leads"],
+      },
     ]);
     assert.equal(user.canEdit, true);
+    // no kind from an older gian-new = a full user (the safe count)
+    assert.equal(user.kind, "full");
+    assert.equal(fromTeamMember({ id: "m2", email: "d@x.test", kind: "front_desk", locations: [] }, AREAS).kind, "front_desk");
   });
 
   it("the add form's body becomes one gian-new row", () => {

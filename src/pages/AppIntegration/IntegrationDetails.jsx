@@ -125,10 +125,17 @@ function IntegrationDetails() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
-            {state === "available" && (
+            {(state === "available" || state === "guide") && (
               <Button icon={Plug} loading={busy} onClick={() => integrations.connect(app)} className="w-full sm:w-auto">
-                Connect {app.name}
+                {state === "guide" ? "Set up" : "Connect"} {app.name}
               </Button>
+            )}
+            {state === "guide" && app.openPage && (
+              <Link to={dashboardPath(app.openPage)} className="w-full sm:w-auto">
+                <Button variant="secondary" className="w-full">
+                  {app.openLabel || `Open ${app.name}`} <ArrowRight className="size-4" />
+                </Button>
+              </Link>
             )}
             {state === "locked" && (
               <ContactSupportButton icon={Lock} className="w-full sm:w-auto">
@@ -167,15 +174,15 @@ function IntegrationDetails() {
           {connected ? (
             <Panel app={app} integrations={integrations} />
           ) : (
-            <Card title="How to connect" description={state === "soon" ? "Not available yet: we'll let you know when it is." : undefined}>
+            <Card title={state === "guide" ? "How to set it up" : "How to connect"} description={state === "soon" ? "Not available yet: we'll let you know when it is." : undefined}>
               {app.steps?.length ? (
                 <Steps steps={app.steps} />
               ) : (
                 <p className="text-sm text-app-text-muted">Nothing to set up yet.</p>
               )}
-              {state === "available" && (
+              {(state === "available" || state === "guide") && (
                 <Button icon={Plug} loading={busy} onClick={() => integrations.connect(app)} className="mt-5 w-full sm:w-auto">
-                  Connect {app.name}
+                  {state === "guide" ? "Set up" : "Connect"} {app.name}
                 </Button>
               )}
             </Card>
