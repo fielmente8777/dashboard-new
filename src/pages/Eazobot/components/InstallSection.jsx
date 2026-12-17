@@ -1,6 +1,7 @@
 import { useState } from "react";
 import CodeBlock from "../../../components/ui/CodeBlock";
 import { Field, Input } from "../../../components/ui/Field";
+import { useGetWebsiteProfileQuery } from "../../../redux/api/websiteApi";
 import { installScripts, TRACKING_FIELDS } from "../eazbotUtils";
 
 const STEPS = [
@@ -10,8 +11,15 @@ const STEPS = [
 ];
 
 const InstallSection = ({ tenant }) => {
-  // only for the code below; not saved anywhere
-  const [tracking, setTracking] = useState({ ga4Id: "", adsConversion: "" });
+  // GA4 starts from the ID already saved in CMS > Profile and Links (read only here)
+  const profile = useGetWebsiteProfileQuery(tenant?.hid, { skip: !tenant?.hid });
+  const savedGa4 = String(profile.data?.tracking?.analytics || "").trim();
+  // only for the code below; not saved anywhere. null = not edited, use the saved ID
+  const [edits, setEdits] = useState({ ga4Id: null, adsConversion: "" });
+  const tracking = {
+    ga4Id: edits.ga4Id ?? (TRACKING_FIELDS[0].pattern.test(savedGa4) ? savedGa4 : ""),
+    adsConversion: edits.adsConversion,
+  };
   const scripts = installScripts(tenant, tracking);
 
   return (
@@ -32,6 +40,7 @@ const InstallSection = ({ tenant }) => {
           <p className="text-sm font-medium text-app-text">Lead conversion tracking (optional)</p>
           <p className="text-xs text-app-text-muted">
             Add this website's IDs to count each chatbot lead as a conversion. They are added to the code below only.
+            {tracking.ga4Id && edits.ga4Id === null && " GA4 is filled in from Profile and Links."}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -47,7 +56,7 @@ const InstallSection = ({ tenant }) => {
                   value={value}
                   placeholder={placeholder}
                   spellCheck={false}
-                  onChange={(e) => setTracking((prev) => ({ ...prev, [key]: e.target.value.trim() }))}
+                  onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value.trim() }))}
                 />
               </Field>
             );
