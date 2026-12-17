@@ -93,10 +93,11 @@ export const OtpLessDialog = ({ open, onClose }) => {
     setSaving(true);
     try {
       const data = await connectOtpLess({
-        client_id: clientId.trim(),
-        client_secret: clientSecret.trim(),
+        hid: localStorage.getItem("hid") || undefined,
+        clientId: clientId.trim(),
+        clientSecret: clientSecret.trim(),
       }).unwrap();
-      if (data?.Status === false || data?.success === false) throw new Error(data?.Message || data?.message);
+      if (!data?.connected) throw new Error("OTPless did not connect.");
       showToast({ message: "OTPless connected" });
       onClose();
     } catch (error) {
