@@ -109,12 +109,26 @@ export const toPayload = (form) => ({
   redirection_url: "thankyou",
 });
 
-export const installScripts = ({ ndid, hid }) => ({
+// Optional lead-conversion IDs for the install script. Nothing is saved: they
+// only go into the copied code, and the chatbot fires them on the hotel's page
+// after a lead is saved. Same formats the chatbot widget accepts.
+export const TRACKING_FIELDS = [
+  { key: "ga4Id", label: "GA4 Measurement ID", placeholder: "G-XXXXXXXXXX", pattern: /^G-[A-Z0-9]+$/ },
+  { key: "adsConversion", label: "Google Ads conversion (ID/label)", placeholder: "AW-123456789/AbCdEfGhIj", pattern: /^AW-\d+\/[A-Za-z0-9_-]+$/ },
+];
+
+// "\n<indent>ga4Id: "G-...","  for every valid ID; "" when none
+const trackingLines = (tracking = {}, indent) =>
+  TRACKING_FIELDS.filter(({ key, pattern }) => pattern.test(tracking[key] || ""))
+    .map(({ key }) => `\n${indent}${key}: "${tracking[key]}",`)
+    .join("");
+
+export const installScripts = ({ ndid, hid }, tracking) => ({
   html: `<!-- Eazbot -->
 <script>
   window.eazbotConfig = {
     ndid: "${ndid || ""}",
-    hid: "${hid || ""}",
+    hid: "${hid || ""}",${trackingLines(tracking, "    ")}
   };
 </script>
 <script src="${CHATBOT_WIDGET_SCRIPT_URL}"></script>`,
@@ -124,7 +138,7 @@ export const installScripts = ({ ndid, hid }) => ({
   {\`
     window.eazbotConfig = {
       ndid: "${ndid || ""}",
-      hid: "${hid || ""}",
+      hid: "${hid || ""}",${trackingLines(tracking, "      ")}
     };
   \`}
 </Script>
