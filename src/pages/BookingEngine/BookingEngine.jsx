@@ -6,6 +6,7 @@ import {
   Megaphone,
   Package,
   Palette,
+  Settings2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import PageShell from "../../components/ui/PageShell";
@@ -39,10 +40,16 @@ const SECTIONS = [
     description: "Holiday packages promoted in your ads.",
   },
   {
-    page: PAGES.BOOKING_ENGINE_SETTINGS,
+    page: PAGES.BOOKING_CUSTOMIZATION,
     icon: Palette,
-    title: "Engine settings & look",
-    description: "Brand colour, logo, banner, check-in times and policies guests see.",
+    title: "Customization",
+    description: "Your logo, banner photo and brand colour, with a live preview.",
+  },
+  {
+    page: PAGES.BOOKING_ENGINE_SETTINGS,
+    icon: Settings2,
+    title: "Engine settings",
+    description: "Payments, tax, check-in times, policies, promo codes and add-ons.",
   },
   {
     page: PAGES.RESERVATION_DESK,

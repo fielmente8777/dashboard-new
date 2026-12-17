@@ -99,3 +99,20 @@ export const POPULAR_FACILITIES = [
 ];
 
 export const MAX_PACKAGE_IMAGES = 5;
+
+// ---- packages (Price packages, Ads packages) ----
+// "YYYY-MM-DD" of today, in the browser's own time zone
+export const todayISO = () => new Date().toLocaleDateString("en-CA");
+
+// where a package is in its life, from its first and last dates
+export const packageStatus = (start, end, today = todayISO()) => {
+  if (end && end < today) return "expired";
+  if (start && start > today) return "upcoming";
+  return "current";
+};
+
+export const PACKAGE_STATUSES = {
+  current: { label: "Running", tone: "green" },
+  upcoming: { label: "Upcoming", tone: "blue" },
+  expired: { label: "Expired", tone: "gray" },
+};

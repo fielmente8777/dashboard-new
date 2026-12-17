@@ -6,14 +6,11 @@ import {
   ExternalLink,
   FileText,
   Gift,
-  ImageOff,
-  Images,
   ListChecks,
   MapPin,
   Palette,
   Percent,
   Save,
-  Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
@@ -52,7 +49,7 @@ const FIELDS = [
 const TABS = [
   { value: "stay", label: "Bookings & stay" },
   { value: "payments", label: "Payments & tax" },
-  { value: "look", label: "Look & location" },
+  { value: "look", label: "Map & location" },
   { value: "policies", label: "Policies" },
   { value: "promos", label: "Promo codes" },
   { value: "extras", label: "Add-ons" },
@@ -98,36 +95,6 @@ const Row = ({ title, hint, children }) => (
   </div>
 );
 
-// The banner is one of the property's Gallery photos, chosen in Gallery ("Use on booking engine"),
-// so photos are uploaded and managed in one place. Here it is only shown, with a way there.
-const BannerFromGallery = ({ url, unsaved }) => {
-  const [broken, setBroken] = useState(false);
-  return (
-    <div className="space-y-2">
-      <div className="relative aspect-video overflow-hidden rounded-xl border border-app-border! bg-app-surface-secondary">
-        {url && !broken ? (
-          <img src={url} alt="Booking engine banner" className="h-full w-full object-cover" onError={() => setBroken(true)} />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-1 text-app-text-faint">
-            <Icon icon={ImageOff} size="xl" />
-            <span className="text-xs">{broken ? "This photo no longer exists" : "No banner yet"}</span>
-          </div>
-        )}
-      </div>
-      <Link
-        to={dashboardPath(PAGES.CMS_GALLERY)}
-        className="inline-flex h-8 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 text-xs font-medium text-app-text hover:bg-app-surface-secondary"
-      >
-        <Icon icon={Images} /> {url ? "Change in Gallery" : "Choose in Gallery"}
-      </Link>
-      <p className="text-xs text-app-text-faint">
-        In Gallery, tap <Icon icon={Star} size="xs" className="inline" /> on any photo to make it the banner. Upload new photos there too.
-        {unsaved && " Save your changes here first."}
-      </p>
-    </div>
-  );
-};
-
 // Booking engine → Engine settings: everything the guest booking page offers and shows, on
 // gian-new. The same settings are editable by Eazotel staff from the admin console.
 const EngineSettings = () => {
@@ -169,7 +136,7 @@ const EngineSettings = () => {
   return (
     <PageShell
       title="Engine settings"
-      description="What your booking page offers guests: payments, tax, times, rules, look, map, policies, promo codes and add-ons."
+      description="What your booking page offers guests: payments, tax, times, rules, map, policies, promo codes and add-ons. Its look (logo, banner, colour) is in Customization."
       actions={
         <>
           {link && (
@@ -300,32 +267,13 @@ const EngineSettings = () => {
 
           {tab === "look" && (
             <div className="grid items-start gap-5 lg:grid-cols-2">
-              <SettingsCard icon={Palette} title="Logo, banner and colour">
-                <div className="space-y-5">
-                  <Field as="div" label="Logo" hint={form.logoUrl ? "Shown in the header, footer and browser tab." : "Empty: your website logo is used."}>
-                    <ContentPhotoField value={form.logoUrl || form.websiteLogoUrl || ""} aspect="aspect-[3/1]" fit="object-contain p-3" onChange={(url) => set("logoUrl", url || null)} />
-                  </Field>
-                  <Field as="div" label="Banner photo" hint="The first, biggest photo on the booking page. Chosen in Gallery, where all your photos live.">
-                    <BannerFromGallery url={settings.data.bannerUrl} unsaved={hasChanges} />
-                  </Field>
-                  <Field label="Brand colour" hint="Your hotel's name in the header.">
-                    <span className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={form.brandColor || "#0a3a75"}
-                        onChange={(e) => set("brandColor", e.target.value)}
-                        className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-app-border! bg-app-surface p-1"
-                        aria-label="Brand colour"
-                      />
-                      <Input readOnly tabIndex={-1} value={(form.brandColor || "Default").toUpperCase()} className="font-mono" aria-hidden="true" />
-                      {form.brandColor && (
-                        <Button type="button" size="sm" variant="ghost" onClick={() => set("brandColor", null)}>
-                          Reset
-                        </Button>
-                      )}
-                    </span>
-                  </Field>
-                </div>
+              <SettingsCard icon={Palette} title="Logo, banner and colour" description="These moved to their own page, with a live preview of your booking page.">
+                <Link
+                  to={dashboardPath(PAGES.BOOKING_CUSTOMIZATION)}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 text-sm font-medium text-app-text hover:bg-app-surface-secondary"
+                >
+                  <Icon icon={Palette} /> Open Customization
+                </Link>
               </SettingsCard>
               <SettingsCard icon={MapPin} title="Map and nearby places" description="The map shows only when one is set.">
                 <div className="space-y-4">

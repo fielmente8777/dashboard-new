@@ -3,15 +3,22 @@ import { useEffect, useState } from "react";
 import FileDropZone from "./FileDropZone";
 import Icon from "./Icon";
 
-// Picks several images and previews them. `files` is an array of File.
+// Picks several images and previews them. `files` is an array of File, or of image links
+// already uploaded (kept as they are, e.g. when a saved item is edited).
 const ImageListPicker = ({ files, onChange, max = 8 }) => {
   const [previews, setPreviews] = useState([]);
   const isFull = files.length >= max;
 
   useEffect(() => {
-    const urls = files.map((file) => URL.createObjectURL(file));
+    const made = [];
+    const urls = files.map((file) => {
+      if (typeof file === "string") return file;
+      const url = URL.createObjectURL(file);
+      made.push(url);
+      return url;
+    });
     setPreviews(urls);
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+    return () => made.forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
 
   const addFiles = (picked) => {
@@ -48,19 +55,19 @@ const ImageListPicker = ({ files, onChange, max = 8 }) => {
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {files.map((file, index) => (
             <li
-              key={`${file.name}-${file.lastModified}-${index}`}
+              key={typeof file === "string" ? `${file}-${index}` : `${file.name}-${file.lastModified}-${index}`}
               className="relative aspect-square overflow-hidden rounded-lg bg-app-surface-secondary"
             >
               {previews[index] && (
                 <img
                   src={previews[index]}
-                  alt={file.name}
+                  alt={file.name || ""}
                   className="h-full w-full object-cover"
                 />
               )}
               <button
                 type="button"
-                aria-label={`Remove ${file.name}`}
+                aria-label={`Remove ${file.name || "image"}`}
                 title="Remove"
                 onClick={() => onChange(files.filter((_, i) => i !== index))}
                 className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-red-600"
