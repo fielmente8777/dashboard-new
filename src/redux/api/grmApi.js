@@ -1,44 +1,34 @@
 import { baseApi } from "./baseApi";
 
-// this backend answers 404 "Request not found" when a hotel simply has no
-// requests yet; that is an empty list, not an error
-const okOrEmpty = (response) => response.ok || response.status === 404;
+// Guest requests (GRM) on gian-new: /api/v1/grm/*. The hotel's own sign-in is sent;
+// the user needs Guest requests (GRM) access for the property.
+// The pages count and filter the list themselves, so read the newest 200 at once.
+const LIST_LIMIT = 200;
 
 export const grmApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    // { hid, ndid } - every request guests raised for this hotel location
+    // { hid } - the requests guests raised at this property, newest first
     getGuestRequests: build.query({
-      query: ({ hid, ndid }) => ({
-        url: "/api/getrequest",
-        method: "POST",
-        body: { ndid, hid },
-        validateStatus: okOrEmpty,
-      }),
+      query: ({ hid }) => ({ url: "/api/v1/grm/requests", params: { hid, limit: LIST_LIMIT } }),
       transformResponse: (response) => response?.data || [],
-      // this backend identifies the hotel by the ids in the body
-      extraOptions: { service: "grm", skipAuth: true },
+      extraOptions: { service: "app" },
     }),
 
-    // { hid, ndid } - the emergency requests guests raised for this hotel location
+    // { hid } - the emergency alerts guests raised at this property, newest first
     getEmergencyRequests: build.query({
-      query: ({ hid, ndid }) => ({
-        url: "/api/getallemergencyrequest",
-        method: "POST",
-        body: { ndid, hid },
-        validateStatus: okOrEmpty,
-      }),
+      query: ({ hid }) => ({ url: "/api/v1/grm/emergencies", params: { hid, limit: LIST_LIMIT } }),
       transformResponse: (response) => response?.data || [],
-      extraOptions: { service: "grm", skipAuth: true },
+      extraOptions: { service: "app" },
     }),
 
-    // { requestId, status } - status is one of REQUEST_STATUSES in pages/Grm/constants
+    // { hid, requestId, status } - status is one of REQUEST_STATUSES in pages/Grm/constants
     updateRequestStatus: build.mutation({
-      query: ({ requestId, status }) => ({
-        url: "/api/request",
-        method: "PUT",
-        body: { requestId, status },
+      query: ({ hid, requestId, status }) => ({
+        url: `/api/v1/grm/requests/${encodeURIComponent(requestId)}`,
+        method: "PATCH",
+        body: { hid, status },
       }),
-      extraOptions: { service: "grm", skipAuth: true },
+      extraOptions: { service: "app" },
     }),
   }),
 });
