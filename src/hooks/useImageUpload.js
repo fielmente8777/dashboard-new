@@ -8,6 +8,7 @@ import { compressPhoto } from "../utils/imageCompress";
 // upload(file) resolves with the hosted image link (media.eazotel.com, on gian-new). When the
 // upload fails it shows an error toast and resolves with null.
 // uploadAll(files) does the same for a list: an array of links, or null as soon as one fails.
+// A link in the list (an image uploaded before) is kept as it is.
 // folder: where it is kept: "website" (default), "packages", "engine" or "rooms".
 export const useImageUpload = (folder = "website") => {
   const { showToast } = useToast();
@@ -35,7 +36,7 @@ export const useImageUpload = (folder = "website") => {
     async (files) => {
       const urls = [];
       for (const file of files) {
-        const url = await upload(file);
+        const url = typeof file === "string" ? file : await upload(file);
         if (!url) return null;
         urls.push(url);
       }
