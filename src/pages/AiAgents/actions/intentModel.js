@@ -80,3 +80,51 @@ export const placeholdersIn = (http) => {
   const text = [http?.url, http?.bodyTemplate, ...(http?.headers || []).map((h) => h.value)].join(" ");
   return [...new Set([...text.matchAll(/\{\{\s*input\.([a-zA-Z_][\w]*)\s*\}\}/g)].map((m) => m[1]))];
 };
+
+export const customActionErrorLocation = (field) => {
+  if (field === "executor.http.bodyTemplate") return { step: 1, tab: "body" };
+  if (field.startsWith("executor.http.headers")) return { step: 1, tab: "headers" };
+  if (field.startsWith("executor.http.auth")) return { step: 1, tab: "auth" };
+  if (field.startsWith("executor") || field.startsWith("examples") || ["name", "key", "description", "confirmationText"].includes(field)) return { step: 1 };
+  return { step: 2 };
+};
+
+const REQUEST_TAB_LABELS = { body: "Body", headers: "Headers", auth: "Auth" };
+
+export const customActionErrorPath = (method, field) => {
+  const { step, tab } = customActionErrorLocation(field);
+  const section = step === 1 ? "Request" : "Variables & test";
+  const panel = REQUEST_TAB_LABELS[tab] || (
+    field === "connectionTest" || field.startsWith("testInput.") ? "Test the connection" :
+    field.startsWith("inputs") ? "Variables the agent collects" : ""
+  );
+  return [method, section, panel].filter(Boolean).join(" → ");
+};
+
+export const liveRequestWarning = (method) => ({
+  POST: "A live POST can create a record or trigger an operation.",
+  PUT: "A live PUT can replace or update a record.",
+  PATCH: "A live PATCH can update part of a record.",
+  DELETE: "A live DELETE can remove a record.",
+})[method];
+
+export const connectionTestInput = (inputs, entered, sample) => {
+  const values = [];
+  const args = [];
+  const errors = {};
+  for (const input of inputs) {
+    if (!input.name) continue;
+    const fallback = Object.hasOwn(sample, input.name) ? sample[input.name] : input.default;
+    const raw = Object.hasOwn(entered, input.name) ? entered[input.name] : fallback;
+    const value = typeof raw === "string" ? raw.trim() : raw;
+    values.push([input.name, raw ?? ""]);
+    if (value == null || value === "") {
+      if (input.required) errors[`testInput.${input.name}`] = `Enter a test value for ${input.name}.`;
+      continue;
+    }
+    if (input.type === "number" && Number.isFinite(Number(value))) args.push([input.name, Number(value)]);
+    else if (input.type === "boolean") args.push([input.name, value === true || value === "true"]);
+    else args.push([input.name, value]);
+  }
+  return { values: Object.fromEntries(values), args: Object.fromEntries(args), errors };
+};

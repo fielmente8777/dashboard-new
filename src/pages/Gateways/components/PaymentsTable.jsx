@@ -1,18 +1,13 @@
 import Badge from "../../../components/ui/Badge";
 import DataTable from "../../../components/ui/DataTable";
 import { PAYMENT_STATUS } from "../constants";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 // Razorpay sends amounts in the smallest unit (paise) and dates in seconds
 const formatAmount = (amount, currency = "INR") => {
   if (amount === undefined || amount === null) return "—";
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-    }).format(amount / 100);
-  } catch {
-    return `${amount / 100} ${currency}`;
-  }
+  // shown in the currency picked in the top bar
+  return formatMoney(amount / 100, { from: currency || "INR", digits: 2, minDigits: 2 });
 };
 
 const formatDateTime = (seconds) =>

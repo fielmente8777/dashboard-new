@@ -37,6 +37,14 @@ export const SUPPORT_LABELS = {
   enterprise: "Dedicated account manager",
 };
 
+// the support column of "Compare plans"
+export const SUPPORT_SHORT = {
+  none: "Community",
+  standard: "Email",
+  premium: "Priority",
+  enterprise: "Dedicated account manager",
+};
+
 export const PHASE_LABELS = {
   none: "No plan yet",
   trial: "Free trial",
@@ -60,3 +68,19 @@ export const effectiveMonthly = (price, cycle) => Math.round(price * (1 - (cycle
 
 // Whether this hotel can pay for the plan online (mirrors the server's rule).
 export const purchasable = (plan) => plan.price > 0 && plan.code !== "TRIAL";
+
+// What one more full user and one front-desk user cost on this plan, rupees per month
+// (a plan may set its own; null = the catalogue's price, 0 = included).
+export const userPrices = (plan, settings) => ({
+  extraUser: plan?.extraUserPrice ?? settings?.seatPrice ?? 0,
+  frontDesk: plan?.frontDeskUserPrice ?? settings?.frontDeskSeatPrice ?? 0,
+});
+
+// "1 full user included", "3 full users included", "Unlimited users"
+export const includedUsersText = (plan) => {
+  const n = plan?.limits?.teamMembers ?? 1;
+  if (n < 0) return "Unlimited users";
+  return `${n} full ${n === 1 ? "user" : "users"} included`;
+};
+
+export const usersWord = (n) => (n === 1 ? "user" : "users");

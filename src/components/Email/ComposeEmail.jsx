@@ -221,6 +221,8 @@ const fieldClass =
 //   initialDraft          a saved draft to continue (gian /email-marketing/drafts/:id)
 //   recipientBatchId / recipientLabel   the chosen people, saved with the draft
 //   onDraftsChanged()     a draft was created, deleted or sent: refresh the Drafts list
+//   initialKeptAttachments  "Resend": the old email's files [{ key, fileName, size }], kept
+//                         unless removed; their keys go to onSend as keptAttachmentKeys
 function ComposeEmail({
   onClose,
   recipients = [],
@@ -236,6 +238,7 @@ function ComposeEmail({
   recipientBatchId = null,
   recipientLabel = "",
   onDraftsChanged,
+  initialKeptAttachments = [],
 }) {
   const { showToast } = useToast();
   const { confirm } = useConfirm();
@@ -252,6 +255,9 @@ function ComposeEmail({
   const [view, setView] = useState("normal"); // normal | minimized | full
   const [showFormatting, setShowFormatting] = useState(true);
   const [attachments, setAttachments] = useState([]);
+  // files of the email being resent, already on the server (copied when it is sent)
+  const [kept, setKept] = useState(() => (Array.isArray(initialKeptAttachments) ? initialKeptAttachments.filter((a) => a?.key) : []));
+  const fileCount = attachments.length + kept.length;
   const [template, setTemplate] = useState(
     initialDraft?.template?.html ? initialDraft.template : initialTemplate?.html ? initialTemplate : null,
   );
@@ -424,7 +430,7 @@ function ComposeEmail({
 
   // a draft with something written in it is only thrown away after asking
   const handleDiscard = async () => {
-    const hasDraft = worthKeeping(draftPayload()) || attachments.length > 0 || drafts.hasDraft();
+    const hasDraft = worthKeeping(draftPayload()) || fileCount > 0 || drafts.hasDraft();
     if (hasDraft) {
       const confirmed = await confirm(
         draftsEnabled
@@ -444,10 +450,10 @@ function ComposeEmail({
     await drafts.save();
     if (drafts.hasDraft()) {
       showToast({
-        message: attachments.length
+        message: fileCount
           ? "Saved to Drafts. Attachments aren't kept in drafts: add them again before sending."
           : "Saved to Drafts.",
-        duration: attachments.length ? 6000 : 3000,
+        duration: fileCount ? 6000 : 3000,
       });
       onDraftsChanged?.();
     }
@@ -615,6 +621,7 @@ function ComposeEmail({
       html,
       text,
       attachments,
+      keptAttachmentKeys: kept.map((a) => a.key),
       // everything in this window, so "Undo" (in the minutes before it starts) can open it again
       restore: draftPayload(),
     });
@@ -889,8 +896,27 @@ function ComposeEmail({
                 )}
               </div>
 
-              {attachments.length > 0 && (
+              {fileCount > 0 && (
                 <div className="flex flex-wrap gap-2 px-4 pb-3">
+                  {kept.map((file) => (
+                    <span
+                      key={file.key}
+                      title="From the email you are resending"
+                      className="inline-flex max-w-full items-center gap-2 rounded-md bg-app-surface-secondary py-1.5 pl-2.5 pr-1 text-xs"
+                    >
+                      <FileText className="size-3.5 shrink-0 text-blue-500" />
+                      <span className="max-w-48 truncate font-medium text-blue-600 dark:text-blue-400">{file.fileName}</span>
+                      {file.size ? <span className="shrink-0 text-app-text-faint">({formatSize(file.size)})</span> : null}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.fileName}`}
+                        onClick={() => setKept((prev) => prev.filter((a) => a.key !== file.key))}
+                        className="rounded p-0.5 text-app-text-faint hover:text-red-500"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
                   {attachments.map((file, index) => (
                     <span
                       key={`${file.name}-${index}`}
@@ -1008,7 +1034,7 @@ function ComposeEmail({
                 aria-label="Attach files"
               >
                 <Paperclip className="size-4" />
-                {attachments.length > 0 && <span className="text-xs">{attachments.length}</span>}
+                {fileCount > 0 && <span className="text-xs">{fileCount}</span>}
               </button>
               {/* everything that can go into the email, in one pop-up */}
               <ComposeInsertMenu

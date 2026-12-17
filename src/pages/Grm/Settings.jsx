@@ -35,7 +35,7 @@ const LINK_TYPES = [
   {
     value: "grm",
     label: "Guest request page",
-    description: "Guests ask for items and services during their stay.",
+    description: "Ready for you: guests ask for items and services during their stay.",
     icon: ConciergeBell,
   },
   {
@@ -64,7 +64,7 @@ const STEPS = [
   },
 ];
 
-// the generated link is remembered per hotel location
+// a custom link is remembered per hotel location; without one the code opens the guest request page
 const storageKey = (hid) => `qr:${hid}`;
 
 const readSavedLink = (hid) => {
@@ -167,8 +167,8 @@ const Settings = () => {
     ? `${GRM_SITE_URL}/home/?id=${tenant.ndid}&hid=${tenant.hid}`
     : "";
   const customLink = customUrl.trim();
-  const nextLink = linkType === "grm" ? grmLink : customLink;
-  const canGenerate = linkType === "grm" ? Boolean(grmLink) : isHttpUrl(customLink);
+  // only a custom link needs a click: the guest request page's code is there from the start
+  const canCreateCustom = isHttpUrl(customLink) && customLink !== qrLink;
 
   const isGrmLink = Boolean(qrLink) && qrLink.startsWith(GRM_SITE_URL);
   // the card's words start from the link the code opens; typed ones replace them
@@ -179,11 +179,15 @@ const Settings = () => {
   );
   const palette = CARD_PALETTES.find((p) => p.key === card.palette) || CARD_PALETTES[0];
 
-  // show the code generated last time for this hotel location, with its card
+  // the custom link saved for this hotel location, else the guest request page; with its card
   useEffect(() => {
-    setQrLink(readSavedLink(tenant.hid));
+    const saved = readSavedLink(tenant.hid);
+    const custom = saved && !saved.startsWith(GRM_SITE_URL) ? saved : "";
+    setQrLink(custom || grmLink);
+    setLinkType(custom ? "custom" : "grm");
+    setCustomUrl(custom);
     setCard(readCardDesign(tenant.hid));
-  }, [tenant.hid]);
+  }, [tenant.hid, grmLink]);
 
   const updateCard = (change) =>
     setCard((current) => {
@@ -234,14 +238,22 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrLink, contentKey, palette.key, card.design]);
 
+  // link: a custom link to remember, or "" for the guest request page
   const saveLink = (link) => {
-    setQrLink(link);
+    setQrLink(link || grmLink);
     if (link) {
       localStorage.setItem(storageKey(tenant.hid), link);
     } else {
       localStorage.removeItem(storageKey(tenant.hid));
       localStorage.removeItem("qr");
     }
+  };
+
+  // picking the guest request page switches the code at once (nothing to type or confirm);
+  // picking a custom link waits for the link and the Create button
+  const pickType = (type) => {
+    setLinkType(type);
+    if (type === "grm") saveLink("");
   };
 
   const handleCopy = async () => {
@@ -298,7 +310,7 @@ const Settings = () => {
   return (
     <PageShell
       title="QR Code"
-      description="Create a QR code guests can scan, then print it or share it."
+      description="Your guest request QR code is ready: print it or share it. Want it to open another link? Choose Custom link."
     >
       {/* grid-cols-1, so on a phone the column is the screen's width and not
           as wide as its longest line. Phones get form, preview, then steps;
@@ -309,10 +321,10 @@ const Settings = () => {
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
-                saveLink(nextLink);
+                if (linkType === "custom" && canCreateCustom) saveLink(customLink);
               }}
             >
-              <LinkTypePicker value={linkType} onChange={setLinkType} />
+              <LinkTypePicker value={linkType} onChange={pickType} />
 
               {linkType === "grm" ? (
                 <Field
@@ -340,17 +352,17 @@ const Settings = () => {
               )}
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button
-                  type="submit"
-                  icon={QrCode}
-                  disabled={!canGenerate || nextLink === qrLink}
-                >
-                  {qrLink ? "Update QR code" : "Generate QR code"}
-                </Button>
-                {qrLink && nextLink === qrLink && (
+                {linkType === "custom" && canCreateCustom && (
+                  <Button type="submit" icon={QrCode}>
+                    Create QR code for this link
+                  </Button>
+                )}
+                {qrLink && (linkType === "grm" || customLink === qrLink) && (
                   <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
                     <Icon icon={Check} size="sm" />
-                    The QR code opens this link
+                    {linkType === "grm"
+                      ? "Your QR code opens the guest request page"
+                      : "Your QR code opens this link"}
                   </span>
                 )}
               </div>
@@ -400,14 +412,15 @@ const Settings = () => {
           description={qrLink ? "This is the card you download and print." : undefined}
           className="order-2 min-w-0 lg:sticky lg:top-4 lg:order-none lg:col-start-2 lg:row-span-3 lg:row-start-1"
           actions={
-            qrLink && (
+            qrLink && !isGrmLink && (
               <Button
                 variant="ghost"
                 size="sm"
                 icon={RotateCcw}
-                onClick={() => saveLink("")}
+                onClick={() => pickType("grm")}
+                title="Make the code open the guest request page again"
               >
-                Reset
+                Back to guest requests
               </Button>
             )
           }
@@ -516,10 +529,9 @@ const Settings = () => {
                 <Icon icon={QrCode} size={26} />
               </span>
               <div>
-                <p className="text-sm font-medium text-app-text">No QR code yet</p>
+                <p className="text-sm font-medium text-app-text">Getting your QR code ready…</p>
                 <p className="mt-1 max-w-60 text-xs text-app-text-muted">
-                  Choose what it should open and generate it. Your print card
-                  will appear here.
+                  Choose a hotel location to see its guest request QR code and print card.
                 </p>
               </div>
             </div>

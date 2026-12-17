@@ -37,6 +37,7 @@ import MetaAdsTab from "./components/live/MetaAdsTab";
 import MetaLeadsTab from "./components/live/MetaLeadsTab";
 import MetaOverviewTab from "./components/live/MetaOverviewTab";
 import useMetaLive from "./components/live/useMetaLive";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const PERIODS = [
   { value: "day", label: "Today", days: 1 },
@@ -338,6 +339,7 @@ const MetaPageInsights = () => {
       description="Your Facebook and Instagram ads, page, posts and leads in one place, and PDF reports to share."
       actions={
         <>
+          <CurrencySwitcher />
           {isLive && !notConnected && (
             <DateRangePicker value={range} onChange={(next) => next && setRange(next)} className="w-full sm:w-64" />
           )}

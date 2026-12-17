@@ -1,127 +1,79 @@
-import { FileText, Plus } from "lucide-react";
+import { FileText } from "lucide-react";
 import { useState } from "react";
-import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
+import DatePicker from "../../components/ui/DatePicker";
 import { Field, Input } from "../../components/ui/Field";
-import ImagePicker from "../../components/ui/ImagePicker";
-import PageShell from "../../components/ui/PageShell";
 import RichTextEditor from "../../components/ui/RichTextEditor";
-import { useImageUpload } from "../../hooks/useImageUpload";
-import { useAddBlogMutation } from "../../redux/api/cmsApi";
-import { slugify, stripHtml } from "../../utils/text";
-import ContentCard from "./components/ContentCard";
-import ContentGrid from "./components/ContentGrid";
-import { useCmsAction } from "./hooks/useCmsAction";
-import { useWebsiteData } from "./hooks/useWebsiteData";
+import { stripHtml } from "../../utils/text";
+import ContentListPage from "./components/ContentListPage";
+import ContentPhotoField from "./components/ContentPhotoField";
+import { formatDate } from "./utils";
 
-const Blogs = () => {
-  const { data, isLoading } = useWebsiteData();
-  const runCmsAction = useCmsAction();
-  const { upload, isUploading } = useImageUpload();
-  const [addBlog, { isLoading: isAdding }] = useAddBlogMutation();
-  const [heading, setHeading] = useState("");
-  const [text, setText] = useState("");
-  const [image, setImage] = useState(null);
-  // changing the key gives the form a fresh, empty editor
-  const [editorKey, setEditorKey] = useState(0);
+// the same rule as the server: lower-case letters, digits and dashes
+const toSlug = (text = "") =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 
-  const blogs = data?.Blogs || [];
-  const slug = slugify(heading);
-  const canSubmit = Boolean(slug && image && stripHtml(text).trim());
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    const imageUrl = await upload(image);
-    if (!imageUrl) return;
-
-    const added = await runCmsAction(
-      addBlog({
-        operation: "append",
-        Heading: heading.trim(),
-        Slug: slug,
-        Text: text,
-        Image: imageUrl,
-      }),
-      { success: "Blog published", error: "Could not add the blog." },
-    );
-
-    if (added) {
-      setHeading("");
-      setText("");
-      setImage(null);
-      setEditorKey((key) => key + 1);
-    }
-  };
-
+const BlogForm = ({ value, set }) => {
+  // the editor takes its starting text once; what is typed goes to the form through onChange
+  const [startText] = useState(value.text);
   return (
-    <PageShell title="Blogs" description="Articles published on your website.">
-      <ContentGrid
-        isLoading={isLoading}
-        isEmpty={blogs.length === 0}
-        emptyIcon={FileText}
-        emptyTitle="No blogs yet"
-      >
-        {blogs.map((blog, index) => (
-          <ContentCard
-            key={blog.Slug || index}
-            image={blog.Image}
-            title={blog.Heading}
-          >
-            <p className="line-clamp-3">{stripHtml(blog.Text)}</p>
-            {blog.link && (
-              <a
-                href={blog.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-auto pt-2 text-xs font-medium text-blue-500 hover:underline"
-              >
-                Read more
-              </a>
-            )}
-          </ContentCard>
-        ))}
-      </ContentGrid>
-
-      <Card title="Add blog">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-4">
-              <Field label="Heading">
-                <Input
-                  required
-                  value={heading}
-                  onChange={(e) => setHeading(e.target.value)}
-                  placeholder="Blog heading"
-                />
-              </Field>
-              <Field label="Slug" hint="Created from the heading.">
-                <Input disabled readOnly value={slug} placeholder="blog-slug" />
-              </Field>
-            </div>
-            <Field label="Banner image" as="div">
-              <ImagePicker file={image} onChange={setImage} className="h-36" />
-            </Field>
-          </div>
-
-          <Field label="Content" as="div">
-            <RichTextEditor key={editorKey} value="" onChange={setText} />
-          </Field>
-
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              icon={Plus}
-              loading={isUploading || isAdding}
-              disabled={!canSubmit}
-            >
-              Publish blog
-            </Button>
-          </div>
-        </form>
-      </Card>
-    </PageShell>
+  <div className="space-y-4">
+    <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-4">
+        <Field label="Title">
+          <Input
+            autoFocus
+            maxLength={200}
+            value={value.title}
+            // the web address follows the title until it is changed by hand
+            onChange={(e) => set({ title: e.target.value, ...(value.slug === toSlug(value.title) ? { slug: toSlug(e.target.value) } : {}) })}
+            placeholder="e.g. Five walks around the lake"
+          />
+        </Field>
+        <Field label="Web address" hint="The end of the post's link. Changing it breaks links already shared.">
+          <Input maxLength={80} value={value.slug} onChange={(e) => set({ slug: toSlug(e.target.value) })} placeholder="five-walks-around-the-lake" />
+        </Field>
+        <Field label="Date" as="div">
+          <DatePicker value={value.date} onChange={(date) => set({ date })} />
+        </Field>
+      </div>
+      <Field label="Cover photo" as="div">
+        <ContentPhotoField value={value.image} onChange={(image) => set({ image })} />
+      </Field>
+    </div>
+    <Field label="Post" as="div">
+      <RichTextEditor value={startText} onChange={(text) => set({ text })} height={360} />
+    </Field>
+  </div>
   );
 };
+
+// Blog posts on gian-new (/api/v1/website/content/blogs): write, edit, delete and order.
+const Blogs = () => (
+  <ContentListPage
+    section="blogs"
+    title="Blogs"
+    description="Articles published on your website. Click a post to edit it."
+    noun="Post"
+    emptyIcon={FileText}
+    emptyText="Local guides, seasonal stories and news bring guests to your website from search."
+    emptyItem={{ title: "", text: "", image: "", slug: "", date: new Date().toISOString().slice(0, 10) }}
+    Form={BlogForm}
+    validate={(f) => (!f.title.trim() ? "Give the post a title" : !stripHtml(f.text).trim() ? "Write the post" : null)}
+    toItem={(f) => ({ ...f, slug: f.slug || toSlug(f.title) })}
+    card={(item) => ({
+      image: item.image,
+      title: item.title,
+      body: stripHtml(item.text),
+      meta: item.date ? <span>{formatDate(item.date)} · /{item.slug}</span> : <span>/{item.slug}</span>,
+    })}
+    dialogSize="wide"
+  />
+);
 
 export default Blogs;

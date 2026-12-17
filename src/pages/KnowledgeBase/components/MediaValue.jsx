@@ -1,4 +1,5 @@
-import { Image as ImageIcon, Maximize2 } from "lucide-react";
+import PropertyPhotoPicker from "../../../components/media/PropertyPhotoPicker";
+import { Image as ImageIcon, Maximize2, Images } from "lucide-react";
 import { useState } from "react";
 import Button from "../../../components/ui/Button";
 import CopyUrl from "./CopyUrl";
@@ -7,6 +8,11 @@ import KbLightbox from "./KbLightbox";
 import { useMediaPicker } from "../hooks/useMediaPicker";
 import { MediaThumbnail } from "../../Media/components/MediaPreview";
 import { mediaKindFor } from "../../Media/components/mediaFormat";
+import { KB_MEDIA_HELP_TEXT } from "../utils/kbMediaLimits";
+
+const LimitsHint = () => (
+  <p className="mt-1 text-xs text-app-text-muted">{KB_MEDIA_HELP_TEXT}</p>
+);
 
 // An already-uploaded media value: thumbnail (or a file icon for videos and
 // PDFs), its URL and a Replace button that uploads a new file over it.
@@ -63,6 +69,7 @@ export const MediaValue = ({ value, onChange, mimeType }) => {
         >
           {picker.uploading ? "Uploading..." : "Replace"}
         </Button>
+        <LimitsHint />
       </div>
 
       </div>
@@ -76,9 +83,15 @@ export const MediaValue = ({ value, onChange, mimeType }) => {
 // uploads straight away and hands the new URL to `onAdd`.
 export const AddMediaButton = ({ onAdd }) => {
   const picker = useMediaPicker(onAdd);
+  const [choosing, setChoosing] = useState(false);
 
   return (
-    <>
+    <div className="flex flex-col items-start gap-2">
+      {/* the hotel's own room / gallery photos, from one place: nothing uploaded twice */}
+      <Button variant="dashed" icon={Images} onClick={() => setChoosing(true)}>
+        From property photos
+      </Button>
+      <PropertyPhotoPicker open={choosing} onClose={() => setChoosing(false)} onPick={(links) => links.forEach((url) => onAdd(url))} />
       <Button
         variant="dashed"
         icon={ImageIcon}
@@ -87,7 +100,8 @@ export const AddMediaButton = ({ onAdd }) => {
       >
         {picker.uploading ? "Uploading..." : "Add media"}
       </Button>
+      <LimitsHint />
       {picker.input}
-    </>
+    </div>
   );
 };

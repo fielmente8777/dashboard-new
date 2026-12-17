@@ -38,13 +38,22 @@ const DatePopover = ({
   useLayoutEffect(() => {
     if (sheet) return;
 
-    const place = () => {
+    const place = (e) => {
+      // scrolling something inside the popover doesn't move its field
+      if (e?.target instanceof Node && panelRef.current?.contains(e.target)) return;
+
       const rect = triggerRef.current.getBoundingClientRect();
       const panel = panelRef.current;
       const panelWidth = width ? Math.min(width, window.innerWidth - EDGE * 2) : panel.offsetWidth;
       const left = align === "right" ? rect.right - panelWidth : rect.left;
 
-      const wanted = height ?? panel.scrollHeight;
+      // scrollHeight leaves out the border; without it every measure came out
+      // a little smaller than the last and the popover kept shrinking
+      const border = panel.offsetHeight - panel.clientHeight;
+      const limit = panel.style.maxHeight;
+      if (!height) panel.style.maxHeight = "none";
+      const wanted = height ?? panel.scrollHeight + border;
+      panel.style.maxHeight = limit;
       const roomBelow = window.innerHeight - rect.bottom - GAP - EDGE;
       const roomAbove = rect.top - GAP - EDGE;
       const up = roomBelow < wanted && roomAbove > roomBelow;

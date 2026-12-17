@@ -1,17 +1,14 @@
 import { Check } from "lucide-react";
-import { useSelector } from "react-redux";
 import { MarketPlaceService } from "../../data/constant";
 import { useApiAction } from "../../hooks/useApiAction";
-import { useCreateLeadMutation } from "../../redux/api/leadsApi";
+import { useRequestServicesMutation } from "../../redux/api/leadsApi";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import Icon from "../ui/Icon";
 
-// the account these requests are filed under
-const REQUESTS_DOMAIN = "fielmente";
-
 // Lets the hotel tell us which of our services it is interested in. The
-// request reaches our team as an enquiry.
+// request reaches our team as an enquiry (gian-new fills in the hotel's name,
+// phone and email from its profile).
 const MarkInterestedPopup = ({
   open,
   setOpen,
@@ -19,8 +16,7 @@ const MarkInterestedPopup = ({
   setSelectedServices,
 }) => {
   const run = useApiAction();
-  const profile = useSelector((state) => state.userProfile.user?.Profile);
-  const [createRequest, { isLoading }] = useCreateLeadMutation();
+  const [requestServices, { isLoading }] = useRequestServicesMutation();
 
   const toggleService = (service) =>
     setSelectedServices(
@@ -31,19 +27,7 @@ const MarkInterestedPopup = ({
 
   const handleConfirm = async () => {
     const sent = await run(
-      createRequest({
-        Contact: profile?.hotelPhone,
-        Description: `Interested Sevices: ${selectedServices}`,
-        Domain: REQUESTS_DOMAIN,
-        Name: profile?.hotelName,
-        Remark: "I'm interested in services",
-        Subject: "",
-        check_in: "",
-        check_out: "",
-        created_from: "Dashboard",
-        email: profile?.hotelEmail,
-        numbers_of_guest: "",
-      }),
+      requestServices(selectedServices),
       {
         success: "Thanks! Our team will get in touch with you.",
         error: "Could not send your request. Please try again.",

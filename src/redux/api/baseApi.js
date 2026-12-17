@@ -6,14 +6,30 @@ import { viewerUrl } from "../../utils/viewerAccess";
 import { refreshAccessToken } from "../../utils/appAuth";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../../utils/aiCreditsEvents";
 
+// This computer only (npm run dev + .env.local): the Front Desk shows the local gian-new's data.
+const LOCAL_DESK_URL = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_FRONT_DESK_URL : "";
+const localDesk = (request, api, extraOptions) => {
+  if (!LOCAL_DESK_URL) return null;
+  // nexon's front desk is live: a local booking's id can be a real booking's there
+  if (request.url.startsWith("/frontdesk/")) {
+    return { error: { status: 403, data: { message: "Changing a stay's dates is off while testing local data." } } };
+  }
+  if (!request.url.startsWith("/api/v1/front-desk")) return null;
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${import.meta.env.VITE_LOCAL_FRONT_DESK_TOKEN}`);
+  return rawBaseQuery({ ...request, url: `${LOCAL_DESK_URL}${request.url}`, headers }, api, extraOptions);
+};
+
 const rawBaseQuery = fetchBaseQuery({ baseUrl: "" });
 
 // Every request goes through here. Per endpoint, `extraOptions` can set:
-//   service  - which backend to call: "core" (default) | "node" | "salesAgent" | "grm"
+//   service  - which backend to call: "core" (default) | "node" | "salesAgent" | "app"
 //   skipAuth - true for public endpoints (login, forgot password, ...)
 const baseQuery = async (args, api, extraOptions = {}) => {
   const { service = "core", skipAuth = false } = extraOptions;
   const request = typeof args === "string" ? { url: args } : args;
+  const local = localDesk(request, api, extraOptions);
+  if (local) return local;
   // a view-only login reads nexon and gian only through gian-new's read-only gateway
   const viewer = isViewerSession() && !(skipAuth && service === "app");
 
@@ -37,15 +53,18 @@ const baseQuery = async (args, api, extraOptions = {}) => {
   let result = await rawBaseQuery({ ...request, url, headers, credentials }, api, extraOptions);
 
   // gian-new's access token lasts 15 minutes: renew it once with the refresh cookie and try
-  // again. The sign-in calls themselves never do this (a wrong code is a plain 401).
-  const renewable = service === "app" && !viewer && token && !String(request.url).startsWith(AUTH_PATH);
+  // again. gian accepts the same token, so its 401s are renewed too. The sign-in calls
+  // themselves never do this (a wrong code is a plain 401).
+  const renewable =
+    (service === "app" || service === "node") && !viewer && token && !String(request.url).startsWith(AUTH_PATH);
   if (renewable && result.error?.status === 401) {
     const fresh = await refreshAccessToken();
     if (fresh) {
       headers.set("Authorization", `Bearer ${fresh}`);
       result = await rawBaseQuery({ ...request, url, headers, credentials }, api, extraOptions);
-      // still refused with a brand-new token: the person was switched off or removed
-      if (result.error?.status === 401) {
+      // still refused by gian-new with a brand-new token: the person was switched off or removed
+      // (gian refusing it is that page's own error, not a reason to sign out)
+      if (service === "app" && result.error?.status === 401) {
         signOut();
         return result;
       }
@@ -64,9 +83,9 @@ const baseQuery = async (args, api, extraOptions = {}) => {
   }
 
   // A view-only token rejected by the gateway: drop it and go back to login.
-  // Dashboard v3 signs in with gian-new only, and gian-new 401s are handled above. nexon and
-  // gian can't read a gian-new token: their 401 means "this page has not moved to gian-new
-  // yet", so the page shows the error instead of signing the person out.
+  // Dashboard v3 signs in with gian-new only; gian-new and gian 401s are handled above. nexon
+  // can't read a gian-new token: its 401 means "this call has not moved yet", so the page shows
+  // the error instead of signing the person out.
   if (viewer && token && result.error?.status === 401) signOut();
 
   return result;

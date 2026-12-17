@@ -175,7 +175,7 @@ const summary = (locations, options) => {
 const BulkAddMembersDialog = ({ open, onClose }) => {
   const { showToast } = useToast();
   const options = useGetTeamAddOptionsQuery(undefined, { skip: !open });
-  // copying access from someone needs their access: the team page list, not the directory
+  // copying access from someone needs their access: the team page list, not the names list
   const teamPage = useGetTeamPageQuery(undefined, { skip: !open });
   const teamUsers = { data: teamPage.data?.users };
   const [addMembers, { isLoading }] = useAddTeamMembersMutation();

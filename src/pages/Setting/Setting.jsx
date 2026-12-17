@@ -1,6 +1,7 @@
-import { Building2, KeyRound, Link2, Mail, Phone, Webhook } from "lucide-react";
+import { Briefcase, Building2, KeyRound, Link2, Mail, Phone, Webhook } from "lucide-react";
 import { Skeleton } from "../../components/ui/States";
 import { useTenant } from "../../hooks/useTenant";
+import BusinessCategory from "./components/BusinessCategory";
 import ChangePassword from "./components/ChangePassword";
 import HotelsSection from "./components/HotelsSection";
 import LeadWebhooks from "./components/LeadWebhooks";
@@ -13,6 +14,7 @@ import UrlManager from "./UrlManager";
 
 // the sections below the header, in page order (ids are the SettingsCard ids)
 const SECTIONS = [
+  { id: "business-category", label: "Business category", icon: Briefcase },
   { id: "locations", label: "Locations", icon: Building2 },
   { id: "marketing-email", label: "Marketing email", icon: Mail },
   { id: "secondary-phone", label: "Secondary phone", icon: Phone },
@@ -53,6 +55,8 @@ const Setting = () => {
         <SectionNav sections={sections} />
 
         <div className="min-w-0 space-y-5 sm:space-y-6">
+          <BusinessCategory id="business-category" />
+
           <HotelsSection
             id="locations"
             hotels={profile.hotels ?? {}}

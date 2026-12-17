@@ -3,9 +3,10 @@ import { baseApi } from "./baseApi";
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["Contact"] });
 
 // Reading is gian's (a page at a time, so lakhs of contacts load at once):
-// /api/v1/contacts. Adding, editing and deleting are still nexon's /contact
+// /api/v1/contacts. Adding, editing and deleting are gian-new's /api/v1/contacts
 // (the same collection), so a change shows at the next page.
 const NODE = { service: "node" };
+const APP = { service: "app" };
 
 export const contactsApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -31,20 +32,23 @@ export const contactsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // Creates the contact, or updates it when `id` is given (nexon).
+    // Creates the contact, or updates it when `id` is given (gian-new).
     // { id?, name, email, phone, added_from }
     saveContact: build.mutation({
-      query: ({ id, ...body }) => ({
-        url: id ? `/contact/${id}` : "/contact",
+      query: ({ id, added_from, ...fields }) => ({
+        url: id ? `/api/v1/contacts/${id}` : "/api/v1/contacts",
         method: id ? "PUT" : "POST",
-        body,
+        body: { ...fields, ...(added_from !== undefined && { source: added_from || null }) },
       }),
+      transformResponse: (response) => response?.data,
       invalidatesTags: ["Contact"],
+      extraOptions: APP,
     }),
 
     deleteContact: build.mutation({
-      query: (id) => ({ url: `/contact/${id}`, method: "DELETE" }),
+      query: (id) => ({ url: `/api/v1/contacts/${id}`, method: "DELETE" }),
       invalidatesTags: ["Contact"],
+      extraOptions: APP,
     }),
   }),
 });

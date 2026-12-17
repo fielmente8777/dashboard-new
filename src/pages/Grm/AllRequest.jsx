@@ -162,7 +162,7 @@ const AllRequest = () => {
     const key = requestKey(request);
     setUpdatingKey(key);
     try {
-      await updateRequestStatus({ requestId: request.requestId, status: nextStatus }).unwrap();
+      await updateRequestStatus({ hid: tenant.hid, requestId: request.requestId, status: nextStatus }).unwrap();
       await requests.refetch();
       showToast({
         type: "success",

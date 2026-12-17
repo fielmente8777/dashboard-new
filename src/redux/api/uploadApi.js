@@ -1,4 +1,3 @@
-import { getToken } from "../../utils/session";
 import { request } from "../request";
 import { baseApi } from "./baseApi";
 
@@ -7,17 +6,6 @@ const NODE_OPEN = { service: "node", skipAuth: true };
 
 export const uploadApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    // `image` is the file as base64; the response carries the hosted URL in `Image`
-    uploadImage: build.mutation({
-      query: (image) => ({
-        url: "/upload/file/image",
-        method: "POST",
-        body: { token: getToken(), image },
-      }),
-      // this endpoint reads the token from the body, not the header
-      extraOptions: { skipAuth: true },
-    }),
-
     // file -> { success, result: { doc: { imageUrl } } }
     uploadImageFile: build.mutation({
       query: (file) => {
@@ -35,8 +23,6 @@ export const uploadApi = baseApi.injectEndpoints({
     }),
   }),
 });
-
-export const { useUploadImageMutation } = uploadApi;
 
 // For plain code, named as in the old services/api/s3Image.api.js; each
 // resolves with the answer's body.

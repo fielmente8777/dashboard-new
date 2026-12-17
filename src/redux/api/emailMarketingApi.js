@@ -508,6 +508,9 @@ export const createEmailCampaign = ({
   audienceLabel = "",
   recipientBatchIds,
   attachments = [],
+  // "Resend": the campaign sent again, and the S3 keys of its attachments to keep
+  resendOf = null,
+  keepAttachmentKeys = [],
 }) => {
   const form = new FormData();
   form.append("hid", selectedHid());
@@ -520,6 +523,10 @@ export const createEmailCampaign = ({
   if (audienceLabel) form.append("audienceLabel", audienceLabel);
   form.append("recipientBatchIds", JSON.stringify(recipientBatchIds));
   attachments.forEach((file) => form.append("attachments", file));
+  if (resendOf) {
+    form.append("resendOf", resendOf);
+    form.append("keepAttachmentKeys", JSON.stringify(keepAttachmentKeys || []));
+  }
   return result(e.createEmailCampaign, form);
 };
 export const getEmailCampaigns = ({ page = 1, limit = 20 } = {}) =>
