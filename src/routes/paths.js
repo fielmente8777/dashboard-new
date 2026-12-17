@@ -117,6 +117,7 @@ export const PAGES = {
   GRM_ALL_REQUESTS: "grm/all-requests",
   GRM_EMERGENCY: "grm/emergency-request",
   GRM_SETTINGS: "grm/settings",
+  GRM_SETUP: "grm/configuration",
   GRM_ANALYTICS: "grm/analytics",
   GRM_FEEDBACK: "grm/guest-feedback",
 

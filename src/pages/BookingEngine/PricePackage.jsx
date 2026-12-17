@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import Button from "../../components/ui/Button";
@@ -13,28 +13,16 @@ import {
   useCreateMealPackageMutation,
   useDeleteMealPackageMutation,
   useGetMealPackagesQuery,
+  useUpdateMealPackageMutation,
 } from "../../redux/api/bookingEngineApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import PackageCard from "./components/PackageCard";
 import PackageList from "./components/PackageList";
-import { MAX_PACKAGE_IMAGES } from "./constants";
+import { MAX_PACKAGE_IMAGES, packageStatus, todayISO } from "./constants";
 import DatePicker from "../../components/ui/DatePicker";
 
 const EMPTY_FORM = { name: "", description: "", price: "", start: "", end: "" };
-
-const STATUSES = {
-  current: { label: "Running", tone: "green" },
-  upcoming: { label: "Upcoming", tone: "blue" },
-  expired: { label: "Expired", tone: "gray" },
-};
-
-// where a package is in its life, from its start and end dates
-const getStatusKey = (pack, today) => {
-  if (pack.planEnd && pack.planEnd < today) return "expired";
-  if (pack.planStart && pack.planStart > today) return "upcoming";
-  return "current";
-};
 
 const PricePackage = () => {
   const hid = useSelector(selectHid);
@@ -46,19 +34,23 @@ const PricePackage = () => {
   });
   const [createPackage, { isLoading: isCreating }] =
     useCreateMealPackageMutation();
+  const [updatePackage, { isLoading: isUpdating }] =
+    useUpdateMealPackageMutation();
   const [deletePackage] = useDeleteMealPackageMutation();
   const { uploadAll, isUploading } = useImageUpload("packages");
 
   const [tab, setTab] = useState("all");
   const [form, setForm] = useState(EMPTY_FORM);
   const [images, setImages] = useState([]);
+  // the package being changed; null while adding a new one
+  const [editing, setEditing] = useState(null);
 
   // each package with its status worked out once
   const list = useMemo(() => {
-    const today = new Date().toLocaleDateString("en-CA"); // "YYYY-MM-DD"
+    const today = todayISO();
     return (packages.data || []).map((pack) => ({
       ...pack,
-      statusKey: getStatusKey(pack, today),
+      statusKey: packageStatus(pack.planStart, pack.planEnd, today),
     }));
   }, [packages.data]);
 
@@ -68,29 +60,59 @@ const PricePackage = () => {
     setForm({ ...form, [name]: e.target.value });
   const hasValidDates = form.start && form.end && form.start <= form.end;
 
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setImages([]);
+    setEditing(null);
+  };
+
+  // opens the form filled with the package, its saved photos kept
+  const startEdit = (pack) => {
+    setEditing(pack);
+    setForm({
+      name: pack.packageName || "",
+      description: pack.packageDesc || "",
+      price: String(pack.packagePrice ?? ""),
+      start: pack.planStart || "",
+      end: pack.planEnd || "",
+    });
+    setImages(pack.packageImage || []);
+    setTab("add");
+  };
+
+  const changeTab = (next) => {
+    if (next !== "add" && editing) resetForm();
+    setTab(next);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const uploaded = await uploadAll(images);
     if (!uploaded) return;
 
-    const created = await run(
-      createPackage({
-        hid: String(hid),
-        name: form.name.trim(),
-        description: form.description.trim(),
-        price: Math.round(Number(form.price)),
-        images: uploaded,
-        validFrom: form.start,
-        validTo: form.end,
-        perRoom: false,
-      }),
-      { success: "Package added", error: "Could not add the package." },
-    );
+    const body = {
+      hid: String(hid),
+      name: form.name.trim(),
+      description: form.description.trim(),
+      price: Math.round(Number(form.price)),
+      images: uploaded,
+      validFrom: form.start,
+      validTo: form.end,
+      perRoom: editing?.perRoom ?? false,
+    };
+    const saved = editing
+      ? await run(updatePackage({ id: editing.planId, ...body }), {
+          success: "Package updated",
+          error: "Could not update the package.",
+        })
+      : await run(createPackage(body), {
+          success: "Package added",
+          error: "Could not add the package.",
+        });
 
-    if (created) {
-      setForm(EMPTY_FORM);
-      setImages([]);
+    if (saved) {
+      resetForm();
       setTab("all");
     }
   };
@@ -115,19 +137,19 @@ const PricePackage = () => {
       actions={
         <Tabs
           value={tab}
-          onChange={setTab}
+          onChange={changeTab}
           tabs={[
             { value: "all", label: `All (${list.length})` },
             { value: "current", label: `Running (${count("current")})` },
             { value: "upcoming", label: `Upcoming (${count("upcoming")})` },
             { value: "expired", label: `Expired (${count("expired")})` },
-            { value: "add", label: "Add package" },
+            { value: "add", label: editing ? "Edit package" : "Add package" },
           ]}
         />
       }
     >
       {tab === "add" ? (
-        <Card title="Add package">
+        <Card title={editing ? `Edit "${editing.packageName}"` : "Add package"}>
           <form onSubmit={handleSubmit} className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4">
               <Field label="Package name">
@@ -182,14 +204,23 @@ const PricePackage = () => {
                   max={MAX_PACKAGE_IMAGES}
                 />
               </Field>
-              <div className="mt-auto flex justify-end">
+              <div className="mt-auto flex justify-end gap-2">
+                {editing && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => changeTab("all")}
+                  >
+                    Cancel
+                  </Button>
+                )}
                 <Button
                   type="submit"
-                  icon={Plus}
-                  loading={isCreating || isUploading}
+                  icon={editing ? Save : Plus}
+                  loading={isCreating || isUpdating || isUploading}
                   disabled={!hasValidDates}
                 >
-                  Add package
+                  {editing ? "Save changes" : "Add package"}
                 </Button>
               </div>
             </div>
@@ -212,7 +243,7 @@ const PricePackage = () => {
               price={pack.packagePrice}
               start={pack.planStart}
               end={pack.planEnd}
-              status={STATUSES[pack.statusKey]}
+              onEdit={() => startEdit(pack)}
               onDelete={() => handleDelete(pack)}
             />
           ))}
