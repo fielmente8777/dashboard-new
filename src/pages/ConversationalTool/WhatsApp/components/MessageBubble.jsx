@@ -2,7 +2,6 @@ import {
   AlertCircle,
   Check,
   CheckCheck,
-  ChevronDown,
   Clock,
   Download,
   File,
@@ -10,7 +9,9 @@ import {
   FileSpreadsheet,
   FileText,
 } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useState } from "react";
+import MessageActions from "../../../../components/chat/MessageActions";
+import useMessageActions from "../../../../components/chat/useMessageActions";
 import Icon from "../../../../components/ui/Icon";
 import { findLocationInText } from "../../../../utils/googleMaps";
 import { renderMessageWithLinks } from "../../../../utils/urlParser";
@@ -251,66 +252,6 @@ const MessageContent = ({ message, ndid, onImageClick }) => {
   );
 };
 
-// The "..." on a bubble: copy, and start selecting messages to delete.
-const MessageMenu = ({ message, onSelect }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    const close = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
-  const itemClassName =
-    "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-app-surface-secondary";
-
-  return (
-    <div ref={ref} className="absolute right-1 top-1 z-10">
-      <button
-        type="button"
-        aria-label="Message options"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={`flex size-6 items-center justify-center rounded-full bg-app-surface/90 text-app-text-muted shadow-sm transition-opacity hover:text-app-text focus:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 ${open ? "opacity-100!" : ""}`}
-      >
-        <Icon icon={ChevronDown} />
-      </button>
-
-      {open && (
-        <div className="anim-menu absolute right-0 mt-1 w-32 overflow-hidden rounded-lg border border-app-border! bg-app-surface shadow-lg">
-          {COPYABLE_TYPES.includes(message.messageType) && message.body && (
-            <button
-              type="button"
-              className={`${itemClassName} text-app-text`}
-              onClick={() => {
-                navigator.clipboard?.writeText(message.body);
-                setOpen(false);
-              }}
-            >
-              Copy
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${itemClassName} text-red-500`}
-            onClick={() => {
-              onSelect();
-              setOpen(false);
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
 // One message. In `selecting` mode a checkbox is shown and the whole row
 // toggles it. Actions: onToggleSelect(message), onResend(message),
 // onImageClick(url). Keep them stable (useCallback): the bubble is memoised
@@ -327,6 +268,7 @@ const MessageBubble = ({
   const mine = isOutgoing(message);
   const status = STATUS_ICONS[message.status];
   const toggleSelect = () => onToggleSelect(message);
+  const actions = useMessageActions({ disabled: selecting });
 
   return (
     <div
@@ -350,7 +292,10 @@ const MessageBubble = ({
         className={`flex min-w-0 flex-1 ${mine ? "justify-end" : "justify-start"}`}
       >
         <div
-          className={`group relative min-w-24 max-w-[85%] rounded-2xl border px-3 pb-1.5 pt-2.5 shadow-sm sm:max-w-md ${
+          {...actions.bindBubble}
+          className={`group relative min-w-24 max-w-[85%] rounded-2xl border px-3 pb-1.5 pt-2.5 shadow-sm transition-[filter,transform] [-webkit-touch-callout:none] pointer-coarse:select-none sm:max-w-md ${
+            actions.mode === "sheet" ? "scale-[0.98] brightness-95" : ""
+          } ${
             mine
               ? "rounded-br-md border-emerald-200! bg-emerald-50 dark:border-emerald-800! dark:bg-[#0f3d2e]"
               : "rounded-bl-md border-app-border! bg-app-surface dark:border-white/10! dark:bg-[#1f2633]"
@@ -377,7 +322,16 @@ const MessageBubble = ({
           {message.status === "failed" && <SendFailure message={message} onResend={onResend} />}
 
           {!selecting && (
-            <MessageMenu message={message} onSelect={toggleSelect} />
+            <MessageActions
+              {...actions}
+              items={[
+                COPYABLE_TYPES.includes(message.messageType) && message.body && {
+                  label: "Copy",
+                  onClick: () => navigator.clipboard?.writeText(message.body),
+                },
+                { label: "Delete", danger: true, onClick: toggleSelect },
+              ]}
+            />
           )}
         </div>
       </div>

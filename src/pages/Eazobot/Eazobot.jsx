@@ -48,7 +48,7 @@ const Eazobot = () => {
     );
   }
 
-  if (bot.bot.isLoading || bot.bot.isUninitialized) {
+  if (!bot.isReady) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-12" />
@@ -151,6 +151,7 @@ const Eazobot = () => {
           {current.key === "questions" && (
             <QuestionsSection
               flow={form.chat_flow}
+              kind={bot.kind}
               setQuestion={bot.setQuestion}
               setOption={bot.setOption}
               addOption={bot.addOption}

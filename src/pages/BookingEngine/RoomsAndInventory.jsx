@@ -7,8 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import Tabs from "../../components/ui/Tabs";
 import { useApiAction } from "../../hooks/useApiAction";
 import {
-  useGetInventoryQuery,
-  useGetPricesQuery,
+  useGetCalendarQuery,
   useSaveInventoryMutation,
   useSavePricesMutation,
 } from "../../redux/api/bookingEngineApi";
@@ -16,6 +15,7 @@ import { selectHid } from "../../redux/slice/UserSlice";
 import RateGrid from "./components/RateGrid";
 import Icon from "../../components/ui/Icon";
 import DatePicker from "../../components/ui/DatePicker";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const VIEWS = {
   inventory: { label: "Inventory", unit: "Rooms available" },
@@ -32,14 +32,6 @@ const getToday = () => {
   return toIsoDate(new Date(now.getTime() - now.getTimezoneOffset() * 60_000));
 };
 
-// The "prev" request is sent with a date one week before the `prev` date the
-// API reports. This is how the page has always asked for the previous week.
-const weekBefore = (date) => {
-  const result = new Date(date);
-  result.setDate(result.getDate() - 7);
-  return toIsoDate(result);
-};
-
 const countCells = (edits) =>
   Object.values(edits).reduce(
     (total, room) => total + Object.keys(room).length,
@@ -52,33 +44,33 @@ const RoomsAndInventory = () => {
   const today = getToday();
 
   const [view, setView] = useState("inventory");
-  // { date, operation } once the user leaves the current week
-  const [range, setRange] = useState(null);
+  // first night shown ("YYYY-MM-DD"); null = today
+  const [from, setFrom] = useState(null);
   // cells changed and not saved yet: { inventory | price: { roomId: { date: value } } }
   const [edits, setEdits] = useState(NO_EDITS);
 
-  const query = { hid, range: range || undefined };
-  const options = { skip: !hid, refetchOnMountOrArgChange: true };
-  const inventory = useGetInventoryQuery(query, options);
-  const prices = useGetPricesQuery(query, options);
+  const calendar = useGetCalendarQuery(
+    { hid, from: from || undefined, days: 7 },
+    { skip: !hid, refetchOnMountOrArgChange: true },
+  );
   const [saveInventory, inventorySave] = useSaveInventoryMutation();
   const [savePrices, priceSave] = useSavePricesMutation();
 
   // edits and the chosen week belong to one hotel location
   useEffect(() => {
-    setRange(null);
+    setFrom(null);
     setEdits(NO_EDITS);
   }, [hid]);
 
-  const active = view === "inventory" ? inventory : prices;
-  const values = active.data?.values || {};
+  const active = calendar;
+  const values = calendar.data?.[view === "inventory" ? "inventory" : "price"] || {};
   const dates = Object.keys(Object.values(values)[0] || {}).sort();
-  const next = inventory.data?.next ?? prices.data?.next;
-  const prev = inventory.data?.prev ?? prices.data?.prev;
+  const next = calendar.data?.next;
+  const prev = calendar.data?.prev;
 
   const editCount = countCells(edits.inventory) + countCells(edits.price);
   const isSaving = inventorySave.isLoading || priceSave.isLoading;
-  const isFetching = inventory.isFetching || prices.isFetching;
+  const isFetching = calendar.isFetching;
   // past days cannot be edited, so the calendar never goes before today
   const isFirstWeek = !dates[0] || dates[0] <= today;
 
@@ -94,9 +86,9 @@ const RoomsAndInventory = () => {
   const handleSave = async () => {
     const requests = [
       countCells(edits.inventory) > 0 &&
-        saveInventory({ hid, bulkinventory: edits.inventory }),
+        saveInventory({ hid, edits: edits.inventory }),
       countCells(edits.price) > 0 &&
-        savePrices({ hid, bulkprice: edits.price }),
+        savePrices({ hid, edits: edits.price }),
     ].filter(Boolean);
 
     const saved = await run(requests, {
@@ -112,6 +104,7 @@ const RoomsAndInventory = () => {
       description="Set how many rooms are available and what they cost, day by day."
       actions={
         <>
+          <CurrencySwitcher />
           {editCount > 0 && (
             <Button
               variant="ghost"
@@ -151,9 +144,7 @@ const RoomsAndInventory = () => {
             variant="secondary"
             aria-label="Previous week"
             disabled={isFirstWeek || !prev || isFetching}
-            onClick={() =>
-              setRange({ date: weekBefore(prev), operation: "prev" })
-            }
+            onClick={() => setFrom(prev < today ? today : prev)}
           >
             <Icon icon={ChevronLeft} />
           </Button>
@@ -162,14 +153,14 @@ const RoomsAndInventory = () => {
               aria-label="Go to date"
               min={today}
               value={dates[0] || today}
-              onChange={(date) => date && setRange({ date, operation: "next" })}
+              onChange={(date) => date && setFrom(date)}
             />
           </div>
           <Button
             variant="secondary"
             aria-label="Next week"
             disabled={!next || isFetching}
-            onClick={() => setRange({ date: next, operation: "next" })}
+            onClick={() => setFrom(next)}
           >
             <Icon icon={ChevronRight} />
           </Button>
@@ -198,6 +189,8 @@ const RoomsAndInventory = () => {
         <div className={`transition-opacity ${isFetching ? "opacity-60" : ""}`}>
           <RateGrid
             values={values}
+            names={calendar.data?.names}
+            max={view === "inventory" ? calendar.data?.units : undefined}
             edits={edits[view]}
             dates={dates}
             today={today}

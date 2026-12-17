@@ -16,6 +16,8 @@ import AppsPopup from "../Popup/AppsPopup";
 import { onOpenEazStore } from "../Popup/eazStore";
 import { OPEN_NOTIFICATIONS_EVENT, useNotifications } from "./hooks/useNotifications";
 import ThemeToggle from "./ThemeToggle";
+import CurrencySwitcher from "../Currency/CurrencySwitcher";
+import { useCurrencyBootstrap } from "../../hooks/useCurrency";
 import UserMenu from "./UserMenu";
 import Icon from "../ui/Icon";
 import { useSubscriptionLock } from "../SubscriptionLock/useSubscriptionLock";
@@ -78,6 +80,8 @@ const NotificationBell = () => {
 
 const Navbar = () => {
   const dispatch = useDispatch();
+  // the hotel's own currency until one is picked, and today's rates
+  useCurrencyBootstrap();
   const hotel = useSelector((state) => state.userProfile.user);
   const currentLocation = useSelector(selectCurrentLocation);
   // ended or paused subscription: no bell and no live notifications
@@ -116,6 +120,9 @@ const Navbar = () => {
           <div className="sm:w-56 lg:w-72">
             <GlobalSearch />
           </div>
+
+          {/* the currency every price is shown in (prices stay saved in rupees) */}
+          <CurrencySwitcher variant="bar" className="max-sm:hidden" />
 
           <ThemeToggle className="max-sm:hidden" />
 

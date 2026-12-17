@@ -9,7 +9,7 @@ const getToken = getAccountToken;
 // One gian-new call (GET /api/v1/session); its answer lands in the userProfile and
 // subscription slices (see their extraReducers).
 
-const { getSession, getWebsiteData } = sessionApi.endpoints;
+const { getSession } = sessionApi.endpoints;
 
 // the cache keeps the answers; nothing has to stay subscribed
 const ONCE = { subscribe: false };
@@ -27,24 +27,8 @@ export const loadSession =
     return [{ ...result, data: result.data?.profile }];
   };
 
-// The website data of one location (the selected one by default).
-export const loadWebsiteData =
-  (hid, { force = false } = {}) =>
-  (dispatch, getState) => {
-    const token = getToken();
-    if (!token) return Promise.resolve();
-    const id = hid ?? getState().userProfile.hid;
-    return dispatch(
-      getWebsiteData.initiate(
-        { token, hid: id == null ? null : String(id) },
-        force ? FRESH : ONCE,
-      ),
-    );
-  };
-
 // The profile, the plan and the access all come from the same answer, so both reload it.
 export const refreshProfile = () => (dispatch) => dispatch(loadSession({ force: true }));
 
 export const refreshSubscription = () => (dispatch) => dispatch(loadSession({ force: true }));
 
-export const refreshWebsiteData = (hid) => loadWebsiteData(hid, { force: true });

@@ -5,8 +5,6 @@
 //   sourceFilter   - offer the "Source" filter
 //   campaignFilter - offer the campaign filter (fills the search)
 //   canAdd / canImport / canSync - header actions
-//   exportNeedsOtp - confirm the export with a one-time password on WhatsApp
-//                    (every page exports through the filters dialog)
 //   live           - refresh when a new lead arrives over the websocket
 //   backfillCalls  - on opening, ask gian to turn past Exotel callers into leads
 //                    (once per property; later visits answer straight away)
@@ -44,7 +42,6 @@ export const LEAD_SOURCES = {
     sourceFilter: true,
     canAdd: true,
     canImport: true,
-    exportNeedsOtp: true,
   },
   meta: {
     key: "meta",

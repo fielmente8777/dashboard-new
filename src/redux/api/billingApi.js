@@ -1,6 +1,7 @@
 import { API_URLS } from "../../config/env";
 import { getToken } from "../../utils/session";
 import { baseApi } from "./baseApi";
+import { currency as converter } from "../../utils/currency/CurrencyConverter.js";
 
 // Plans, payments and auto-renew: gian-new's /api/v1/billing. gian-new answers
 // { success, data } or { success: false, error: { code, message } }; `data` is unwrapped here.
@@ -112,6 +113,9 @@ export const billingErrorCode = (error) => error?.data?.error?.code || null;
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const inrExact = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const rupees = (value) => inr.format(Number(value) || 0);
-export const fromPaise = (paise) => inrExact.format((Number(paise) || 0) / 100);
-export const fromPaiseRounded = (paise) => inr.format(Math.round((Number(paise) || 0) / 100));
+// Charged in rupees; with another currency picked in the top bar it reads "≈ 5,10 €".
+const shown = (value, exact) =>
+  converter.code === "INR" ? (exact ? inrExact : inr).format(value) : converter.format(value, { approx: true });
+export const rupees = (value) => shown(Number(value) || 0, false);
+export const fromPaise = (paise) => shown((Number(paise) || 0) / 100, true);
+export const fromPaiseRounded = (paise) => shown(Math.round((Number(paise) || 0) / 100), false);

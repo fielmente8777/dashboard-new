@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ImageOff, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Icon from "./Icon";
 
@@ -7,7 +7,8 @@ const overlayButtonClassName =
 
 // A card with a picture on top: a room, a package, an offer, a blog post...
 // More than one image turns the picture into a small slideshow.
-const MediaCard = ({ images = [], title, badge, onDelete, children }) => {
+// `badge` is text or a small element shown on the picture; onEdit / onDelete add round buttons.
+const MediaCard = ({ images = [], title, badge, onEdit, onDelete, children }) => {
   const [index, setIndex] = useState(0);
   // stays in range if the list of images gets shorter
   const current = Math.min(index, Math.max(images.length - 1, 0));
@@ -33,21 +34,36 @@ const MediaCard = ({ images = [], title, badge, onDelete, children }) => {
         )}
 
         {badge && (
-          <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-medium text-white">
+          <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-medium text-white">
             {badge}
           </span>
         )}
 
-        {onDelete && (
-          <button
-            type="button"
-            aria-label={`Delete ${title || "item"}`}
-            title="Delete"
-            onClick={onDelete}
-            className={`absolute right-2 top-2 hover:bg-red-600 ${overlayButtonClassName}`}
-          >
-            <Icon icon={Trash2} />
-          </button>
+        {(onEdit || onDelete) && (
+          <div className="absolute right-2 top-2 flex gap-1.5">
+            {onEdit && (
+              <button
+                type="button"
+                aria-label={`Edit ${title || "item"}`}
+                title="Edit"
+                onClick={onEdit}
+                className={`hover:bg-blue-600 ${overlayButtonClassName}`}
+              >
+                <Icon icon={Pencil} />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                aria-label={`Delete ${title || "item"}`}
+                title="Delete"
+                onClick={onDelete}
+                className={`hover:bg-red-600 ${overlayButtonClassName}`}
+              >
+                <Icon icon={Trash2} />
+              </button>
+            )}
+          </div>
         )}
 
         {hasSeveral && (

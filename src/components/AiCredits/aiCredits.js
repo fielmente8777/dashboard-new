@@ -1,13 +1,11 @@
+import { currency as converter, formatMoney as convertedMoney } from "../../utils/currency/CurrencyConverter.js";
 // Shared by AI Wallet and AI Credit Management.
 
 export const formatCredits = (value) => (Number(value) || 0).toLocaleString("en-IN");
 
+// in the currency picked in the top bar (utils/currency)
 export const formatMoney = (amount, currency = "INR") =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
+  convertedMoney(Number(amount) || 0, { from: currency, digits: currency === "INR" && converter.code === "INR" ? 0 : undefined });
 
 // provider prices are tiny (per 1M tokens) and in any currency
 export const formatPrice = (amount, currency = "USD") =>
@@ -58,12 +56,27 @@ export const SERVICE_LABELS = {
   knowledge_base_media: "Knowledge base media (image analysis)",
   voice_input: "Voice input",
   whatsapp_ai: "WhatsApp AI replies",
+  whatsapp_ai_agent: "WhatsApp AI agent",
+  whatsapp_voice: "WhatsApp voice notes",
+  whatsapp_ai_test: "WhatsApp AI agent (test chats)",
+  instagram_ai: "Instagram AI agent",
+  instagram_ai_test: "Instagram AI agent (test chats)",
+  ai_agent_action_generate: "AI agent: create action",
+  ai_agent_skill_generate: "AI agent: create skill",
+  ai_agent_website_setup: "AI agent: website training",
   website_chatbot: "Website chatbot (Eazbot)",
   email_template_ai: "AI email templates",
+  email_write_ai: "AI email writing",
+  email_mobile_ai: "AI email mobile layout",
   review_reply: "AI review replies",
   unattributed: "Not linked to a client",
 };
 export const serviceLabel = (id) => SERVICE_LABELS[id] ?? id ?? "—";
+
+// the usage breakdown's rows: an app that combines several services (gian:
+// services/aiCredits/usageBreakdown.service.ts), otherwise one service
+const USAGE_GROUP_LABELS = { whatsapp: "WhatsApp", instagram: "Instagram", website_chatbot: "Website chatbot" };
+export const usageGroupLabel = (id) => USAGE_GROUP_LABELS[id] ?? serviceLabel(id);
 
 export const PROVIDER_LABELS = {
   sarvam: "Sarvam",

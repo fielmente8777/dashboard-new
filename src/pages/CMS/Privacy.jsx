@@ -4,7 +4,7 @@ const Privacy = () => (
   <PolicyEditor
     title="Privacy Policy"
     description="Shown on the privacy policy page of your website."
-    field="Privacy"
+    field="privacy"
   />
 );
 

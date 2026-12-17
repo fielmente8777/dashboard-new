@@ -54,10 +54,14 @@ export const fromTeamMember = (member, areas) => ({
   canEdit: Boolean(member.canEdit),
   canRemove: Boolean(member.canRemove),
   isYou: Boolean(member.isYou),
+  // "full" or "front_desk" (only Front desk and Reservation desk): the plans page sells them apart
+  kind: member.kind ?? "full",
   assigned_location: (member.locations ?? []).map((l) => ({
     hid: l.hid,
     disPlayLocation: l.name,
     accessScope: flagsOf(l.areas, areas),
+    // gian-new's area ids as given (counting flags would count Leads twice)
+    areas: [...(l.areas ?? [])],
   })),
 });
 

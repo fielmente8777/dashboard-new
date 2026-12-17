@@ -185,7 +185,7 @@ export function EmailMarketingManagement() {
 
   // After sending, the page stays where it was, so the next group can go out
   // straight away; the toast links to the email's numbers.
-  const handleSend = async ({ toEmails, subject, html, text, from, attachments, restore }) => {
+  const handleSend = async ({ toEmails, subject, html, text, from, attachments, keptAttachmentKeys, restore }) => {
     try {
       const { campaignId, scheduledAt } = await send({
         batchIds: compose?.batchId ? [compose.batchId] : [],
@@ -198,6 +198,8 @@ export function EmailMarketingManagement() {
         // "Past guests", "selected leads"… shown in the Sent list
         audienceLabel: compose?.label || "",
         restore,
+        // "Resend": the old campaign, and which of its files to keep
+        ...(compose?.resendOf && { resendOf: compose.resendOf, keepAttachmentKeys: keptAttachmentKeys || [] }),
       });
 
       const count = (compose?.count || 0) + toEmails.length;
@@ -362,6 +364,10 @@ export function EmailMarketingManagement() {
           onOpenChange={setOpenCampaignId}
           onCount={setSentCount}
           onSendTo={({ batchId, count, label }) => setCompose({ key: `batch-${batchId}`, batchId, count, label, template: null })}
+          // "Resend": the same email (subject, message, files) opens for the people picked
+          onResend={({ batchId, count, label, draft, keptAttachments, resendOf }) =>
+            setCompose({ key: `resend-${batchId}`, batchId, count, label, draft, keptAttachments, resendOf, template: null })
+          }
           empty={
             <div className="flex flex-col items-center rounded-2xl border border-dashed border-app-border! bg-app-surface px-6 py-12 text-center">
               <span className="flex size-12 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -451,6 +457,7 @@ export function EmailMarketingManagement() {
           recipientBatchId={compose.batchId || null}
           recipientLabel={compose.label || ""}
           onDraftsChanged={onDraftsChanged}
+          initialKeptAttachments={compose.keptAttachments || []}
         />
       )}
       {review.dialog}

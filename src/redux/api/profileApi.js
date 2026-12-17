@@ -1,4 +1,3 @@
-import { getToken } from "../../utils/session";
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
@@ -6,15 +5,12 @@ const NODE = { service: "node" };
 // The Profile page.
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    // { oldAccessId, newAccessId } - the current and the new password.
-    // Core reads the token from the body and answers { Status: true } on success.
+    // { currentPassword, newPassword } -> 204 (gian-new; was nexon /eazotel/edit/password).
+    // Other devices are signed out, this one stays. nexon's copy of the password is updated too,
+    // so the Android app takes the new one. A wrong current password is 401 CURRENT_PASSWORD_INVALID.
     changePassword: build.mutation({
-      query: (body) => ({
-        url: "/eazotel/edit/password",
-        method: "POST",
-        body: { token: getToken(), ...body },
-      }),
-      extraOptions: { skipAuth: true },
+      query: (body) => ({ url: "/api/v1/auth/password", method: "POST", body }),
+      extraOptions: { service: "app" },
     }),
 
     // { websites, landingPages } - the hotel's links, one list per column
