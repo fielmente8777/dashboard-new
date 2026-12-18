@@ -1,11 +1,26 @@
 import { currency as converter, formatMoney as convertedMoney } from "../../utils/currency/CurrencyConverter.js";
 // Shared by AI Wallet and AI Credit Management.
 
-export const formatCredits = (value) => (Number(value) || 0).toLocaleString("en-IN");
+// The AI wallet is in rupees: 1 credit = ₹1 (to the paisa). Always ₹, never converted:
+// it is what the hotel paid and what each AI use costs (₹0.50 per WhatsApp reply).
+export const formatCredits = (value) => {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  // rupees as today (whole stays whole, paise shown when there are any); any other
+  // currency picked under "Show prices in" is converted like every other price
+  const paise = Number.isInteger(n) ? 0 : 2;
+  return convertedMoney(n, { from: "INR", ...(converter.code === "INR" ? { digits: paise, minDigits: paise } : {}) });
+};
 
 // in the currency picked in the top bar (utils/currency)
 export const formatMoney = (amount, currency = "INR") =>
   convertedMoney(Number(amount) || 0, { from: currency, digits: currency === "INR" && converter.code === "INR" ? 0 : undefined });
+
+// to the paisa (GST lines, totals Razorpay charges)
+export const formatMoneyExact = (amount, currency = "INR") =>
+  convertedMoney(Number(amount) || 0, { from: currency, digits: currency === "INR" && converter.code === "INR" ? 2 : undefined });
+
+// plain counts (requests, calls, wallets): never ₹
+export const formatCount = (value) => (Number(value) || 0).toLocaleString("en-IN");
 
 // provider prices are tiny (per 1M tokens) and in any currency
 export const formatPrice = (amount, currency = "USD") =>
@@ -24,6 +39,7 @@ export const costText = (cost = {}) => {
 
 export const formatTokens = (value) => {
   const n = Number(value) || 0;
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(n >= 10_000_000_000 ? 0 : 1)}B`;
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
   return String(n);
@@ -72,6 +88,36 @@ export const SERVICE_LABELS = {
   unattributed: "Not linked to a client",
 };
 export const serviceLabel = (id) => SERVICE_LABELS[id] ?? id ?? "—";
+
+// The apps the wallet page charts, each with its own fixed colour (chartTheme slots, checked
+// with the dataviz validator: slots 1-3 pass in light and dark). Every other AI feature is
+// folded into "other". A colour follows the app, never its rank.
+export const USAGE_APPS = [
+  { id: "whatsapp", label: "WhatsApp", color: "var(--chart-1)" },
+  { id: "instagram", label: "Instagram", color: "var(--chart-2)" },
+  { id: "website_chatbot", label: "Website chatbot", color: "var(--chart-3)" },
+  { id: "other", label: "Other AI tools", color: "var(--chart-other)" },
+];
+// the apps whose usage is per guest chat (gian CHAT_GROUPS)
+export const CHAT_APPS = USAGE_APPS.filter((app) => app.id !== "other");
+export const usageAppOf = (id) => (CHAT_APPS.some((app) => app.id === id) ? id : "other");
+
+// ₹0.5 -> "₹0.50" (a price per use always shows paise), or the picked currency
+export const formatPerUse = (value) =>
+  convertedMoney(Math.round((Number(value) || 0) * 100) / 100, { from: "INR", digits: 2, minDigits: 2 });
+
+// why a use failed, in words (provider error codes from gian's usage log)
+const FAILURES = {
+  insufficient_quota: "AI provider out of credit",
+  credit_balance_exhausted: "AI provider out of credit",
+  rate_limit_exceeded: "AI provider busy",
+  http_429: "AI provider busy",
+  http_500: "AI provider error",
+  http_502: "AI provider error",
+  http_503: "AI provider unavailable",
+  AI_CREDITS_EXHAUSTED: "Wallet empty",
+};
+export const failureText = (error) => (error ? FAILURES[error] ?? "Failed" : "Failed");
 
 // the usage breakdown's rows: an app that combines several services (gian:
 // services/aiCredits/usageBreakdown.service.ts), otherwise one service

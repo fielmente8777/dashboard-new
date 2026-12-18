@@ -1,6 +1,6 @@
 import { Activity, AlertTriangle, Coins, Info, Layers, Users } from "lucide-react";
 import { useMemo, useState } from "react";
-import { costText, dayEndISO, dayStartISO, formatCredits, formatDate, formatTokens } from "../../../components/AiCredits/aiCredits";
+import { costText, dayEndISO, dayStartISO, formatCredits, formatDate, formatTokens, formatCount } from "../../../components/AiCredits/aiCredits";
 import Card from "../../../components/ui/Card";
 import DateRangePicker from "../../../components/ui/DateRangePicker";
 import Icon from "../../../components/ui/Icon";
@@ -103,15 +103,15 @@ const ApiUsageAnalytics = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard
               label="API requests"
-              value={formatCredits(t.requests)}
+              value={formatCount(t.requests)}
               icon={Activity}
-              caption={`${formatCredits(t.success)} successful · ${formatCredits(t.failed)} failed`}
+              caption={`${formatCount(t.success)} successful · ${formatCount(t.failed)} failed`}
             />
             <StatCard
               label="Tokens"
               value={formatTokens(t.totalTokens)}
               icon={Layers}
-              caption={`${formatTokens(t.inputTokens)} in · ${formatTokens(t.outputTokens)} out · ${formatCredits(t.avgTokensPerRequest)} per request`}
+              caption={`${formatTokens(t.inputTokens)} in · ${formatTokens(t.outputTokens)} out · ${formatCount(t.avgTokensPerRequest)} per request`}
             />
             <StatCard label="Provider cost" value={costText(t.cost)} icon={Coins} caption="At the prices set in AI provider pricing" />
             <StatCard
@@ -120,19 +120,19 @@ const ApiUsageAnalytics = () => {
               icon={Coins}
               caption={t.uncollectedCredits ? `${formatCredits(t.uncollectedCredits)} more owed but not collected` : "From client wallets"}
             />
-            <StatCard label="Clients using AI" value={formatCredits(t.clients)} icon={Users} caption={`${formatCredits(data.byProvider.length)} providers`} />
+            <StatCard label="Clients using AI" value={formatCount(t.clients)} icon={Users} caption={`${formatCount(data.byProvider.length)} providers`} />
           </div>
 
           {(t.estimatedRequests > 0 || t.unpricedRequests > 0 || t.unattributedRequests > 0) && (
             <ul className="space-y-1 rounded-xl border border-amber-500/30! bg-amber-500/5 px-4 py-3 text-sm text-app-text">
               {t.estimatedRequests > 0 && (
-                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCredits(t.estimatedRequests)} call(s) have estimated tokens: the provider reported no usage.</li>
+                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCount(t.estimatedRequests)} call(s) have estimated tokens: the provider reported no usage.</li>
               )}
               {t.unpricedRequests > 0 && (
-                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCredits(t.unpricedRequests)} call(s) used a model without active pricing, so their cost is not counted.</li>
+                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCount(t.unpricedRequests)} call(s) used a model without active pricing, so their cost is not counted.</li>
               )}
               {t.unattributedRequests > 0 && (
-                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCredits(t.unattributedRequests)} call(s) ran outside any client&apos;s billed request.</li>
+                <li className="flex gap-2"><Icon icon={AlertTriangle} size="sm" className="mt-0.5 text-amber-600" />{formatCount(t.unattributedRequests)} call(s) ran outside any client&apos;s billed request.</li>
               )}
             </ul>
           )}
