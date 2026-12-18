@@ -125,7 +125,7 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
           if (verifyRes?.success) {
             showToast({
               type: "success",
-              message: `₹${amount} added to your wallet`,
+              message: `${formatMoney(amount)} added to your wallet`,
             });
           } else {
             // The payment went through. The webhook will still credit it.

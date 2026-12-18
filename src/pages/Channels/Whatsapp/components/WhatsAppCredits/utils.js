@@ -1,10 +1,7 @@
+import { formatMoney as convertedMoney } from "../../../../../utils/currency/CurrencyConverter.js";
+// in the currency picked in the top bar (the wallet itself is in rupees)
 export const formatMoney = (amount = 0, currency = "INR", maxFraction = 2) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxFraction,
-  }).format(Number(amount) || 0);
+  convertedMoney(Number(amount) || 0, { from: currency, digits: maxFraction, minDigits: Math.min(2, maxFraction) });
 
 export const formatCount = (n = 0) =>
   new Intl.NumberFormat("en-IN").format(Number(n) || 0);

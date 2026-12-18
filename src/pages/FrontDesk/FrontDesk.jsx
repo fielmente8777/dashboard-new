@@ -15,7 +15,7 @@ import Switch from "../../components/ui/Switch";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { useApiAction } from "../../hooks/useApiAction";
-import { useMoveBookingMutation } from "../../redux/api/bookingApi";
+import { useChangeStayMutation } from "../../redux/api/bookingApi";
 import {
   useAddBlockMutation,
   useGetFrontDeskQuery,
@@ -32,11 +32,11 @@ import {
   addDays,
   buildChart,
   daysBetween,
-  moveBookingRequest,
   occupiedBy,
   todayDay,
   todayStats,
 } from "./tapeChartModel";
+import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const RANGES = [
   { value: 7, label: "7 nights" },
@@ -69,8 +69,8 @@ const Row = ({ label, children }) => (
 
 // Front Desk: the room × night tape chart (rooms down, nights across), like a PMS room diary.
 // Data, blocks and room moves on gian-new (/api/v1/front-desk, nexon's Rooms and Bookings in
-// their own shapes). Changing a stay's nights goes to nexon's /frontdesk/update-booking, which
-// re-prices the booking (dates for it built and tested in tapeChartModel.js).
+// their own shapes). Changing a stay's nights (drag, Extend or shorten) is gian-new's
+// /front-desk/bookings/:id/stay, which re-prices the booking and moves the room stock.
 const FrontDesk = () => {
   const hid = useSelector(selectHid);
   const { confirm } = useConfirm();
@@ -84,7 +84,8 @@ const FrontDesk = () => {
   const [moveBlockOnServer] = useMoveBlockMutation();
   const [removeBlockOnServer, deleting] = useRemoveBlockMutation();
   const [moveStayRoom] = useMoveStayRoomMutation();
-  const [moveBooking] = useMoveBookingMutation();
+  const [changeStay, changingStay] = useChangeStayMutation();
+  const [newCheckOut, setNewCheckOut] = useState({}); // bookingId -> chosen check-out, in the details
 
   const [days, setDays] = useState(14);
   const [search, setSearch] = useState("");
@@ -170,11 +171,17 @@ const FrontDesk = () => {
       { title: fromRoom ? "Move this stay?" : "Assign this room?", confirmText: fromRoom ? "Yes, move" : "Yes, assign", cancelText: "Cancel" },
     );
     if (!ok) return;
-    // same nights: gian-new (room change only, the price stays); new nights: nexon re-prices it
+    // same nights: a room change only (the price stays); new nights: re-priced, stock moved
     const request =
       firstNight === booking.checkIn
         ? moveStayRoom({ hid, bookingId: booking.bookingId, fromRoom: fromRoom ?? null, toRoom: String(room) })
-        : moveBooking({ hid, ...moveBookingRequest(booking, fromRoom, room, firstNight) });
+        : changeStay({
+            hid,
+            bookingId: booking.bookingId,
+            checkIn: firstNight,
+            checkOut: addDays(firstNight, nights),
+            ...(String(room) !== String(fromRoom ?? "") && { fromRoom: fromRoom == null ? null : String(fromRoom), toRoom: String(room) }),
+          });
     const saved = await run(request, { success: `${guest} is now in room ${room}`, error: "Could not move the stay." });
     if (saved) {
       setOpen(null);
@@ -220,6 +227,35 @@ const FrontDesk = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roomList, bookingList, hid],
   );
+
+  // ── extending or shortening a stay (its check-out) ──
+  const saveCheckOut = async (booking, checkOut) => {
+    if (!checkOut || checkOut === booking.checkOut) return;
+    if (checkOut <= booking.checkIn) return showToast({ message: "The check-out must be after the check-in.", type: "error" });
+    // the extra nights must be free in every room of the stay
+    if (checkOut > booking.checkOut) {
+      for (const r of booking.roomNumbers || []) {
+        const clash = occupiedBy(roomList, bookingList, r, booking.checkOut, checkOut, { bookingId: booking.bookingId });
+        if (clash) return showToast({ message: `Room ${r} is not free for the extra nights: ${clash}.`, type: "error" });
+      }
+    }
+    const guest = booking.guestInfo?.guestName || `booking ${booking.bookingId}`;
+    const longer = checkOut > booking.checkOut;
+    const ok = await confirm(
+      `${longer ? "Extend" : "Shorten"} ${guest}'s stay to check out on ${day(checkOut)} (${plural(daysBetween(booking.checkIn, checkOut), "night")})? The price is worked out again for the new nights, the rooms on the booking engine follow, and the guest's request-app login (GRM) ends on the new check-out.`,
+      { title: longer ? "Extend this stay?" : "Shorten this stay?", confirmText: longer ? "Yes, extend" : "Yes, shorten", cancelText: "Cancel" },
+    );
+    if (!ok) return;
+    const saved = await run(changeStay({ hid, bookingId: booking.bookingId, checkIn: booking.checkIn, checkOut }), {
+      success: `${guest} now checks out on ${day(checkOut)}`,
+      error: "Could not change the stay.",
+    });
+    if (saved) {
+      setNewCheckOut((m) => ({ ...m, [booking.bookingId]: undefined }));
+      setOpen(null);
+      desk.refetch();
+    }
+  };
 
   // ── blocking a room ───────────────────────────────────────────────────
   const blockClash = block && block.first && block.last && block.first <= block.last
@@ -274,6 +310,7 @@ const FrontDesk = () => {
     <PageShell
       title="Front Desk"
       description="Every room and night at a glance. Drag across empty nights to block a room, drag a stay to move it, click a stay for its details."
+      actions={<CurrencySwitcher />}
     >
       {loading && <Skeleton className="h-[32rem] rounded-xl" />}
       {desk.isError && <ErrorState message="Could not load the front desk." onRetry={desk.refetch} />}
@@ -431,6 +468,34 @@ const FrontDesk = () => {
               <Row label="Payment">{openBooking.payment?.Status || "—"}</Row>
               {openBooking.createdVia && <Row label="Booked via">{openBooking.createdVia}</Row>}
             </div>
+
+            {!["cancelled", "checkedOut"].includes(open.status) && (
+              <div className="space-y-2 rounded-xl border border-app-border! bg-app-surface p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-app-text">
+                  <Icon icon={CalendarCheck} size="sm" /> Extend or shorten the stay
+                </p>
+                <p className="text-xs text-app-text-muted">
+                  Pick the new check-out day. The price is worked out again and the guest&apos;s request-app login follows it.
+                </p>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <DatePicker
+                      aria-label="New check-out"
+                      min={addDays(openBooking.checkIn > today ? openBooking.checkIn : today, 1)}
+                      value={newCheckOut[openBooking.bookingId] ?? openBooking.checkOut}
+                      onChange={(d) => setNewCheckOut((m) => ({ ...m, [openBooking.bookingId]: d }))}
+                    />
+                  </div>
+                  <Button
+                    loading={changingStay.isLoading}
+                    disabled={!newCheckOut[openBooking.bookingId] || newCheckOut[openBooking.bookingId] === openBooking.checkOut}
+                    onClick={() => saveCheckOut(openBooking, newCheckOut[openBooking.bookingId])}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {!["cancelled", "checkedOut"].includes(open.status) && (
               <div className="space-y-2 rounded-xl border border-app-border! bg-app-surface p-4">

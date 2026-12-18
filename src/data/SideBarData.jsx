@@ -200,6 +200,7 @@ export const SidebarData = [
     icon: top(Search),
     subLinks: [
       { name: "Local SEO", link: `seo/local-seo`, icon: sub(MapPin) },
+      // hidden until Google approves the Business Profile API and reviews run on gian-new
       // { name: "Google reviews", link: `gmb/reviews`, icon: sub(Star) },
       { name: "Website SEO", link: `seo/website-seo`, icon: sub(Globe) },
     ],
@@ -242,6 +243,12 @@ export const SidebarData = [
         link: `grm/all-requests`,
         access: "GRM",
         icon: sub(MessagesSquare),
+      },
+      {
+        name: "Guest services",
+        link: `grm/configuration`,
+        access: "GRM",
+        icon: sub(SlidersHorizontal),
       },
       {
         name: "Request settings",

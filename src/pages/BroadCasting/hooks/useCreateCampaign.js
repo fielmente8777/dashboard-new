@@ -19,6 +19,7 @@ import {
   buildCampaignTemplate,
   estimateDuration,
 } from "../broadcastUtils";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const EMPTY_VALUES = { body: [], header: [] };
 
@@ -141,7 +142,7 @@ export const useCreateCampaign = ({
         : audience > maxRecipients
           ? `Over ${maxRecipients.toLocaleString("en-IN")} people: pick fewer and send the rest in another campaign`
           : walletShort
-            ? `Costs ₹${cost.toLocaleString("en-IN")}; your WhatsApp wallet has ₹${walletBalance.toLocaleString("en-IN")}. Recharge it first.`
+            ? `Costs ${formatMoney(cost)}; your WhatsApp wallet has ${formatMoney(walletBalance)}. Recharge it first.`
             : null);
 
   const submit = async () => {

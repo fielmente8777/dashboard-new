@@ -5,7 +5,6 @@ import { ROUTES } from "../../routes/paths";
 import AuthLayout from "./components/AuthLayout";
 import ResetPasswordForm from "./components/ResetPasswordForm";
 import { primaryButtonClassName } from "./components/formStyles";
-import { useForgotPassword } from "./hooks/useForgotPassword";
 import { useResetPassword } from "./hooks/useResetPassword";
 
 // Opened from the link in the reset email: /reset-password?email=you@hotel.com
@@ -14,13 +13,13 @@ const ResetPassword = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailFromLink = searchParams.get("email")?.trim() || "";
+  const challengeId = searchParams.get("c")?.trim() || null;
   const [isDone, setIsDone] = useState(false);
 
-  const { resetPassword, isLoading } = useResetPassword({
+  const { resetPassword, resendCode, isLoading, isResending } = useResetPassword({
+    challengeId,
     onSuccess: () => setIsDone(true),
   });
-  // "Resend code" uses the existing forgot-password email endpoint.
-  const { sendResetEmail, isLoading: isResending } = useForgotPassword();
 
   const goToLogin = () => navigate(ROUTES.LOGIN);
 
@@ -28,7 +27,7 @@ const ResetPassword = () => {
     return (
       <AuthLayout
         title="Password updated"
-        subtitle="Your password has been changed. Sign in with your new password."
+        subtitle="Your password has been changed and every device was signed out. Sign in with your new password."
       >
         <div className="flex justify-center">
           <span className="size-16 rounded-full bg-green-500/10 text-green-600 flex items-center justify-center">
@@ -56,7 +55,7 @@ const ResetPassword = () => {
         defaultEmail={emailFromLink}
         onSubmit={resetPassword}
         isSubmitting={isLoading}
-        onResendCode={sendResetEmail}
+        onResendCode={resendCode}
         isResending={isResending}
         onBackToLogin={goToLogin}
       />

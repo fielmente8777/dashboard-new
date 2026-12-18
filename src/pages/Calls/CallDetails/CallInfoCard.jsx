@@ -2,6 +2,7 @@ import Card from "../../../components/ui/Card";
 import Detail from "../../../components/ui/Detail";
 import { formatDateTime, isOutgoing } from "../callUtils";
 import SourceBadge from "../components/SourceBadge";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 // The facts about a call that are only looked up now and then: the numbers,
 // who answered, the cost and the times.
@@ -28,7 +29,7 @@ const CallInfoCard = ({ call }) => {
         </Detail>
         <Detail label="Lead status">{call.leadStatus}</Detail>
         <Detail label="Price">
-          {call.price !== undefined && call.price !== null && `₹${call.price}`}
+          {call.price !== undefined && call.price !== null && formatMoney(call.price, { digits: 2 })}
         </Detail>
         <Detail label="Started">{formatDateTime(call.startTime)}</Detail>
         <Detail label="Ended">{formatDateTime(call.endTime)}</Detail>

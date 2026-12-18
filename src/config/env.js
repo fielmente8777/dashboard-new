@@ -21,9 +21,7 @@ export const API_URLS = {
   salesAgent: trimSlash(
     env.VITE_SALES_AGENT_API_URL || "https://ai-sales-agent-o4wi.onrender.com",
   ),
-  // guest request management (requests raised by guests from the GRM site)
-  grm: trimSlash(env.VITE_GRM_API_URL || "https://hmsbackend-7pyp.onrender.com"),
-  // gian-new, the new core API: plans, payments and auto-renew (Settings > Subscription, /plans)
+  // gian-new, the new core API: plans, payments, rooms, guest requests (GRM) and more
   app: trimSlash(env.VITE_APP_API_URL || "https://gn.eazotel.com"),
 };
 

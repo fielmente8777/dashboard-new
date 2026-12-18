@@ -1,11 +1,10 @@
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
-const CORE_OPEN = { skipAuth: true };
-// gian-new: src/modules/integrations
+// gian-new: src/modules/integrations, and Google Analytics
 const APP = { service: "app" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "IntegrationApps", "ExotelAccount"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["Integration", "IntegrationApps", "ExotelAccount", "Analytics", "SearchSite"] });
 
 // Connecting and disconnecting apps on the Integrations page.
 // Each answer is passed through as the API sends it.
@@ -123,20 +122,32 @@ export const integrationsApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // { client_id, client_secret } -> { Status, Message }
+    // { hid, clientId, clientSecret } -> { app: "otpless", connected, hid } (was nexon /otp/connect)
     connectOtpLess: build.mutation({
-      query: (body) => ({ url: "/otp/connect", method: "POST", body }),
+      query: (body) => ({ url: "/api/v1/integrations/otpless", method: "POST", body }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
-    // Google Analytics: hid -> { connected }
+    // Google Analytics: hid -> { connected, email, propertyId }
     getAnalyticsStatus: build.mutation({
-      query: (hid) => ({ url: `/google/status/${hid}` }),
-      extraOptions: CORE_OPEN,
+      query: (hid) => ({ url: "/api/v1/google/analytics/connection", params: { hid } }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
+    }),
+
+    // hid -> { url } - Google's sign-in page, for a popup. The popup posts
+    // { type: "GOOGLE_OAUTH_SUCCESS", email } or { type: "GOOGLE_OAUTH_FAILED", reason } back.
+    startAnalyticsConnect: build.mutation({
+      query: (hid) => ({ url: "/api/v1/google/analytics/connect", method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
     disconnectAnalytics: build.mutation({
-      query: (hid) => ({ url: "/google/disconnect", method: "POST", body: { hid } }),
-      extraOptions: CORE_OPEN,
+      query: (hid) => ({ url: "/api/v1/google/analytics/connection", method: "DELETE", params: { hid } }),
+      invalidatesTags: ["Analytics", "SearchSite"],
+      extraOptions: APP,
     }),
   }),
 });
@@ -154,5 +165,6 @@ export const {
   useRefreshExotelOverviewMutation,
   useConnectOtpLessMutation,
   useGetAnalyticsStatusMutation,
+  useStartAnalyticsConnectMutation,
   useDisconnectAnalyticsMutation,
 } = integrationsApi;

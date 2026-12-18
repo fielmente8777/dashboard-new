@@ -1,13 +1,11 @@
+import { currency as converter, formatMoney as convertedMoney } from "../../utils/currency/CurrencyConverter.js";
 // Shared by AI Wallet and AI Credit Management.
 
 export const formatCredits = (value) => (Number(value) || 0).toLocaleString("en-IN");
 
+// in the currency picked in the top bar (utils/currency)
 export const formatMoney = (amount, currency = "INR") =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
+  convertedMoney(Number(amount) || 0, { from: currency, digits: currency === "INR" && converter.code === "INR" ? 0 : undefined });
 
 // provider prices are tiny (per 1M tokens) and in any currency
 export const formatPrice = (amount, currency = "USD") =>
