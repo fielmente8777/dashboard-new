@@ -21,7 +21,7 @@ const bullets = (plan, apps) => {
     limitText(plan.limits.properties, plan.limits.properties === 1 ? "property" : "properties"),
     includedUsersText(plan),
     ...(included.length ? [`${included.join(" + ")} included`] : []),
-    ...(credits > 0 ? [`${credits.toLocaleString("en-IN")} AI credits / user / month`] : []),
+    ...(credits > 0 ? [`₹${credits.toLocaleString("en-IN")} of AI use / user / month`] : []),
     SUPPORT_LABELS[plan.support] || plan.support,
   ];
 };

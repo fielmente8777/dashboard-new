@@ -106,7 +106,7 @@ const AiCreditManagement = () => {
       setAdjusting(null);
       showToast({
         type: "success",
-        message: `${mode === "add" ? "Added" : "Deducted"} ${formatCredits(amount)} credits. New balance: ${formatCredits(result.balanceAfter)}`,
+        message: `${mode === "add" ? "Added" : "Deducted"} ${formatCredits(amount)}. New balance: ${formatCredits(result.balanceAfter)}`,
       });
     } catch (err) {
       fail(err, "Couldn't adjust credits");

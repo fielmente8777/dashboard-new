@@ -14,7 +14,7 @@ const AiPausedNotice = ({ access, feature = "AI features", compact = false, clas
 
   const message = suspended
     ? "Your AI wallet is suspended. Contact Eazotel support to turn AI back on."
-    : `Your AI wallet has no credits left. ${feature} start again as soon as you recharge.`;
+    : `Your AI wallet is empty. ${feature} start again as soon as you recharge.`;
 
   return (
     <div
@@ -28,7 +28,7 @@ const AiPausedNotice = ({ access, feature = "AI features", compact = false, clas
           {!suspended && (
             <span className="font-normal text-app-text">
               {" "}
-              · Available balance: <span className="font-semibold tabular-nums">{formatCredits(access.availableCredits)} credits</span>
+              · Available balance: <span className="font-semibold tabular-nums">{formatCredits(access.availableCredits)}</span>
             </span>
           )}
         </p>

@@ -1,7 +1,7 @@
 import { ArrowUpRight, BrainCircuit, PhoneCall, RefreshCw, Search } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa6";
 import { Link } from "react-router-dom";
-import { formatCredits, formatMoney } from "../../../components/AiCredits/aiCredits";
+import { formatCount, formatCredits, formatMoney } from "../../../components/AiCredits/aiCredits";
 import Badge from "../../../components/ui/Badge";
 import Icon from "../../../components/ui/Icon";
 import IconButton from "../../../components/ui/IconButton";
@@ -131,11 +131,11 @@ const AllCredits = ({ aiQuery, aiLevel }) => {
       <CreditCard
         icon={BrainCircuit}
         iconClass="text-violet-600 dark:text-violet-400"
-        name="AI credits"
+        name="AI wallet"
         query={aiQuery}
-        value={`${formatCredits(aiWallet.availableCredits)} credits`}
+        value={formatCredits(aiWallet.availableCredits)}
         level={aiLevel}
-        caption={`${formatCredits(aiWallet.totalUsed)} used`}
+        caption={`${formatCredits(aiWallet.totalUsed)} spent`}
         onClick={() =>
           document.getElementById(AI_SECTION_ID)?.scrollIntoView({ behavior: "smooth", block: "start" })
         }
@@ -184,7 +184,7 @@ const AllCredits = ({ aiQuery, aiLevel }) => {
         iconClass="text-blue-600 dark:text-blue-400"
         name="SEO credits"
         query={seo}
-        value={`${formatCredits(seoBalance)} credits`}
+        value={`${formatCount(seoBalance)} credits`}
         level={seo.data ? (seoBalance > 0 ? "healthy" : "empty") : null}
         caption="For keyword tracking and rank scans"
         link={dashboardPath(PAGES.SEO)}

@@ -42,10 +42,10 @@ export const comparisonRows = (plans, apps, settings) => {
       const price = p.frontDeskUserPrice ?? settings?.frontDeskSeatPrice ?? 0;
       return price === 0 ? included : `${inr(price)} / month`;
     }),
-    row("AI credits per user / month", (p) => {
+    row("AI wallet money per user / month", (p) => {
       const n = p.limits.aiCreditsPerUser ?? 0;
       if (n < 0) return custom(p) ? "Custom" : "Unlimited";
-      return n.toLocaleString("en-IN");
+      return `₹${n.toLocaleString("en-IN")}`;
     }),
     row("Website, CMS and SEO tools", () => included),
     row("Front desk and payment gateway", () => included),

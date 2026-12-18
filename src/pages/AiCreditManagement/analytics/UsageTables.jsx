@@ -5,8 +5,7 @@ import {
   costText,
   formatCredits,
   formatTokens,
-  providerLabel,
-} from "../../../components/AiCredits/aiCredits";
+  providerLabel, formatCount } from "../../../components/AiCredits/aiCredits";
 import Badge from "../../../components/ui/Badge";
 import Card from "../../../components/ui/Card";
 import DataTable from "../../../components/ui/DataTable";
@@ -77,8 +76,8 @@ export const ModelUsageTable = ({ range }) => {
     },
     { key: "requests", header: head("Requests", "requests"), className: "text-right tabular-nums", render: (r) => (
       <span title={`${r.success} successful, ${r.failed} failed`}>
-        {formatCredits(r.requests)}
-        {r.failed > 0 && <span className="ml-1 text-xs text-red-600 dark:text-red-400">({formatCredits(r.failed)} failed)</span>}
+        {formatCount(r.requests)}
+        {r.failed > 0 && <span className="ml-1 text-xs text-red-600 dark:text-red-400">({formatCount(r.failed)} failed)</span>}
       </span>
     ) },
     { key: "inputTokens", header: head("Input tokens", "inputTokens"), className: "text-right tabular-nums", render: num("inputTokens", formatTokens) },

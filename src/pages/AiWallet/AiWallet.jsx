@@ -1,7 +1,7 @@
-import { Ban, Zap } from "lucide-react";
+import { Ban, ExternalLink, FileText, Zap } from "lucide-react";
 import { useState } from "react";
 import LowCreditBanner from "../../components/AiCredits/LowCreditBanner";
-import { creditState, formatCredits } from "../../components/AiCredits/aiCredits";
+import { creditState, formatCredits, formatMoneyExact } from "../../components/AiCredits/aiCredits";
 import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
 import PageShell from "../../components/ui/PageShell";
@@ -10,16 +10,16 @@ import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 import {
   useCreateAiRechargeMutation,
+  useGetAiCreditShopQuery,
   useGetAiWalletQuery,
   useVerifyAiRechargeMutation,
 } from "../../redux/api/aiCreditsApi";
 import { loadRazorpay } from "../../utils/razorpay";
 import AllCredits, { AI_SECTION_ID } from "./components/AllCredits";
-import CreditUsageChart from "./components/CreditUsageChart";
 import RechargeDialog from "./components/RechargeDialog";
 import RechargePackages from "./components/RechargePackages";
 import TransactionHistory from "./components/TransactionHistory";
-import UsageBreakdown from "./components/UsageBreakdown";
+import UsageInsights from "./components/UsageInsights";
 import WalletBalance from "./components/WalletBalance";
 import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
@@ -41,9 +41,16 @@ const LoadingWallet = () => (
 const AiWallet = () => {
   const aiQuery = useGetAiWalletQuery();
   const { data, isLoading, error, refetch } = aiQuery;
+  // packages with GST and the payment, from gian-new's billing (like plans)
+  const { data: shop, refetch: refetchShop } = useGetAiCreditShopQuery();
+  const packages = shop?.packages ?? [];
+  // only the account owner (or an account admin) pays, as on the plans page
+  const canRecharge = shop ? shop.canPay && shop.paymentsReady : false;
   const { showToast } = useToast();
   const [recharge, setRecharge] = useState({ open: false, pack: null });
   const [paying, setPaying] = useState(false);
+  // Zoho Books (when the admin console has switched payments to it): the invoice to pay
+  const [zohoInvoice, setZohoInvoice] = useState(null);
   const [createRecharge] = useCreateAiRechargeMutation();
   const [verifyRecharge] = useVerifyAiRechargeMutation();
 
@@ -55,25 +62,41 @@ const AiWallet = () => {
   const openRecharge = (pack = null) => setRecharge({ open: true, pack });
   const closeRecharge = () => setRecharge({ open: false, pack: null });
 
-  // Razorpay checkout. Credits are added by gian only after it has checked
-  // the payment with Razorpay; the browser's success callback alone adds nothing.
+  // Razorpay checkout, the same way as plans. gian-new adds the credits only
+  // after it has checked Razorpay's signature (or Razorpay's webhook says paid);
+  // the browser's success callback alone adds nothing.
   const confirmRecharge = async (pack) => {
     setPaying(true);
     try {
+      const order = await createRecharge(pack).unwrap();
+
+      if (order.status === "invoice") {
+        // opened from the click, so pop-up blockers let it through; the notice has the link too
+        if (order.invoiceUrl) window.open(order.invoiceUrl, "_blank", "noopener");
+        setZohoInvoice({
+          number: order.invoiceNumber,
+          url: order.invoiceUrl,
+          totalPaise: order.totalPaise,
+          credits: order.purchase?.credits ?? pack.credits,
+        });
+        closeRecharge();
+        showToast({ type: "success", message: `Invoice ${order.invoiceNumber} created and emailed to you` });
+        return;
+      }
+
       if (!(await loadRazorpay())) {
         showToast({ type: "error", message: "Could not load the payment gateway. Check your connection." });
         return;
       }
-      const order = await createRecharge(pack.id).unwrap();
-
       await new Promise((resolve) => {
         const rzp = new window.Razorpay({
           key: order.keyId,
           order_id: order.orderId,
-          amount: order.amount,
+          amount: order.amountPaise,
           currency: order.currency,
-          name: "Eazotel AI credits",
-          description: `${order.packageName}: ${formatCredits(order.credits)} credits`,
+          name: "Eazotel AI wallet",
+          description: order.description,
+          prefill: { name: order.prefill?.name ?? undefined, email: order.prefill?.email ?? undefined },
           theme: { color: "#2563eb" },
           handler: async (response) => {
             try {
@@ -83,9 +106,9 @@ const AiWallet = () => {
                 razorpay_signature: response.razorpay_signature,
               }).unwrap();
               showToast(
-                result.pending
-                  ? { type: "info", message: "Payment received. Your credits will be added as soon as it is confirmed." }
-                  : { type: "success", message: `${formatCredits(result.credits)} AI credits added to your wallet` },
+                result.credited
+                  ? { type: "success", message: `${formatCredits(result.credits)} added to your wallet` }
+                  : { type: "info", message: "Payment received. The money will be added to your AI wallet as soon as it is confirmed." },
               );
             } catch {
               // the payment went through; the webhook still credits it
@@ -93,6 +116,7 @@ const AiWallet = () => {
             } finally {
               closeRecharge();
               refetch();
+              refetchShop();
               resolve();
             }
           },
@@ -113,13 +137,13 @@ const AiWallet = () => {
   return (
     <PageShell
       title="Credits & Wallet"
-      description="All your credit balances, plus AI credit usage and recharges"
+      description="Your balances, what the AI did for you and what it cost, and recharges"
       actions={
         <>
           <CurrencySwitcher />
-          {data && !suspended && (
+          {data && !suspended && canRecharge && (
             <Button icon={Zap} onClick={() => openRecharge()}>
-              Recharge AI credits
+              Recharge AI wallet
             </Button>
           )}
         </>
@@ -128,7 +152,7 @@ const AiWallet = () => {
       <AllCredits aiQuery={aiQuery} aiLevel={data ? state : null} />
 
       <h2 id={AI_SECTION_ID} className="scroll-mt-4 pt-2 text-base font-semibold text-app-text">
-        AI credits
+        AI wallet
       </h2>
 
       {isLoading && <LoadingWallet />}
@@ -148,17 +172,57 @@ const AiWallet = () => {
               </p>
             </div>
           ) : (
-            <LowCreditBanner state={state} balance={available} onRecharge={() => openRecharge()} />
+            <LowCreditBanner state={state} balance={available} onRecharge={canRecharge ? () => openRecharge() : undefined} />
           )}
-          <WalletBalance wallet={wallet} onRecharge={suspended ? null : () => openRecharge()} />
-          <CreditUsageChart />
-          {!suspended && <RechargePackages packages={data.packages ?? []} onRecharge={openRecharge} />}
-          <UsageBreakdown />
+          {zohoInvoice && (
+            <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-500/40! bg-blue-500/5 p-4">
+              <FileText className="size-5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden />
+              <p className="min-w-0 flex-1 text-sm text-app-text">
+                <span className="font-semibold">Invoice {zohoInvoice.number}</span>{" "}
+                <span className="text-app-text-muted">
+                  for {formatMoneyExact(zohoInvoice.totalPaise / 100)} is ready and was emailed to you. Your{" "}
+                  {formatCredits(zohoInvoice.credits)} is added as soon as it is paid.
+                </span>
+              </p>
+              {zohoInvoice.url && (
+                <a
+                  href={zohoInvoice.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition hover:bg-primary/90 dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  <ExternalLink className="size-4" aria-hidden />
+                  Pay invoice
+                </a>
+              )}
+              <Button variant="secondary" onClick={() => setZohoInvoice(null)}>
+                Close
+              </Button>
+            </div>
+          )}
+          <WalletBalance wallet={wallet} onRecharge={suspended || !canRecharge ? null : () => openRecharge()} />
+          <UsageInsights />
+          {!suspended && shop && (
+            <RechargePackages
+              packages={packages}
+              gstPercent={shop.gstPercent}
+              note={
+                !shop.paymentsReady
+                  ? "Online payments are not set up yet. Please contact Eazotel support."
+                  : !shop.canPay
+                    ? "Only the account owner can recharge AI credits."
+                    : null
+              }
+              onRecharge={canRecharge ? openRecharge : null}
+            />
+          )}
           <TransactionHistory />
 
           <RechargeDialog
             open={recharge.open}
-            packages={data.packages ?? []}
+            packages={packages}
+            gstPercent={shop?.gstPercent ?? 18}
+            zoho={shop?.paymentProvider === "zoho"}
             initialPackage={recharge.pack}
             balance={available}
             busy={paying}
