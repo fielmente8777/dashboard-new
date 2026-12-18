@@ -37,9 +37,9 @@ const ChangePassword = ({ id }) => {
     setSubmitted(true);
     if (Object.values(errors).some(Boolean)) return;
 
-    // core answers { Status: false } when the current password is wrong
+    // gian-new answers 401 CURRENT_PASSWORD_INVALID when the current password is wrong
     const changed = await run(
-      changePassword({ oldAccessId: form.current, newAccessId: form.next }),
+      changePassword({ currentPassword: form.current, newPassword: form.next }),
       {
         success: "Password changed",
         error: "Your current password is incorrect.",
