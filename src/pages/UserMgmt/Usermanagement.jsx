@@ -27,6 +27,7 @@ import ViewerLogins from "./components/ViewerLogins";
 import { useTeamMembers } from "./hooks/useTeamMembers";
 import UserFormDialog from "./UserFormDialog";
 import { seatLine } from "./seatRules";
+import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 
 const SCOPES = [
   { value: "location", label: "This location" },
@@ -87,7 +88,7 @@ const Usermanagement = () => {
           {full(seats.data.full)
             ? "Every full-user place on your plan is taken."
             : "Every front-desk place on your plan is taken."}{" "}
-          Extra full users are ₹{seats.data.extraUserPrice}/month, front-desk users ₹{seats.data.frontDeskUserPrice}/month.
+          Extra full users are {formatMoney(seats.data.extraUserPrice, { approx: true })}/month, front-desk users {formatMoney(seats.data.frontDeskUserPrice, { approx: true })}/month.
           <Link to={plansPath()} className="font-semibold text-primary hover:underline">
             Add users
           </Link>

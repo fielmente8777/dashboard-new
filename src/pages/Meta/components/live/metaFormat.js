@@ -1,3 +1,4 @@
+import { currency as converter, formatMoney } from "../../../../utils/currency/CurrencyConverter.js";
 // Number formats of the Meta pages, the same way the PDF report writes them.
 const nf = new Intl.NumberFormat("en-IN");
 const compactFormat = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
@@ -5,18 +6,10 @@ const compactFormat = new Intl.NumberFormat("en-IN", { notation: "compact", maxi
 export const count = (n) => nf.format(Math.round(Number(n) || 0));
 export const compact = (n) => compactFormat.format(Number(n) || 0);
 
+// in the ad account's currency, converted to the one picked in the top bar
 export const money = (value, currency = "INR", digits = 0) => {
   if (value == null || !Number.isFinite(Number(value))) return "—";
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: digits,
-      minimumFractionDigits: 0,
-    }).format(Number(value));
-  } catch {
-    return `${currency} ${count(value)}`;
-  }
+  return formatMoney(Number(value), { from: currency || "INR", digits: converter.isConverted(currency || "INR") ? Math.max(digits, Number(value) < 100 ? 2 : 0) : digits });
 };
 
 /** cost of one result; small amounts keep paise so ₹3.40 per chat doesn't read ₹3 */

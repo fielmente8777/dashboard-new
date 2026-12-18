@@ -11,6 +11,7 @@ import { selectHid } from "../../redux/slice/UserSlice";
 import RoomForm from "./components/RoomForm";
 import PhotoViewer from "./rooms/PhotoViewer";
 import RoomTypeCard from "./rooms/RoomTypeCard";
+import { formatMoney as convertedMoney } from "../../utils/currency/CurrencyConverter.js";
 
 // Rooms Setup (on gian-new, /api/v1/rooms): "All rooms" lists the room types, "Add room" opens
 // the full room form, and Edit on a room opens the same form filled in ("Edit: <name>").
@@ -46,7 +47,7 @@ const BookingSetup = () => {
 
   const handleDelete = async (room) => {
     const confirmed = await confirm(
-      `Do you really want to delete “${room.name}” (${room.units} room${room.units === 1 ? "" : "s"}, ₹${Number(room.price).toLocaleString("en-IN")}/night)? ` +
+      `Do you really want to delete “${room.name}” (${room.units} room${room.units === 1 ? "" : "s"}, ${convertedMoney(Number(room.price))}/night)? ` +
         "Guests will no longer be able to book it on your booking engine. This cannot be undone.",
       { title: "Delete this room?", confirmText: "Yes, delete" },
     );

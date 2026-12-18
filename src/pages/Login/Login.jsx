@@ -5,6 +5,7 @@ import { VIEWER_UNAVAILABLE_MESSAGE } from "../../utils/viewerAccess";
 import { ONBOARDING_SIGNUP_URL } from "../../config/env";
 import { ROUTES } from "../../routes/paths";
 import AuthLayout from "./components/AuthLayout";
+import CodeStep from "./components/CodeStep";
 import ForgotPasswordForm from "./components/ForgotPasswordForm";
 import { textLinkClassName } from "./components/formStyles";
 import GoogleSignInButton from "./components/GoogleSignInButton";
@@ -15,6 +16,13 @@ import { useLogin } from "./hooks/useLogin";
 const Login = () => {
   const navigate = useNavigate();
   const [isForgotPassword, setIsForgotPassword] = useState(false);
+  // how to sign in: "password" (default) or "code" (email only, then the emailed code);
+  // /login?method=code opens on the code
+  const [mode, setMode] = useState(() =>
+    new URLSearchParams(window.location.search).get("method") === "code" ? "code" : "password",
+  );
+  // the email typed, kept when switching between the two
+  const [email, setEmail] = useState("");
   // "Remember me": ticked = signed in for 15 days, not ticked = until the browser closes
   const [remember, setRemember] = useState(() => localStorage.getItem("eazotel_remember_me") === "1");
   const changeRemember = (on) => {
@@ -26,15 +34,42 @@ const Login = () => {
   const [searchParams] = useSearchParams();
   const viewerUnavailable = searchParams.get("viewer") === "unavailable";
 
-  const { loginWithPassword, loginWithGoogle, handleGoogleError, isLoggingIn } =
-    useLogin();
+  const {
+    pending,
+    cancelCode,
+    loginWithPassword,
+    loginWithEmailCode,
+    loginWithGoogle,
+    verifyCode,
+    resendCode,
+    handleGoogleError,
+    isLoggingIn,
+    isVerifying,
+    isResending,
+  } = useLogin();
   // Once the code is emailed, go straight to the screen where it is entered.
   const { sendResetEmail, isLoading: isSendingReset } = useForgotPassword({
-    onSuccess: ({ email }) =>
+    onSuccess: ({ email, challengeId }) =>
       navigate(
-        `${ROUTES.RESET_PASSWORD}?email=${encodeURIComponent(email.trim())}`,
+        `${ROUTES.RESET_PASSWORD}?email=${encodeURIComponent(email.trim())}&c=${encodeURIComponent(challengeId ?? "")}`,
       ),
   });
+
+  // step 2 of every sign-in: the code gian-new emailed
+  if (pending) {
+    return (
+      <AuthLayout title="Check your email" subtitle="We emailed you a sign-in code. It works for a few minutes.">
+        <CodeStep
+          pending={pending}
+          onVerify={verifyCode}
+          onResend={resendCode}
+          onCancel={cancelCode}
+          isVerifying={isVerifying}
+          isResending={isResending}
+        />
+      </AuthLayout>
+    );
+  }
 
   if (isForgotPassword) {
     return (
@@ -64,7 +99,12 @@ const Login = () => {
     >
       {viewerUnavailable && <Notice tone="warning">{VIEWER_UNAVAILABLE_MESSAGE}</Notice>}
       <LoginForm
+        mode={mode}
+        onModeChange={setMode}
+        email={email}
+        onEmailChange={setEmail}
         onSubmit={(credentials) => loginWithPassword({ ...credentials, remember })}
+        onEmailCode={(value) => loginWithEmailCode({ email: value, remember })}
         isSubmitting={isLoggingIn}
         onForgotPassword={() => setIsForgotPassword(true)}
         remember={remember}

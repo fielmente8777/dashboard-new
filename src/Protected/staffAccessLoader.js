@@ -4,6 +4,7 @@ import store from "../redux/Store";
 import { setHid } from "../redux/slice/UserSlice";
 import { ROUTES, integrationPath } from "../routes/paths";
 import { clearSession, setSession } from "../utils/session";
+import { STAFF_ACCESS_KEY } from "../utils/signInHandoff";
 
 // Where the Eazotel admin console sends a staff member who clicked "Open account":
 //   /staff-access#token=...&ndid=...&hid=...[&integration=<slug>]
@@ -24,6 +25,8 @@ export const staffAccessLoader = () => {
   clearSession();
   store.dispatch(baseApi.util.resetApiState());
   setSession(token);
+  // a staff opening stays a one-hour token: never swapped for a session of its own
+  localStorage.setItem(STAFF_ACCESS_KEY, "1");
 
   const ndid = params.get("ndid");
   const hid = params.get("hid");

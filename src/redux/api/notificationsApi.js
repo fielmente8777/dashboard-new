@@ -1,6 +1,8 @@
 import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
+// the bell itself is on gian-new; browser push (and the live websocket) stay on gian
+const APP = { service: "app" };
 const BASE = "/api/v1/notifications";
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["Notification", "NotificationCount", "NotificationPrefs"] });
@@ -13,7 +15,7 @@ const eachCachedList = (state, run) => {
     .forEach((originalArgs) => run({ originalArgs }));
 };
 
-// The dashboard notification center, kept on the server (gian).
+// The dashboard notification center (gian-new /api/v1/notifications; gian raises them).
 //   n = { id, type, category, priority, title, body, link, actor, count,
 //         isRead, createdAt, lastOccurredAt }
 // Every call carries hid: the server lists that location's notifications
@@ -38,23 +40,23 @@ export const notificationsApi = api.injectEndpoints({
       },
       forceRefetch: ({ currentArg, previousArg }) => currentArg?.cursor !== previousArg?.cursor,
       transformResponse: (response) => ({
-        items: response?.result?.docs || [],
-        nextCursor: response?.result?.nextCursor ?? null,
-        hasMore: Boolean(response?.result?.hasMore),
+        items: response?.data?.docs || [],
+        nextCursor: response?.data?.nextCursor ?? null,
+        hasMore: Boolean(response?.data?.hasMore),
       }),
       providesTags: ["Notification"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // hid -> { total, byCategory: { lead: 3, whatsapp: 1, ... } }
     getUnreadNotificationCount: build.query({
       query: (hid) => ({ url: `${BASE}/unread-count`, params: { hid } }),
       transformResponse: (response) => ({
-        total: response?.result?.total ?? 0,
-        byCategory: response?.result?.byCategory ?? {},
+        total: response?.data?.total ?? 0,
+        byCategory: response?.data?.byCategory ?? {},
       }),
       providesTags: ["NotificationCount"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // { hid, ids }
@@ -69,7 +71,7 @@ export const notificationsApi = api.injectEndpoints({
         }
       },
       invalidatesTags: ["NotificationCount"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // { hid, id }
@@ -84,7 +86,7 @@ export const notificationsApi = api.injectEndpoints({
         }
       },
       invalidatesTags: ["NotificationCount"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // { hid, category? }
@@ -115,7 +117,7 @@ export const notificationsApi = api.injectEndpoints({
         }
       },
       invalidatesTags: ["NotificationCount"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // { hid, ids } - removes them for this user only
@@ -140,22 +142,22 @@ export const notificationsApi = api.injectEndpoints({
         }
       },
       invalidatesTags: ["NotificationCount"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // -> { preferences: { inApp: { mutedTypes }, push: { enabled, mutedTypes } }, availableTypes }
     getNotificationPreferences: build.query({
       query: (hid) => ({ url: `${BASE}/preferences`, params: { hid } }),
-      transformResponse: (response) => response?.result || null,
+      transformResponse: (response) => response?.data || null,
       providesTags: ["NotificationPrefs"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // { hid, inApp?: { mutedTypes }, push?: { enabled?, mutedTypes? } }
     updateNotificationPreferences: build.mutation({
       query: ({ hid, ...body }) => ({ url: `${BASE}/preferences`, method: "PUT", params: { hid }, body }),
       invalidatesTags: ["NotificationPrefs", "NotificationCount", "Notification"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
     // -> { enabled, publicKey } - enabled is false until the server has VAPID keys

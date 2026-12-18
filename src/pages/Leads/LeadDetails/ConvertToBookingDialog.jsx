@@ -22,10 +22,11 @@ import { useApiAction } from "../../../hooks/useApiAction";
 import { useTenant } from "../../../hooks/useTenant";
 import {
   useCreateReservationMutation,
-  useGetRoomsQuery,
 } from "../../../redux/api/bookingApi";
+import { useGetRoomTypesQuery } from "../../../redux/api/roomsApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { Counter } from "../components/formParts";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 // CGST and SGST, each on the room charge
@@ -48,8 +49,7 @@ const PAYMENT_MODES = [
   { label: "Other", value: "Other" },
 ];
 
-const formatAmount = (amount) =>
-  `₹${Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const formatAmount = (amount) => formatMoney(Number(amount), { digits: 2 });
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -198,17 +198,22 @@ const SummaryLine = ({ label, children }) => (
 // from the Reservation desk. Only the guest name and the stay dates are
 // needed. A room fills the price in by itself, and the team can still sell it
 // for less; without a room the team types the total, or leaves it empty.
-// gian records who saved it; for a lead it also marks the lead Converted and
-// keeps the lead's source and assignee on the booking.
+// gian-new records who saved it, takes the rooms off the booking engine's stock
+// for those nights, and for a lead marks it Converted.
 //   lead       - { _id?, guest_id?, Name, Contact, Email, check_in, check_out,
 //                number_of_guest, assignee? } or null for a new booking
 //   onCreated  - (bookingId) after it is saved
 const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
   const run = useApiAction();
-  const { hid, ndid } = useTenant();
+  const { hid } = useTenant();
   const authUser = useSelector((state) => state.userProfile.authUser);
   const fromLead = Boolean(lead);
-  const rooms = useGetRoomsQuery(hid, { skip: !hid || !open });
+  const roomTypes = useGetRoomTypesQuery(hid, { skip: !hid || !open });
+  // the room types as this dialog lists them: { roomType: slot, roomName, price }
+  const rooms = {
+    ...roomTypes,
+    data: (roomTypes.data || []).map((r) => ({ roomType: String(r.slot), roomName: r.name || r.typeName || `Room ${r.slot}`, price: r.price })),
+  };
   const [createReservation, { isLoading }] = useCreateReservationMutation();
 
   const [form, setForm] = useState(null);
@@ -232,6 +237,8 @@ const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
       amount: "",
       paymentStatus: "PENDING",
       paymentMode: "",
+      // received so far, for "Advance paid"
+      advance: "",
       specialRequests: "",
     });
   }, [open, lead]);
@@ -257,6 +264,9 @@ const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
 
   const amount = parseAmount(form.amount);
   const amountInvalid = !room && amount !== null && (!Number.isFinite(amount) || amount < 0);
+  const advance = parseAmount(form.advance);
+  const advanceInvalid =
+    form.paymentStatus === "ADVANCED" && (advance === null || !Number.isFinite(advance) || advance <= 0);
 
   const units = form.rooms * nights;
   const hasRoomBill = Boolean(room) && nights > 0 && !rateInvalid;
@@ -278,6 +288,7 @@ const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
     !(form.checkIn && form.checkOut && nights > 0) && "stay dates",
     rateInvalid && "a valid price a night",
     amountInvalid && "a valid amount",
+    advanceInvalid && "the advance received",
   ].filter(Boolean);
 
   // the same room again clears it: a room is optional. A new room starts at
@@ -294,52 +305,48 @@ const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
 
     const created = await run(
       createReservation({
-        hid,
-        ndid,
-        guestName: form.name.trim(),
-        emailId: form.email.trim(),
-        phone: form.phone.trim(),
-        city: "",
-        address: form.address,
-        label: "",
-        value: "",
+        hid: String(hid),
+        guest: {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          address: (form.address || "").trim(),
+          city: "",
+          country: "",
+        },
         checkIn: form.checkIn,
         checkOut: form.checkOut,
         adults: form.guests,
-        room_type: form.roomType,
-        quantity: form.rooms,
-        package_id: "",
-        package_name: "none",
-        package_price: 0,
-        package_type: "",
-        code: "",
-        promo_id: "",
-        // how much under the room's own price it was sold for
-        discount,
-        ref_no: "",
-        payment_provider: "",
-        mode: form.paymentMode,
-        status: form.paymentStatus,
-        pay_id: "",
-        principal: price.principal,
-        total: price.total,
-        tax: price.tax,
-        amountPay: price.total,
-        special_request: form.specialRequests,
-        checked_in: false,
-        checked_out: false,
-        // the team records the booking; gian sends the guest nothing
-        sendPaymentLink: false,
-        // where it was made and by whom (gian takes the email from the login)
+        children: 0,
+        room: form.roomType ? { slot: form.roomType, qty: form.rooms } : null,
+        price: {
+          principal: Math.round(price.principal || 0),
+          tax: Math.round(price.tax || 0),
+          total: price.total === null ? null : Math.round(price.total),
+          // how much under the room's own price it was sold for
+          discount: Math.round(discount),
+        },
+        payment: {
+          status: form.paymentStatus,
+          mode: form.paymentMode,
+          amountPaid:
+            form.paymentStatus === "ADVANCED"
+              ? Math.round(advance)
+              : form.paymentStatus === "SUCCESS"
+                ? Math.round(price.total || 0)
+                : 0,
+        },
+        specialRequest: form.specialRequests,
+        // where it was made and by whom (gian-new takes the email from the login)
         createdVia: fromLead ? "lead" : "reservation_desk",
         createdByName: authUser?.userName || authUser?.displayName || "",
-        ...(lead?._id && { leadId: String(lead._id) }),
+        ...(lead?._id && /^[a-f0-9]{24}$/i.test(String(lead._id)) && { leadId: String(lead._id) }),
         ...(lead?.guest_id && { guestId: String(lead.guest_id) }),
       }),
       { success: "Booking created", error: "Could not create the booking." },
     );
     if (created) {
-      onCreated?.(created?.result?.data?.bookingId || created?.data?.bookingId || null);
+      onCreated?.(created?.bookingId || created?.data?.bookingId || null);
       onClose();
     }
   };
@@ -530,6 +537,20 @@ const ConvertToBookingDialog = ({ open, lead, onClose, onCreated }) => {
                 </span>
                 <StatusPicker value={form.paymentStatus} onChange={setValue("paymentStatus")} />
               </div>
+              {form.paymentStatus === "ADVANCED" && (
+                <Field
+                  label="Advance received"
+                  error={advanceInvalid && form.advance !== "" ? "Enter the amount received." : undefined}
+                  hint="What the guest has paid so far."
+                >
+                  <MoneyInput
+                    value={form.advance}
+                    onChange={setValue("advance")}
+                    invalid={advanceInvalid && form.advance !== ""}
+                    placeholder="e.g. 5,000"
+                  />
+                </Field>
+              )}
             </div>
           </FormCard>
 

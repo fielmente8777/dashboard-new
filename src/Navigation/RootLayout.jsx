@@ -55,11 +55,11 @@ export function RouteError() {
   return (
     <div className="flex h-full min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center">
       <p className="text-lg font-semibold">
-        {staleChunk ? "A new version is available" : "Something went wrong"}
+        {staleChunk ? "Your dashboard has been updated" : "Something went wrong"}
       </p>
       <p className="max-w-md text-sm opacity-70">
         {staleChunk
-          ? "Reload the page to continue."
+          ? "We've just added new features and fixes. Reload the page to get the latest version. Your data and settings are safe."
           : "This page failed to load. Try again, or go back to the dashboard."}
       </p>
       {!staleChunk && error?.message && (
@@ -72,7 +72,7 @@ export function RouteError() {
         onClick={() => window.location.reload()}
         className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
       >
-        Reload
+        {staleChunk ? "Reload dashboard" : "Reload"}
       </button>
     </div>
   );

@@ -39,6 +39,7 @@ import {
   formatRupees,
 } from "../broadcastUtils";
 import { useCreateCampaign } from "../hooks/useCreateCampaign";
+import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const SOURCE_ICON = {
   eazbot: Bot,
@@ -431,8 +432,8 @@ const CreateCampaignDialog = ({
           <p
             className={`flex items-center gap-1.5 text-xs ${f.walletShort ? "text-red-600 dark:text-red-400" : "text-app-text-muted"}`}
           >
-            <Coins className="size-3.5" aria-hidden />₹
-            {f.perMessage.toLocaleString("en-IN", { maximumFractionDigits: 4 })}{" "}
+            <Coins className="size-3.5" aria-hidden />
+            {formatMoney(f.perMessage, { digits: 4 })}{" "}
             a message, paid from your WhatsApp wallet (balance{" "}
             {formatRupees(f.walletBalance)}).
             {f.walletShort
