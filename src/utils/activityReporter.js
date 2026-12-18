@@ -33,6 +33,7 @@ const NOT_LOGGED = new Set([
   "aiWriteEmail",
   "aiMobileEmail",
   "generateEmailTemplate",
+  "generateWhatsAppTemplate",
   "generateGbpReply",
   "generateAiAgentAction",
   "testAiAgent",

@@ -9,7 +9,7 @@ const NODE = { service: "node" };
 // responseMessage }); pages read it with responseBody(). The GETs are used as
 // lazy queries, so each call fetches fresh.
 export const whatsappBusinessApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ["WhatsAppDisplayName"] })
+  .enhanceEndpoints({ addTagTypes: ["WhatsAppDisplayName", "AiWallet"] })
   .injectEndpoints({
   endpoints: (build) => ({
     // --- account and profile ---
@@ -71,6 +71,21 @@ export const whatsappBusinessApi = baseApi
     // hid -> { result: { docs: { data: templates } } }
     getWhatsAppTemplatesRaw: build.query({
       query: (hid) => ({ url: "/api/v1/whatsapp/message/template/get", params: { hid } }),
+      extraOptions: NODE,
+    }),
+
+    // { hid, description, language, category, tone, requestId }
+    // -> { draft, checkNumbers, chargedCredits }. Written by AI and billed in AI
+    // credits (also when it fails half way); nothing is sent to Meta.
+    generateWhatsAppTemplate: build.mutation({
+      query: ({ hid, ...body }) => ({
+        url: "/api/v1/whatsapp/message/template/generate",
+        method: "POST",
+        params: { hid },
+        body,
+      }),
+      transformResponse: (response) => response?.result,
+      invalidatesTags: ["AiWallet"],
       extraOptions: NODE,
     }),
 
@@ -192,4 +207,5 @@ export const {
   useGetWhatsAppDisplayNameQuery,
   useUpdateWhatsAppDisplayNameMutation,
   useGetWhatsAppBillingQuery,
+  useGenerateWhatsAppTemplateMutation,
 } = whatsappBusinessApi;

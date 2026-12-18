@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import Button from "../../../../components/ui/Button";
+import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { useToast } from "../../../../context/ToastContext";
 import { templateSchema } from "../../../../schema/templateSchema";
@@ -43,9 +44,10 @@ const metaMessage = (response, fallback) =>
   response?.responseMessage ||
   fallback;
 
-// Create a template (blank, or from the library) or edit one, with a live
-// preview. Templates go to Meta for approval when submitted.
-const CreateTemplate = ({ initialData = null, mode = "create", onClose, onSaved }) => {
+// Create a template (blank, from the library or written by AI) or edit one, with
+// a live preview. Templates go to Meta for approval when submitted.
+// aiCheck: for an AI draft, the numbers in it the user did not give the AI.
+const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, onClose, onSaved }) => {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
   const isEdit = mode === "edit";
@@ -149,6 +151,21 @@ const CreateTemplate = ({ initialData = null, mode = "create", onClose, onSaved 
             </p>
           </div>
         </div>
+
+        {aiCheck && (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-blue-500/30! bg-blue-500/5 p-3 text-sm">
+            <Icon icon={Sparkles} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+            <p className="min-w-0 text-app-text">
+              <span className="font-medium">Written by AI.</span> Check every detail, and fill in
+              any empty link or phone number, before you submit it.
+              {aiCheck.length > 0 && (
+                <span className="mt-1 block font-medium text-amber-600 dark:text-amber-400">
+                  Not in your description, please check: {aiCheck.join(", ")}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
 
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
           <div className="min-w-0 space-y-4">

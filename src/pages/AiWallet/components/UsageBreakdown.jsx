@@ -1,4 +1,4 @@
-import { Activity, Bot, ChevronDown, Globe, Instagram, MessageCircle } from "lucide-react";
+import { Activity, Bot, ChevronDown, FileText, Globe, Instagram, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { dayStartISO, formatCredits, formatTokens, usageGroupLabel } from "../../../components/AiCredits/aiCredits";
 import { chatUsageColumns, usageColumns } from "../../../components/AiCredits/columns";
@@ -23,7 +23,13 @@ const RANGES = [
   { value: "all", label: "All time" },
 ];
 
-const GROUP_ICONS = { whatsapp: MessageCircle, instagram: Instagram, website_chatbot: Globe, chatbot: Bot };
+const GROUP_ICONS = {
+  whatsapp: MessageCircle,
+  whatsapp_template_ai: FileText,
+  instagram: Instagram,
+  website_chatbot: Globe,
+  chatbot: Bot,
+};
 
 const count = (n, one, many) => `${formatCredits(n)} ${n === 1 ? one : many}`;
 
