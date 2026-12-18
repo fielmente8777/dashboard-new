@@ -12,6 +12,7 @@ import GlobalSearch from "../GlobalSearch/GlobalSearch";
 import Greeting from "../Greeting";
 import { PAGES, dashboardPath } from "../../routes/paths";
 import NotificationPanel from "../Notifications/NotificationPanel";
+import ExecutiveRequestPopup from "../EazbotExecutive/ExecutiveRequestPopup";
 import AppsPopup from "../Popup/AppsPopup";
 import { onOpenEazStore } from "../Popup/eazStore";
 import { OPEN_NOTIFICATIONS_EVENT, useNotifications } from "./hooks/useNotifications";
@@ -74,6 +75,8 @@ const NotificationBell = () => {
         )}
       </button>
       <NotificationPanel open={isNotificationsOpen} onClose={closeNotifications} />
+      {/* website chatbot visitor asking for a person: rings on every page */}
+      <ExecutiveRequestPopup />
     </>
   );
 };
