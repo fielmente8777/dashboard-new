@@ -61,6 +61,10 @@ export const WEBSOCKET_EVENTS = {
   EXOTEL_CALL_MISSED: "MISSED_CALL",
   // a caller became a lead (gian exotelLeads): { ndid, hId, leadId }
   EXOTEL_NEW_LEAD: "EXOTEL_NEW_LEAD",
+  // website chatbot "Speak to our executive" (gian eazbotExecutive.service):
+  // { ndid, hid, requestId, visitor, expiresAt } / { ndid, requestId, status }
+  EAZBOT_EXECUTIVE_REQUEST: "EAZBOT_EXECUTIVE_REQUEST",
+  EAZBOT_EXECUTIVE_CLOSED: "EAZBOT_EXECUTIVE_CLOSED",
 };
 
 export const countriesCode = [
