@@ -18,7 +18,6 @@ import {
   Type,
   Users,
   X,
-  Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
@@ -39,6 +38,7 @@ import { htmlTemplateImporter } from "./htmlTemplateImporter";
 import Button from "../ui/Button";
 import IconButton from "../ui/IconButton";
 import SenderMailboxDialog from "./SenderMailboxDialog";
+import SesFromEditor from "./SesFromEditor";
 import { useDraftAutosave } from "./useDraftAutosave";
 
 // gian's attachment upload takes files up to 10 MB each (config/multer)
@@ -706,21 +706,14 @@ function ComposeEmail({
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <div className="px-4">
                 {sesOn ? (
-                  <Row label="From">
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {ses.displayName || hotelName}{" "}
-                      <span className="text-app-text-muted">&lt;{ses.fromEmail}&gt;</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsMailboxOpen(true)}
-                      title="Sent from your own address through Amazon SES"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
-                    >
-                      <Zap className="size-3" />
-                      Amazon
-                    </button>
-                  </Row>
+                  <SesFromEditor
+                    key={ses.fromEmail}
+                    ses={ses}
+                    hotelName={hotelName}
+                    disabled={isSubmitting}
+                    onManage={() => setIsMailboxOpen(true)}
+                    onSaved={(next) => (next ? setSes(next) : loadSender())}
+                  />
                 ) : mailbox ? (
                   <Row label="From">
                     <span className="min-w-0 flex-1 truncate text-sm">
