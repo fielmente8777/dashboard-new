@@ -1,11 +1,11 @@
-import { getToken } from "../../utils/session";
+import { baseApi } from "./baseApi";
 import {
   addProblemsMessage,
+  fromDirectoryEntry,
   fromTeamMember,
   toMemberChanges,
   toNewMemberRow,
 } from "../../utils/teamMembers";
-import { baseApi } from "./baseApi";
 
 const api = baseApi.enhanceEndpoints({ addTagTypes: ["TeamUsers"] });
 const app = { service: "app" };
@@ -17,7 +17,7 @@ const areasFor = async (baseQuery) => {
 };
 
 // The account's team.
-// - getTeamUsers (nexon, token in the URL): names for "assigned to", "called by" and the like.
+// - getTeamUsers (gian-new /team/directory): names for "assigned to", "called by" and the like.
 // - the Team page and adding, changing and removing people: gian-new (/api/v1/team/members), so
 //   access is saved as gian-new's areas (the same list as the admin console) and the plan's
 //   user limits apply. utils/teamMembers.js converts between the two shapes.
@@ -25,13 +25,13 @@ const areasFor = async (baseQuery) => {
 // createdAt, assigned_location: [{ hid, disPlayLocation, accessScope }] }
 export const usersApi = api.injectEndpoints({
   endpoints: (build) => ({
+    // Names for "assigned to", "called by" and the like: any signed-in user may read it.
+    // Access is not in it (accessScope is empty): the Team page uses getTeamPage.
     getTeamUsers: build.query({
-      query: () => `/user/${getToken()}`,
-      // view-only logins (role "viewer") are not team members: they never appear in
-      // team lists or "Attempted by"; Team Management lists them on their own
-      transformResponse: (response) => (response?.data || []).filter((user) => user?.role !== "viewer"),
+      query: () => "/api/v1/team/directory",
+      transformResponse: (response) => (response?.data ?? []).map(fromDirectoryEntry),
       providesTags: ["TeamUsers"],
-      extraOptions: { skipAuth: true },
+      extraOptions: app,
     }),
 
     // The Team page (admins and Team management only), from gian-new:

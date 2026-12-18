@@ -43,9 +43,10 @@ export const aiCreditsApi = baseApi
       // { paused, reason: "insufficient_credits" | "wallet_suspended" | null, availableCredits, requiredCredits }
       getAiStatus: build.query({
         query: () => `${BASE}/status`,
-        transformResponse: result,
+        transformResponse: (response) => response?.data,
         providesTags: ["AiWallet"],
-        extraOptions: NODE,
+        // gian-new reads the same wallet
+        extraOptions: { service: "app" },
       }),
 
       // { items, pagination }; params: { page, limit, type }

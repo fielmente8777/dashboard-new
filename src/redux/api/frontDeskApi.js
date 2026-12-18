@@ -2,8 +2,8 @@ import { baseApi } from "./baseApi";
 
 // The Front Desk on gian-new (/api/v1/front-desk), over nexon's Rooms and Bookings. The answers are
 // turned into nexon's shapes here, so the tape chart logic (pages/FrontDesk/tapeChartModel.js,
-// tested) is the same whatever the backend. Changing a stay's nights stays on nexon's
-// /frontdesk/update-booking (bookingApi.moveBooking): it re-prices the booking.
+// tested) is the same whatever the backend. Changing a stay's nights is bookingApi.changeStay
+// (gian-new /front-desk/bookings/:id/stay): it re-prices the booking and moves the room stock.
 const APP = { service: "app" };
 const TAGS = ["FrontDesk", "Room", "Booking", "RoomType"];
 const api = baseApi.enhanceEndpoints({ addTagTypes: TAGS });

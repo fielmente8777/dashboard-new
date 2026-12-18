@@ -5,7 +5,7 @@ import { useContactActions } from "../../components/ContactActions/useContactAct
 import Badge from "../../components/ui/Badge";
 import Icon from "../../components/ui/Icon";
 import { useTenant } from "../../hooks/useTenant";
-import { useGetLeadsQuery } from "../../redux/api/leadsApi";
+import { useGetRecentLeadsQuery } from "../../redux/api/leadsApi";
 import { PAGES, dashboardPath, leadViewPath } from "../../routes/paths";
 import { timeAgo } from "../../utils/formateDate";
 import { useNewLeadRefresh } from "../Leads/hooks/useNewLeadRefresh";
@@ -46,8 +46,8 @@ const RecentLeads = () => {
   const { callGuest } = useContactActions();
   const tenant = useTenant();
   const { hid } = tenant;
-  const leads = useGetLeadsQuery(
-    { hid, page: 1, limit: FETCH_LIMIT },
+  const leads = useGetRecentLeadsQuery(
+    { hid, limit: FETCH_LIMIT },
     { skip: !hid, refetchOnMountOrArgChange: true },
   );
   useNewLeadRefresh(tenant, true);

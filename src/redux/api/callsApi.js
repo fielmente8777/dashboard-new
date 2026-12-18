@@ -1,4 +1,5 @@
 import { baseApi } from "./baseApi";
+import { toLegacyCallAnalytics } from "../../utils/leadView";
 
 const NODE = { service: "node" };
 
@@ -16,10 +17,11 @@ export const callsApi = api.injectEndpoints({
     // what this user should be told about the calling balance (gian decides who sees what):
     // { level: "none" | "ok" | "low" | "empty", audience: "admin" | "caller" | null,
     //   title, message, alertKey, amount?, currency?, daysLeft?, runsOutAt?, rechargeUrl? }
+    // gian-new, from the balance readings gian saves every hour
     getBalanceAlert: build.query({
-      query: () => "/api/v1/call/balance-alert",
-      transformResponse: (response) => response?.result?.doc ?? { level: "none" },
-      extraOptions: NODE,
+      query: () => "/api/v1/calling/balance-alert",
+      transformResponse: (response) => response?.data ?? { level: "none" },
+      extraOptions: { service: "app" },
     }),
 
     // { hid, page, limit, search?, source? } -> { calls, total }
@@ -94,13 +96,14 @@ export const callsApi = api.injectEndpoints({
     }),
 
     // { hid, from, to } (ISO dates) -> { summary, trend, statusDistribution, directionDistribution }
+    // gian-new GET /api/v1/analytics/calls, in the shape gian's call analytics gave
     getCallAnalytics: build.query({
       query: ({ hid, from, to }) => ({
-        url: "/api/v1/call/analytics",
+        url: "/api/v1/analytics/calls",
         params: { hid, from, to },
       }),
-      transformResponse: (response) => response?.result?.doc || null,
-      extraOptions: NODE,
+      transformResponse: (response) => toLegacyCallAnalytics(response?.data),
+      extraOptions: { service: "app" },
     }),
 
     // --- shared look-ups the calls pages need ---

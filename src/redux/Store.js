@@ -3,7 +3,6 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import authReducer from "./slice/LoginSlice";
 import userProfileReducer from "./slice/UserSlice.js";
 import applicantsReducer from "./slice/TalentSlice.js";
-import websiteDataReducer from "./slice/websiteDataSlice.js";
 import toggleReducer from "./slice/SidebarToggle.js";
 import subscriptionReducer from "./slice/subscriptionDataSlice.js";
 import themeReducer from "./slice/themeSlice.js";
@@ -17,7 +16,6 @@ const store = configureStore({
     userProfile: userProfileReducer, // Add user slice to the store
     subscription: subscriptionReducer,
     applicants: applicantsReducer, // Add applicants slice to the store
-    hotelsWebsiteData: websiteDataReducer,
     toggle: toggleReducer,
     theme: themeReducer,
     notifications: notificationsReducer,

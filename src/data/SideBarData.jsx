@@ -245,6 +245,12 @@ export const SidebarData = [
         icon: sub(MessagesSquare),
       },
       {
+        name: "Guest services",
+        link: `grm/configuration`,
+        access: "GRM",
+        icon: sub(SlidersHorizontal),
+      },
+      {
         name: "Request settings",
         link: `grm/settings`,
         access: "GRM",
