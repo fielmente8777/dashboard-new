@@ -1,4 +1,4 @@
-import { Eye, FileText, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Eye, FileText, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
@@ -14,8 +14,9 @@ import {
   deleteWhatsAppMessageTemplate,
   getWhatsAppMessageTemplates,
 } from "../../../../redux/api/whatsappBusinessApi";
+import AiTemplateDialog from "./AiTemplateDialog";
 import TemplatePreviewModal from "./TemplatePreviewModal";
-import { CATEGORY_TONE, STATUS_TONE } from "./templateUtils";
+import { CATEGORY_TONE, STATUS_TONE, uniqueTemplateName } from "./templateUtils";
 
 const label = (value = "") => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
 
@@ -31,7 +32,8 @@ const matches = (filter, t) => filter.id === "all" || filter.match.includes(t.st
 
 // The account's message templates and their Meta approval status.
 // onLoaded(list) hears every change, so the parent can show the count.
-export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) {
+// onAiDraft(draft, checkNumbers) gets a template written by AI, to check and submit.
+export default function WhatsAppMessageTemplate({ onCreate, onEdit, onAiDraft, onLoaded }) {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const [templates, setTemplates] = useState([]);
@@ -40,6 +42,7 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [previewing, setPreviewing] = useState(null);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,6 +97,12 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) 
     count: templates.filter((t) => matches(f, t)).length,
   })).filter((f) => f.id === "all" || f.count > 0);
 
+  const takeAiDraft = ({ draft, checkNumbers }) => {
+    setAiOpen(false);
+    const name = uniqueTemplateName(draft.name, templates.map((t) => t.name));
+    onAiDraft({ ...draft, name }, checkNumbers);
+  };
+
   const columns = [
     {
       key: "name",
@@ -130,8 +139,13 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) 
       title={loading ? "Message templates" : `Message templates (${templates.length})`}
       description="Every template on your WhatsApp account. Approved ones can be used in campaigns, auto replies and chats."
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <IconButton icon={RefreshCw} label="Refresh" onClick={load} disabled={loading} />
+          {onAiDraft && (
+            <Button size="sm" variant="secondary" icon={Sparkles} onClick={() => setAiOpen(true)}>
+              Create with AI
+            </Button>
+          )}
           {onCreate && (
             <Button size="sm" icon={Plus} onClick={onCreate}>
               New template
@@ -202,6 +216,10 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit, onLoaded }) 
             emptyMessage="No templates match this filter."
           />
         </div>
+      )}
+
+      {onAiDraft && (
+        <AiTemplateDialog open={aiOpen} onClose={() => setAiOpen(false)} onDraft={takeAiDraft} />
       )}
 
       {previewing && (

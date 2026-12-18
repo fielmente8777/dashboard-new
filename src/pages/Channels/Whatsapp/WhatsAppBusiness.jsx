@@ -102,7 +102,8 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
   const [flows, setFlows] = useState({});
   const [profile, setProfile] = useState({});
   const [isProfileSaving, setIsProfileSaving] = useState(false);
-  // what "Create template" opens: blank, a library template, or one to edit
+  // what "Create template" opens: blank, a library or AI template, or one to edit
+  // (aiCheck: set for an AI template, the numbers in it to check)
   const [templateDraft, setTemplateDraft] = useState({ data: null, mode: "create" });
 
   const isConnected = Boolean(integrationStatus?.metaWhatsapp);
@@ -240,6 +241,11 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     setActive("create-template");
   };
 
+  const openAiDraft = (data, aiCheck) => {
+    setTemplateDraft({ data, mode: "create", aiCheck: aiCheck || [] });
+    setActive("create-template");
+  };
+
   const menu = MENU.map((group) => ({
     ...group,
     items: group.items.map((item) =>
@@ -283,6 +289,7 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
           <WhatsAppMessageTemplate
             onCreate={() => open("create-template")}
             onEdit={(t) => editTemplate(t, "edit")}
+            onAiDraft={openAiDraft}
             onLoaded={templatesChanged}
           />
         )}
@@ -292,7 +299,10 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
             key={`${templateDraft.mode}-${templateDraft.data?.id ?? templateDraft.data?.name ?? "new"}`}
             initialData={templateDraft.data}
             mode={templateDraft.mode}
-            onClose={() => open(templateDraft.mode === "edit" ? "my-templates" : "template-library")}
+            aiCheck={templateDraft.aiCheck}
+            onClose={() =>
+              open(templateDraft.mode === "edit" || templateDraft.aiCheck ? "my-templates" : "template-library")
+            }
             onSaved={() => open("my-templates")}
           />
         )}

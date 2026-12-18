@@ -60,6 +60,7 @@ export const SERVICE_LABELS = {
   whatsapp_ai: "WhatsApp AI replies",
   whatsapp_ai_agent: "WhatsApp AI agent",
   whatsapp_voice: "WhatsApp voice notes",
+  whatsapp_template_ai: "WhatsApp AI templates",
   whatsapp_ai_test: "WhatsApp AI agent (test chats)",
   instagram_ai: "Instagram AI agent",
   instagram_ai_test: "Instagram AI agent (test chats)",

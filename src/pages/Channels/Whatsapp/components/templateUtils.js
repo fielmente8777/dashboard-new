@@ -45,6 +45,14 @@ export const toTemplateName = (text = "") =>
     .replace(/^_+|_+$/g, "")
     .slice(0, 50);
 
+// "diwali_offer" -> "diwali_offer_2" when the account already has one
+export const uniqueTemplateName = (name, taken = []) => {
+  const used = new Set(taken);
+  let next = name;
+  for (let n = 2; used.has(next); n += 1) next = `${name.slice(0, 46)}_${n}`;
+  return next;
+};
+
 // a button from Meta or the library, as the form edits it
 const toFormButton = (button) => {
   const type =
@@ -61,14 +69,14 @@ const toFormButton = (button) => {
   };
 };
 
-// Meta templates come as `components`, library templates as plain fields.
+// Meta templates come as `components`, library and AI templates as plain fields.
 export const normalizeTemplate = (template) => {
   if (!template) return null;
 
   if (!template.components) {
     return {
       name: template.name || "",
-      language: "en_US",
+      language: template.language || "en_US",
       category: template.category || "UTILITY",
       headerType: template.header ? "TEXT" : "NONE",
       header: template.header || "",
@@ -76,7 +84,7 @@ export const normalizeTemplate = (template) => {
       footer: template.footer || "",
       buttons: (template.buttons || []).map(toFormButton),
       headerVariables: [],
-      bodyVariables: [],
+      bodyVariables: template.bodyVariables || [],
     };
   }
 
