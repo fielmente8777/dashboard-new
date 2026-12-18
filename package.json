@@ -17,6 +17,7 @@
     "test:session-view": "node --test \"src/utils/sessionView.test.js\"",
     "test:lead-view": "node --test \"src/utils/leadView.test.js\"",
     "test:billing": "node --test \"src/pages/Billing/*.test.js\"",
+    "test:ai-wallet": "node --test \"src/components/AiCredits/*.test.js\" \"src/utils/currency/*.test.js\"",
     "test:team-members": "node --test \"src/utils/teamMembers.test.js\" \"src/pages/UserMgmt/seatRules.test.js\"",
     "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\"",
     "test:currency": "node --test \"src/utils/currency/*.test.js\"",

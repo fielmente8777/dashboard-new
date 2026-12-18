@@ -6,28 +6,28 @@ import { formatCredits } from "./aiCredits";
 const STATES = {
   healthy: {
     icon: CircleCheck,
-    title: "Your AI credits are in good shape",
+    title: "Your AI wallet is in good shape",
     message: "AI services will keep running without interruption.",
     box: "border-emerald-500/30! bg-emerald-500/5",
     tone: "text-emerald-600 dark:text-emerald-400",
   },
   low: {
     icon: AlertTriangle,
-    title: "Your AI credits are running low!",
+    title: "Your AI wallet is running low!",
     message: "Recharge your wallet to continue using AI services.",
     box: "border-amber-500/30! bg-amber-500/5",
     tone: "text-amber-600 dark:text-amber-400",
   },
   critical: {
     icon: AlertOctagon,
-    title: "Your AI credits are almost gone",
+    title: "Your AI wallet is almost empty",
     message: "AI replies and automations will pause soon. Recharge now to avoid interruptions.",
     box: "border-red-500/30! bg-red-500/5",
     tone: "text-red-600 dark:text-red-400",
   },
   empty: {
     icon: AlertOctagon,
-    title: "You're out of AI credits",
+    title: "Your AI wallet is empty",
     message: "AI services are paused. Recharge your wallet to turn them back on.",
     box: "border-red-500/50! bg-red-500/10",
     tone: "text-red-600 dark:text-red-400",
@@ -52,7 +52,7 @@ const LowCreditBanner = ({ state, balance, onRecharge }) => {
         <p className={`text-sm font-semibold ${tone}`}>{title}</p>
         <p className="mt-0.5 text-sm text-app-text">
           Available Balance:{" "}
-          <span className="font-semibold tabular-nums">{formatCredits(balance)} Credits</span>
+          <span className="font-semibold tabular-nums">{formatCredits(balance)}</span>
         </p>
         <p className="mt-0.5 text-xs text-app-text-muted">{message}</p>
       </div>

@@ -7,8 +7,7 @@ import {
   formatDateTime,
   formatTokens,
   providerLabel,
-  serviceLabel,
-} from "./aiCredits";
+  serviceLabel, formatCount } from "./aiCredits";
 
 // Table columns shared by the tenant's AI Wallet and the admin tenant drawer.
 
@@ -68,7 +67,7 @@ export const chatUsageColumns = [
       ),
   },
   { key: "credits", header: "Credits Used", render: (row) => formatCredits(row.credits), className: `${NUMBER} font-medium` },
-  { key: "requests", header: "AI requests", render: (row) => formatCredits(row.requests), className: NUMBER },
+  { key: "requests", header: "AI requests", render: (row) => formatCount(row.requests), className: NUMBER },
   {
     key: "tokens",
     header: "Tokens",
@@ -93,7 +92,7 @@ export const transactionColumns = [
   },
   {
     key: "credits",
-    header: "Credits",
+    header: "Amount",
     render: (row) => (
       <span className={row.credits >= 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
         {row.credits >= 0 ? "+" : "−"}

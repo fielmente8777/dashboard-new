@@ -19,7 +19,7 @@ const WalletBalance = ({ wallet, onRecharge }) => {
     <section className="overflow-hidden rounded-xl bg-gradient-to-br from-primary to-blue-700 p-5 text-white shadow-sm sm:p-6 dark:from-blue-700 dark:to-indigo-800">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-white/70">Available credits</p>
+          <p className="text-sm font-medium text-white/70">Credit balance</p>
           <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight">
             {formatCredits(wallet.availableCredits)}
           </p>
@@ -46,7 +46,7 @@ const WalletBalance = ({ wallet, onRecharge }) => {
           <div className="h-full rounded-full bg-white" style={{ width: `${used}%` }} />
         </div>
         <p className="mt-1.5 text-xs text-white/70">
-          {received ? `${used}% of the credits you received are used` : "No credits added yet"}
+          {received ? `${used}% of your credits are used` : "No credits added yet"}
         </p>
       </div>
 

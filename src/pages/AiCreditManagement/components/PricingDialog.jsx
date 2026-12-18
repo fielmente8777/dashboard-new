@@ -143,7 +143,7 @@ const PricingDialog = ({ open, row, busy = false, onClose, onSubmit }) => {
           <p className="rounded-lg bg-app-surface-secondary px-3 py-2 text-xs text-app-text-muted">
             Single-model preview: 1,000 input and 500 output tokens cost{" "}
             {exampleCost.toFixed(6)} {currency} and is charged{" "}
-            <span className="font-semibold text-app-text">{formatCredits(exampleCredits)} credits</span>.
+            <span className="font-semibold text-app-text">{formatCredits(exampleCredits)}</span>.
           </p>
         )}
         <div className="flex items-center justify-between gap-3 rounded-lg border border-app-border! px-3 py-2.5">
