@@ -18,7 +18,27 @@ const cookieToken = () => {
 };
 export const getAccountToken = () => getToken() || cookieToken() || null;
 // the person signed in
-export const getSignedInToken = () => cookieToken() || getToken();
+export const getSignedInToken = () => cookieToken() || localStorage.getItem(OWN_TOKEN_KEY) || getToken();
+
+// --- staff switched into a client account (the sidebar's account list) ---
+// With a gian-new sign-in the cookie holds no token, so the staff member's own token is kept
+// here while localStorage "token" is the client's. Goes with the rest of the account storage.
+const OWN_TOKEN_KEY = "eazotel_own_token";
+
+export const isSwitchedAccount = () => Boolean(localStorage.getItem(OWN_TOKEN_KEY));
+
+export const openClientSession = (clientToken, ndid) => {
+  // switching again from one client to the next keeps the staff member's token
+  const own = getSignedInToken();
+  if (own) localStorage.setItem(OWN_TOKEN_KEY, own);
+  localStorage.setItem(TOKEN_KEY, clientToken);
+  localStorage.setItem("ndid", ndid);
+};
+
+// a renewed access token of the person signed in: the client account shown stays as it is
+export const replaceSignedInToken = (accessToken) => {
+  localStorage.setItem(isSwitchedAccount() ? OWN_TOKEN_KEY : TOKEN_KEY, accessToken);
+};
 
 // How long the sign-in cookie lives (the route guard reads it):
 //   remember true  -> as long as the token itself (nexon / gian-new tokens: 15 days;
@@ -38,6 +58,7 @@ export const cookieLifetime = (remember, expiresAt) => {
 export const setSession = (token, { remember, expiresAt } = {}) => {
   // an ordinary sign-in is never view-only (setViewerSession sets the marker after this)
   localStorage.removeItem("eazotel_viewer");
+  localStorage.removeItem(OWN_TOKEN_KEY);
   localStorage.setItem(TOKEN_KEY, token);
   setCookie(TOKEN_KEY, token, cookieLifetime(remember, expiresAt));
 };
@@ -54,13 +75,9 @@ const SIGN_IN_DAYS = 30;
 export const setAppSession = (accessToken, { remember } = {}) => {
   localStorage.removeItem(VIEWER_KEY);
   localStorage.removeItem("eazotel_staff_access");
+  localStorage.removeItem(OWN_TOKEN_KEY);
   localStorage.setItem(TOKEN_KEY, accessToken);
   setCookie(TOKEN_KEY, SIGNED_IN_MARKER, remember ? { days: SIGN_IN_DAYS } : { session: true });
-};
-
-// a renewed access token: same sign-in, so the marker cookie stays as it is
-export const replaceAccessToken = (accessToken) => {
-  localStorage.setItem(TOKEN_KEY, accessToken);
 };
 
 // --- view-only logins ---

@@ -1,5 +1,5 @@
 import { API_URLS } from "../config/env";
-import { replaceAccessToken } from "./session";
+import { isSwitchedAccount, openClientSession, replaceSignedInToken } from "./session";
 
 // gian-new sign-in helpers that run outside RTK Query (baseApi calls them, so they can't use it).
 //
@@ -7,13 +7,15 @@ import { replaceAccessToken } from "./session";
 // `credentials: "include"`. Each refresh gives a new access token and a new cookie.
 
 const AUTH_URL = `${API_URLS.app}/api/v1/auth`;
+// staff: the clients they may switch into, and opening one
+export const SWITCH_URL = `${API_URLS.app}/api/v1/admin/dashboard-switch/clients`;
 
 let pending = null;
 
-// A new access token, or null when the sign-in is over (expired, signed out on another device,
+// A new access token of the person signed in, or null when the sign-in is over (expired, signed out on another device,
 // password changed, removed from the team). Requests that fail together share one refresh:
 // gian-new answers a second refresh with the same cookie as theft and ends the session.
-export const refreshAccessToken = () => {
+export const refreshSignedInToken = () => {
   if (!pending) {
     pending = requestRefresh().finally(() => {
       pending = null;
@@ -33,10 +35,40 @@ const requestRefresh = async (attempt = 1) => {
     if (!res.ok) return null;
     const token = (await res.json())?.data?.accessToken;
     if (!token) return null;
-    replaceAccessToken(token);
+    replaceSignedInToken(token);
     return token;
   } catch {
     // offline or gian-new down: not a sign-out; the caller shows the error
+    return undefined;
+  }
+};
+
+// A new token for the account being shown. Normally that is the person's own; while staff are
+// switched into a client it is that client's again (its token lasts an hour), never the staff
+// member's own: the page would show the client's name over another account's data.
+export const refreshAccessToken = async () => {
+  const own = await refreshSignedInToken();
+  if (!own || !isSwitchedAccount()) return own;
+  reopening ??= reopenClient(own).finally(() => {
+    reopening = null;
+  });
+  return reopening;
+};
+
+let reopening = null;
+
+const reopenClient = async (ownToken) => {
+  try {
+    const ndid = localStorage.getItem("ndid");
+    const res = await fetch(`${SWITCH_URL}/${encodeURIComponent(ndid)}/open`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ownToken}` },
+    });
+    const opened = res.ok ? (await res.json())?.data : null;
+    if (!opened?.token) return undefined;
+    openClientSession(opened.token, opened.ndid);
+    return opened.token;
+  } catch {
     return undefined;
   }
 };
