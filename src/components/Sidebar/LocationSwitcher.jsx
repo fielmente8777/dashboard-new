@@ -122,8 +122,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
 
           {problem === "signin" && (
             <p className="mb-1 rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed text-white/75">
-              In the Eazotel admin team? Sign out and sign in with <strong>Google</strong> or{" "}
-              <strong>Email code</strong> to see client accounts. A password shows only this account.
+              To see client accounts, sign out and sign in again with the emailed code.
             </p>
           )}
           {problem === "failed" && (
