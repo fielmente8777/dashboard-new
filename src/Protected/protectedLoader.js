@@ -12,6 +12,7 @@ import { getCookie } from "../utils/handleCookies";
 import { clearSession, getToken, isViewerSession } from "../utils/session";
 import { endedLoginPath } from "../utils/sessionRules";
 import { emptyAccountDestination } from "../utils/viewerRules";
+import { getLastLocation, rememberLocation } from "../utils/lastLocation";
 import { resolveHid } from "../utils/resolveLocation";
 import { adoptHandoffSignIn } from "../utils/signInHandoff";
 
@@ -59,11 +60,13 @@ export const protectedLoader = async ({ request, params }) => {
       ? resolveHid({
           hotels: user.Profile.hotels,
           authUser,
-          storedHid: localStorage.getItem("hid"),
+          // after a new sign-in "hid" is empty: the one last open in this account
+          storedHid: localStorage.getItem("hid") || getLastLocation(ndid),
         })
       : null;
   if (nextHid && nextHid !== hid) store.dispatch(setHid(nextHid));
   const currentHid = nextHid ?? hid;
+  if (nextHid) rememberLocation(ndid, nextHid);
 
   // An ended or paused subscription no longer redirects to the plans page:
   // DashboardLayout shows the renew screen in place of every page instead

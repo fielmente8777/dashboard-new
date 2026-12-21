@@ -1,4 +1,5 @@
 import { getCookie, removeCookie, setCookie } from "./handleCookies.js";
+import { LAST_LOCATIONS_KEY } from "./lastLocation.js";
 
 const TOKEN_KEY = "token";
 // the route-guard cookie of a gian-new sign-in (setAppSession): "signed in", not a token
@@ -105,7 +106,7 @@ export const setViewerSession = (token, viewer, expiresAt, remember = false) => 
 // Choices that belong to this browser, not to the account: they survive
 // signing out, an expired session and switching accounts. (Wiping them made
 // the dashboard fall back to the system's light/dark mode after a refresh.)
-const DEVICE_PREFERENCES = ["eazotel_color_mode", "eazotel_remember_me"];
+const DEVICE_PREFERENCES = ["eazotel_color_mode", "eazotel_remember_me", LAST_LOCATIONS_KEY];
 
 // Empties localStorage except the device preferences above.
 export const clearAccountStorage = () => {
