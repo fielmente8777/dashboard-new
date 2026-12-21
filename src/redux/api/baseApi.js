@@ -1,9 +1,9 @@
-import { ROUTES } from "../../routes/paths";
+import { BASE_PATH } from "../../routes/paths";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { API_URLS } from "../../config/env";
-import { clearSession, getToken, isViewerSession } from "../../utils/session";
+import { getToken, isViewerSession } from "../../utils/session";
 import { viewerUrl } from "../../utils/viewerAccess";
-import { refreshAccessToken } from "../../utils/appAuth";
+import { endSession, refreshAccessToken } from "../../utils/appAuth";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../../utils/aiCreditsEvents";
 
 // This computer only (npm run dev + .env.local): the Front Desk shows the local gian-new's data.
@@ -55,8 +55,10 @@ const baseQuery = async (args, api, extraOptions = {}) => {
   // gian-new's access token lasts 15 minutes: renew it once with the refresh cookie and try
   // again. gian accepts the same token, so its 401s are renewed too. The sign-in calls
   // themselves never do this (a wrong code is a plain 401).
+  // Signed out in another tab (no token left) counts too, on the dashboard's own pages.
+  const signedInPage = Boolean(token) || (!skipAuth && window.location.pathname.startsWith(BASE_PATH));
   const renewable =
-    (service === "app" || service === "node") && !viewer && token && !String(request.url).startsWith(AUTH_PATH);
+    (service === "app" || service === "node") && !viewer && signedInPage && !String(request.url).startsWith(AUTH_PATH);
   if (renewable && result.error?.status === 401) {
     const fresh = await refreshAccessToken();
     if (fresh) {
@@ -65,13 +67,14 @@ const baseQuery = async (args, api, extraOptions = {}) => {
       // still refused by gian-new with a brand-new token: the person was switched off or removed
       // (gian refusing it is that page's own error, not a reason to sign out)
       if (service === "app" && result.error?.status === 401) {
-        signOut();
-        return result;
+        await endSession();
       }
     } else if (fresh === null) {
       // the sign-in is over (expired, signed out elsewhere, password changed)
-      signOut();
-      return result;
+      await endSession();
+    } else {
+      // gian-new can't be reached right now: a connection message, not "Invalid token"
+      return { error: { status: "FETCH_ERROR", error: "Could not renew the sign-in" } };
     }
   }
 
@@ -86,17 +89,12 @@ const baseQuery = async (args, api, extraOptions = {}) => {
   // Dashboard v3 signs in with gian-new only; gian-new and gian 401s are handled above. nexon
   // can't read a gian-new token: its 401 means "this call has not moved yet", so the page shows
   // the error instead of signing the person out.
-  if (viewer && token && result.error?.status === 401) signOut();
+  if (viewer && token && result.error?.status === 401) await endSession();
 
   return result;
 };
 
 const AUTH_PATH = "/api/v1/auth/";
-
-const signOut = () => {
-  clearSession();
-  window.location.assign(ROUTES.LOGIN);
-};
 
 export const VIEW_ONLY_MESSAGE = "This login can only view. Ask the account owner to make changes.";
 

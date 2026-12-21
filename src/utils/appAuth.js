@@ -1,5 +1,7 @@
 import { API_URLS } from "../config/env";
-import { isSwitchedAccount, openClientSession, replaceSignedInToken } from "./session";
+import { ROUTES } from "../routes/paths";
+import { clearSession, getToken, isSwitchedAccount, isViewerSession, openClientSession, replaceSignedInToken } from "./session";
+import { endedLoginPath, isClientClosed, isSignInOver } from "./sessionRules";
 
 // gian-new sign-in helpers that run outside RTK Query (baseApi calls them, so they can't use it).
 //
@@ -32,9 +34,9 @@ const requestRefresh = async (attempt = 1) => {
       await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
       return requestRefresh(attempt + 1);
     }
-    if (!res.ok) return null;
+    if (!res.ok) return isSignInOver(res.status) ? null : undefined;
     const token = (await res.json())?.data?.accessToken;
-    if (!token) return null;
+    if (!token) return undefined;
     replaceSignedInToken(token);
     return token;
   } catch {
@@ -64,6 +66,7 @@ const reopenClient = async (ownToken) => {
       method: "POST",
       headers: { Authorization: `Bearer ${ownToken}` },
     });
+    if (isClientClosed(res.status)) return null;
     const opened = res.ok ? (await res.json())?.data : null;
     if (!opened?.token) return undefined;
     openClientSession(opened.token, opened.ndid);
@@ -71,6 +74,33 @@ const reopenClient = async (ownToken) => {
   } catch {
     return undefined;
   }
+};
+
+// The sign-in is over: sign out here and open the login page, which says why. Never settles
+// while the page is leaving, so no "Invalid token" message flashes up in between.
+export const endSession = () => {
+  clearSession();
+  // already there (an old sign-in found while opening the login page): nothing to explain
+  if (window.location.pathname === ROUTES.LOGIN) return Promise.resolve();
+  window.location.assign(endedLoginPath(ROUTES.LOGIN));
+  return new Promise(() => {});
+};
+
+// fetch() with the sign-in token, for calls outside RTK Query (downloads, recordings, the AI
+// chat): like baseApi, an expired token is renewed once, and a finished sign-in signs out.
+export const authFetch = async (url, options = {}) => {
+  const send = (token) =>
+    fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${token}` } });
+  const token = getToken();
+  // signed out in another tab
+  if (!token) await endSession();
+  const response = await send(token);
+  if (response.status !== 401) return response;
+  // a view-only token can't be renewed
+  const fresh = isViewerSession() ? null : await refreshAccessToken();
+  if (fresh === null) await endSession();
+  if (!fresh) throw new Error("Unable to reach the server. Please try again in a moment.");
+  return send(fresh);
 };
 
 // Ends this device's session on gian-new (its refresh cookie stops working). Best effort: the

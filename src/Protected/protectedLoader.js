@@ -9,7 +9,8 @@ import {
 import { PAGES, ROUTES, dashboardPath } from "../routes/paths";
 import handleLocalStorage from "../utils/handleLocalStorage";
 import { getCookie } from "../utils/handleCookies";
-import { clearSession, isViewerSession } from "../utils/session";
+import { clearSession, getToken, isViewerSession } from "../utils/session";
+import { endedLoginPath } from "../utils/sessionRules";
 import { emptyAccountDestination } from "../utils/viewerRules";
 import { resolveHid } from "../utils/resolveLocation";
 import { adoptHandoffSignIn } from "../utils/signInHandoff";
@@ -20,14 +21,19 @@ export const protectedLoader = async ({ request, params }) => {
   // the website's ?id= link or an old nexon sign-in becomes a gian-new session first
   if (!isViewerSession()) await adoptHandoffSignIn();
   const token = getCookie("token");
-  if (!token) throw redirect(ROUTES.LOGIN);
+  if (!token) {
+    // signed in here before (the cookie ran out): say so; a first visit just sees the login page
+    const ended = Boolean(getToken());
+    if (ended) clearSession();
+    throw redirect(ended ? endedLoginPath(ROUTES.LOGIN) : ROUTES.LOGIN);
+  }
 
   // The URL belongs to another hotel than the one this session selected.
   const storedHid = handleLocalStorage("hid");
   if (storedHid && params.hid && params.hid !== String(storedHid)) {
     // signs out, but keeps this browser's light/dark choice
     clearSession();
-    throw redirect(ROUTES.LOGIN);
+    throw redirect(endedLoginPath(ROUTES.LOGIN));
   }
 
   // waits only the first time; afterwards the answers come from the cache

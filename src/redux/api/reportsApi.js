@@ -1,5 +1,5 @@
 import { API_URLS } from "../../config/env";
-import { getToken } from "../../utils/session";
+import { authFetch } from "../../utils/appAuth";
 import { baseApi } from "./baseApi";
 
 // The dashboard report: leads, calls, Meta, Google Ads, Google Analytics and Search Console
@@ -100,9 +100,7 @@ export const {
 // The report's PDF (all of it, or only `parts`), saved to the browser's downloads.
 export async function downloadDashboardReportPdf(id, parts) {
   const query = parts?.length ? `?parts=${encodeURIComponent(parts.join(","))}` : "";
-  const response = await fetch(`${API_URLS[SERVICE]}${BASE}/reports/${id}/pdf${query}`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
+  const response = await authFetch(`${API_URLS[SERVICE]}${BASE}/reports/${id}/pdf${query}`);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     // gian answers errors as { responseMessage }
