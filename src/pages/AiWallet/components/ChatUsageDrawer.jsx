@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   formatCount,
@@ -17,6 +18,7 @@ import { ErrorState, Skeleton } from "../../../components/ui/States";
 import TablePagination from "../../../components/ui/TablePagination";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useGetAiUsesQuery } from "../../../redux/api/aiCreditsApi";
+import { leadViewPath } from "../../../routes/paths";
 
 const FAILED_COLOR = "var(--color-red-500, #e34948)";
 
@@ -58,7 +60,7 @@ const columns = [
   { key: "status", header: "Status", render: (u) => <UseStatus use={u} /> },
 ];
 
-// One guest chat: its totals, a bar per AI reply (what each cost), and the list of replies.
+// One lead's chat: its totals, a link to the lead, a bar per AI reply (what each cost), and the list of replies.
 const ChatUsageDrawer = ({ chat, from, onClose }) => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
@@ -73,8 +75,18 @@ const ChatUsageDrawer = ({ chat, from, onClose }) => {
   return (
     <Drawer
       open={Boolean(chat)}
-      title={chat?.name || chat?.contact || "Chat"}
-      description={chat?.name ? chat?.contact : undefined}
+      title={chat?.lead?.name || chat?.name || chat?.contact || "Chat"}
+      description={[chat?.contact, chat?.lead?.stage, chat?.lead?.source].filter(Boolean).join(" · ")}
+      header={
+        chat?.lead ? (
+          <Link
+            to={leadViewPath(chat.lead.id, { hid: chat.lead.hid, query: { hid: chat.lead.hid } })}
+            className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Open this lead
+          </Link>
+        ) : null
+      }
       onClose={() => {
         setPage(1);
         onClose();
@@ -83,9 +95,9 @@ const ChatUsageDrawer = ({ chat, from, onClose }) => {
       {chat && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="AI replies" value={formatCount(chat.requests)} />
-            <Stat label="Spent" value={formatCredits(chat.credits)} />
-            <Stat label="Per reply" value={chat.requests ? formatPerUse(chat.credits / chat.requests) : "—"} />
+            <Stat label="AI replies" value={formatCount(chat.requests - (chat.failed ?? 0))} />
+            <Stat label="Credits used" value={formatPerUse(chat.credits)} />
+            <Stat label="Per reply" value={chat.requests > (chat.failed ?? 0) ? formatPerUse(chat.credits / (chat.requests - (chat.failed ?? 0))) : "—"} />
             <Stat label="Tokens" value={formatTokens(chat.totalTokens)} />
           </div>
 
