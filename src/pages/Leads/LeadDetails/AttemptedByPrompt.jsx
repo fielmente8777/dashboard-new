@@ -5,6 +5,10 @@ import Dialog from "../../../components/ui/Dialog";
 import IconButton from "../../../components/ui/IconButton";
 import { isAssignedTo } from "../../../hooks/useCurrentMember";
 
+// The "Are you working on this lead?" pop-up is hidden for now (owner, 2026-12-21).
+// To bring it back, change this to true: nothing else is needed.
+const SHOW_ASSIGN_POPUP = false;
+
 const dismissKey = (id) => `lead:attempted-by-dismissed:${id}`;
 const wasDismissed = (id) => {
   try {
@@ -23,6 +27,7 @@ const rememberDismissed = (id) => {
 
 // "Attempted by" on a lead, so the team always knows who is following it up:
 //   - nobody set:        a pop-up the first time the lead is opened: set yourself
+//                        (only while SHOW_ASSIGN_POPUP is true)
 //   - someone else set:  a banner: if you are working on it now, change it to you
 //   - you:               nothing
 // "Not now" hides it for this lead until the browser tab is closed.
@@ -52,6 +57,7 @@ const AttemptedByPrompt = ({ lead, me, onAssign }) => {
   };
 
   if (!assignee) {
+    if (!SHOW_ASSIGN_POPUP) return null;
     return (
       <Dialog
         open
