@@ -80,7 +80,7 @@ export const useClientAccounts = () => {
   const [clients, setClients] = useState([]);
   // shown only once gian-new says this person may switch
   const [isOwner, setIsOwner] = useState(false);
-  // why an Eazotel / Fielmente login sees no list: "google" (signed in another way) | "failed"
+  // why an Eazotel / Fielmente login sees no list: "signin" (a sign-in that proved no mailbox) | "failed"
   const [problem, setProblem] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [switchingTo, setSwitchingTo] = useState(null);
@@ -117,10 +117,10 @@ export const useClientAccounts = () => {
     })().catch((error) => {
       if (cancelled) return;
       setIsOwner(false);
-      // 403: only a Google sign-in counts as staff (gian-new). Refused with one too means not
+      // 403: only Google or an emailed code counts as staff (gian-new). Refused with one too means not
       // in the admin team, or no "Open client accounts": no switcher, nothing to explain.
       if (error.response?.status !== 403) setProblem("failed");
-      else setProblem(signedInClaims().staff === false ? "google" : null);
+      else setProblem(signedInClaims().staff === false ? "signin" : null);
     });
 
     return () => {

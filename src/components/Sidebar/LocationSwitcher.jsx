@@ -120,10 +120,10 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
         <div className="space-y-1 px-2 pb-2">
           <div className="-mx-2 mb-2 h-px bg-white/10" />
 
-          {problem === "google" && (
+          {problem === "signin" && (
             <p className="mb-1 rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed text-white/75">
-              To see client accounts, sign out and use <strong>Sign in with Google</strong>. A password
-              sign-in shows only this account.
+              In the Eazotel admin team? Sign out and sign in again to see client accounts: with your
+              password and the emailed code, <strong>Email code</strong>, or <strong>Google</strong>.
             </p>
           )}
           {problem === "failed" && (
