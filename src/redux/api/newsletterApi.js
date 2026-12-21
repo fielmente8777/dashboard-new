@@ -1,5 +1,5 @@
 import { API_URLS } from "../../config/env";
-import { getToken } from "../../utils/session";
+import { authFetch } from "../../utils/appAuth";
 import { baseApi } from "./baseApi";
 
 // The newsletter list: /api/v1/newsletter, answered as { success, data } or
@@ -200,9 +200,7 @@ export const {
 // The list (with the filters on screen) as a CSV, saved to the browser's downloads.
 export async function downloadSubscribersCsv(filter = {}) {
   const params = new URLSearchParams(Object.entries(filter).filter(([, v]) => v));
-  const response = await fetch(`${API_URLS[SERVICE]}${BASE}/subscribers/export?${params}`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
+  const response = await authFetch(`${API_URLS[SERVICE]}${BASE}/subscribers/export?${params}`);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.error?.message || "Could not export the list.");
