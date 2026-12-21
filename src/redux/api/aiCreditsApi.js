@@ -75,8 +75,10 @@ export const aiCreditsApi = baseApi
         extraOptions: NODE,
       }),
 
-      // { items: [{ chatId, name, contact, credits, totalTokens, requests, lastUsedAt }], pagination }
-      // params: { group, from, to, page, limit }. The chats of one app that used credits.
+      // Credits per lead: { items: [{ chatId, app, name, contact, credits, totalTokens, requests, failed,
+      // lastUsedAt, lead: { id, hid, name, stage, source } | null }], totals: { credits, requests, failed },
+      // pagination }. `requests` counts failed replies too. params: { group, search, from, to, page, limit };
+      // without a group: every chat app together. A chatId of null is replies from before chats were saved.
       getAiUsageChats: build.query({
         query: (params) => ({ url: `${BASE}/usage/chats`, params: clean(params) }),
         transformResponse: result,
