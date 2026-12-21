@@ -10,8 +10,8 @@ const FIELDS = [
   { name: "pinCode", label: "PIN code", placeholder: "e.g. 313001", autoComplete: "postal-code" },
 ];
 
-// Add or edit one hotel location.
-const HotelModal = ({ open, adding, initial, saving, onClose, onSave }) => {
+// Edit one hotel location (AddLocationForm adds one).
+const HotelModal = ({ open, initial, saving, onClose, onSave }) => {
   const [form, setForm] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
 
@@ -35,12 +35,8 @@ const HotelModal = ({ open, adding, initial, saving, onClose, onSave }) => {
     <Dialog
       open={open}
       onClose={saving ? () => {} : onClose}
-      title={adding ? "Add location" : "Edit location"}
-      description={
-        adding
-          ? "A new property under this account. It appears in the location switcher once added."
-          : "Changes apply everywhere this location is shown."
-      }
+      title="Edit location"
+      description="Changes apply everywhere this location is shown."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <Field
@@ -74,7 +70,7 @@ const HotelModal = ({ open, adding, initial, saving, onClose, onSave }) => {
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            {adding ? "Add location" : "Save changes"}
+            Save changes
           </Button>
         </div>
       </form>

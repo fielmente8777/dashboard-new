@@ -1,4 +1,6 @@
 import { Building2, Plus } from "lucide-react";
+import { useState } from "react";
+import AddLocationForm from "../../../components/Popup/AddLocationForm";
 import Button from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
 import Icon from "../../../components/ui/Icon";
@@ -12,6 +14,7 @@ import HotelModal from "./HotelModal";
 const HotelsSection = ({ id, hotels, hotelName, canManage, onHotelsChange }) => {
   const { hid } = useTenant();
   const manager = useHotelManager(hotels, onHotelsChange);
+  const [adding, setAdding] = useState(false);
   const entries = Object.entries(hotels);
 
   return (
@@ -26,7 +29,7 @@ const HotelsSection = ({ id, hotels, hotelName, canManage, onHotelsChange }) => 
       description="Each location has its own website, bookings and leads."
       actions={
         canManage && (
-          <Button size="sm" variant="secondary" icon={Plus} onClick={manager.openAdd}>
+          <Button size="sm" variant="secondary" icon={Plus} onClick={() => setAdding(true)}>
             Add location
           </Button>
         )
@@ -59,9 +62,13 @@ const HotelsSection = ({ id, hotels, hotelName, canManage, onHotelsChange }) => 
         </ul>
       )}
 
+      <AddLocationForm
+        isOpen={adding}
+        handleClose={() => setAdding(false)}
+        onAdded={(newId, hotel) => onHotelsChange({ ...hotels, [newId]: hotel })}
+      />
       <HotelModal
         open={Boolean(manager.editor)}
-        adding={manager.editor?.hotelId === null}
         initial={manager.editor?.form ?? EMPTY_HOTEL}
         saving={manager.saving}
         onClose={manager.close}
