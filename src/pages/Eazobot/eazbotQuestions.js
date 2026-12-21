@@ -10,6 +10,11 @@
 export const CHECK_IN = "check-in";
 export const CHECK_OUT = "check-out";
 export const GUESTS = "number of guest";
+export const SERVICES = "services";
+
+// Our own account (Profile.domain): its visitors are hotels asking about our products, not
+// guests booking a room, so its bots ask for a service instead of dates and guests.
+const COMPANY_DOMAINS = ["fielmente", "eazotel"];
 
 const isShown = (item) => item?.active ?? true;
 
@@ -47,13 +52,33 @@ const KINDS = {
   },
 };
 
+// the products on eazotel.com
+const COMPANY_SERVICES = [
+  "Hotel CRM",
+  "WhatsApp CRM",
+  "AI website chatbot",
+  "Booking engine",
+  "Website builder",
+  "Hotel marketing",
+  "Not sure yet",
+];
+
+const servicesQuestion = (question = "What services are you looking for?") => ({
+  key: SERVICES,
+  question,
+  type: "select",
+  active: true,
+  options: options(COMPANY_SERVICES),
+});
+
 // the old one-word date questions nexon saved ("Check-in date!"); reworded
 // when the check-in and check-out questions are joined into one
 const OLD_DATE_TEXT = /^\s*check[\s-]?(in|out)\s*date\s*[!?.]*\s*$/i;
 
 export class QuestionPresets {
   // business category code (gian-new business_categories) -> kind of questions
-  static kindOf(categoryCode) {
+  static kindOf(categoryCode, domain) {
+    if (COMPANY_DOMAINS.includes(String(domain || "").toLowerCase().split(".")[0])) return "company";
     const code = String(categoryCode || "").toLowerCase();
     if (code.includes("restaurant") || code.includes("cafe") || code.includes("kitchen")) {
       return "restaurant";
@@ -71,10 +96,14 @@ export class QuestionPresets {
   // a new bot's questions
   static defaults(kind) {
     const k = KINDS[kind] || KINDS.stay;
-    return [
+    const contact = [
       { key: "name", question: "May I know your name?", type: "text", active: true },
       { key: "phone", question: "What's your phone number?", type: "number", active: true },
       { key: "email", question: "What's your email address?", type: "email", active: true },
+    ];
+    if (kind === "company") return [...contact, servicesQuestion()];
+    return [
+      ...contact,
       {
         key: CHECK_IN,
         question: k.dates[k.dateMode],
@@ -90,6 +119,7 @@ export class QuestionPresets {
   // separate check-in and check-out questions gets one dates question (the
   // range), kept on when either was on. Saved by the next publish.
   static fit(flow, kind) {
+    if (kind === "company") return QuestionPresets.fitCompany(flow);
     const k = KINDS[kind] || KINDS.stay;
     const checkIn = flow.find((q) => q.key === CHECK_IN && q.type === "date");
     if (!checkIn) return flow;
@@ -107,5 +137,22 @@ export class QuestionPresets {
       question: checkOut && OLD_DATE_TEXT.test(checkIn.question || "") ? k.dates.range : checkIn.question,
     };
     return flow.filter((q) => q !== checkOut).map((q) => (q === checkIn ? joined : q));
+  }
+
+  // Our own bot started from the hotel questions: "number of guests" becomes the services
+  // question (its answer would be saved as a guest count), keeping text that already asks for one.
+  static fitCompany(flow) {
+    if (flow.some((q) => q.key === SERVICES)) return flow;
+    return flow.map((q) =>
+      q.key === GUESTS ? servicesQuestion(/service/i.test(q.question || "") ? q.question : undefined) : q,
+    );
+  }
+
+  // One edited option. What is saved follows what the visitor sees, until "Saved as" is
+  // given its own text.
+  static editOption(option, changes) {
+    const follows = !option.value || option.value === option.label;
+    if (changes.label === undefined || !follows) return { ...option, ...changes };
+    return { ...option, value: changes.label, ...changes };
   }
 }

@@ -105,6 +105,10 @@ export const validateStep = (step, form) => {
 // what the create endpoint expects (the same shape the old page sent)
 export const toPayload = (form) => ({
   ...form,
+  // an option left empty is not saved
+  chat_flow: form.chat_flow.map((q) =>
+    q.options ? { ...q, options: q.options.filter((o) => String(o.label || o.value || "").trim()) } : q,
+  ),
   bot_type: "lead",
   redirection_url: "thankyou",
 });
