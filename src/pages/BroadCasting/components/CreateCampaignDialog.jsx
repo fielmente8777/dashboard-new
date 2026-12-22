@@ -12,6 +12,8 @@ import {
   ConciergeBell,
   Eye,
   Facebook,
+  FlaskConical,
+  Undo2,
   FileSpreadsheet,
   FileText,
   FolderOpen,
@@ -47,6 +49,7 @@ import { useState } from "react";
 import { AudienceCheckList, AudienceRecap, LeadSourcePicker } from "./AudienceCheckList";
 import { leadPickText } from "../utils/leadPick";
 import CreateTemplate from "../../Channels/Whatsapp/components/CreateTemplate";
+import TestSendDialog from "./TestSendDialog";
 import Switch from "../../../components/ui/Switch";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
@@ -179,14 +182,23 @@ const CreateCampaignDialog = ({
   importedContacts = [],
   presetGroupIds = [],
   campaignMode = "default",
+  // after Undo: the settings it had, to open with
+  restore = null,
+  // (result of the create call) the page shows the toast with Undo
+  onCreated,
 }) => {
   const f = useCreateCampaign({
     open,
-    onCreated: onClose,
+    onCreated: (result) => {
+      onCreated?.(result);
+      onClose();
+    },
     importedContacts,
     presetGroupIds,
     campaignMode,
+    restore,
   });
+  const [testing, setTesting] = useState(false);
   const groupItems = f.groupList.map((g) => ({ value: g.id, label: g.name, icon: FolderOpen, count: g.count }));
   const sourceItems = f.sourceList.map((s) => ({
     value: s.source,
@@ -236,7 +248,11 @@ const CreateCampaignDialog = ({
           <WhatsAppMark className="size-5.5" />
         </span>
       }
-      description="Pick who gets it and an approved template. Only contacts with a WhatsApp number are counted."
+      description={
+        restore
+          ? "Undone: nothing was sent. Everything is as you left it, change what you need and send again."
+          : "Pick who gets it and an approved template. Only contacts with a WhatsApp number are counted."
+      }
       footer={
         <>
           <p className="mr-auto min-w-0 self-center truncate text-xs text-app-text-muted">
@@ -245,6 +261,15 @@ const CreateCampaignDialog = ({
           </p>
           <Button variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button
+            variant="secondary"
+            icon={FlaskConical}
+            onClick={() => setTesting(true)}
+            disabled={Boolean(f.testBlocked)}
+            title={f.testBlocked || "Send this message to your own WhatsApp first"}
+          >
+            Send test
           </Button>
           <Button
             onClick={f.submit}
@@ -561,6 +586,27 @@ const CreateCampaignDialog = ({
             Nothing extra to do: the next part starts by itself every 24 hours.
           </p>
         )}
+        {f.undoSeconds > 0 && (
+          <p className="flex items-start gap-2 rounded-lg border border-app-border! px-3 py-2.5 text-xs text-app-text-muted">
+            <Undo2 className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>
+              After you press Send, the campaign waits{" "}
+              <b className="font-medium text-app-text">
+                {f.undoSeconds >= 60 ? `${Math.round(f.undoSeconds / 60)} minute${f.undoSeconds >= 120 ? "s" : ""}` : `${f.undoSeconds} seconds`}
+              </b>{" "}
+              before the first message, so you can still Undo it. Not sure how it looks? Use{" "}
+              <button
+                type="button"
+                onClick={() => setTesting(true)}
+                disabled={Boolean(f.testBlocked)}
+                className="font-medium text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-app-text-muted disabled:no-underline dark:text-blue-400"
+              >
+                Send test
+              </button>{" "}
+              first.
+            </span>
+          </p>
+        )}
         {[f.crm, f.useImported, f.trade, f.useGroups].filter(Boolean).length > 1 && (
           <p className="text-xs text-app-text-muted">
             The total is an estimate: a number that is in more than one list is
@@ -568,6 +614,7 @@ const CreateCampaignDialog = ({
           </p>
         )}
       </div>
+      <TestSendDialog open={testing && open} onClose={() => setTesting(false)} f={f} />
       <Dialog
         open={makingTemplate}
         onClose={() => setMakingTemplate(false)}
