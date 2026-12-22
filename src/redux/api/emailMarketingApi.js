@@ -25,11 +25,25 @@ export const emailMarketingApi = baseApi.injectEndpoints({
     }),
     // --- recipients ---
     // { hid, page, limit, search } -> { result: { docs, pagination } }
+    // sources / campaigns: the lead source and ad campaign filter (gian LeadSegments)
     getEmailRecipients: build.query({
-      query: ({ hid, page, limit, search }) => ({
+      query: ({ hid, page, limit, search, sources, campaigns }) => ({
         url: `${BASE}/recipients`,
-        params: { hid, page, limit, ...(search && { search }) },
+        params: {
+          hid,
+          page,
+          limit,
+          ...(search && { search }),
+          ...(sources?.length && { sources: sources.join(",") }),
+          ...(campaigns?.length && { campaigns: JSON.stringify(campaigns) }),
+        },
       }),
+      extraOptions: NODE,
+    }),
+
+    // hid -> { total, sources: [{ source, count, campaigns: [{ name, count }] }] } (leads with an email)
+    getEmailRecipientSources: build.query({
+      query: (hid) => ({ url: `${BASE}/recipients/sources`, params: { hid } }),
       extraOptions: NODE,
     }),
 
@@ -481,12 +495,18 @@ const e = emailMarketingApi.endpoints;
 // Campaigns and recipients resolve with the answer's `result` (also for a 4xx).
 const result = async (endpoint, arg) => (await request(endpoint, arg))?.result;
 
-export const getEmailRecipients = ({ page = 1, limit = 50, search = "" } = {}) =>
-  result(e.getEmailRecipients, { hid: selectedHid(), page, limit, search });
+export const getEmailRecipients = ({ page = 1, limit = 50, search = "", sources = [], campaigns = [] } = {}) =>
+  result(e.getEmailRecipients, { hid: selectedHid(), page, limit, search, sources, campaigns });
+export const getEmailRecipientSources = () => result(e.getEmailRecipientSources, selectedHid());
 export const createLeadRecipientBatch = ({ leadIds }) =>
   result(e.createLeadRecipientBatch, { hid: selectedHid(), leadIds });
-export const createLeadRecipientBatchFromFilter = ({ search = "" }) =>
-  result(e.createLeadRecipientBatchFromFilter, { hid: selectedHid(), search });
+export const createLeadRecipientBatchFromFilter = ({ search = "", sources = [], campaigns = [] }) =>
+  result(e.createLeadRecipientBatchFromFilter, {
+    hid: selectedHid(),
+    search,
+    ...(sources.length ? { sources } : {}),
+    ...(campaigns.length ? { campaigns } : {}),
+  });
 // Last check before the server: accents removed, invalid addresses never sent
 // can these addresses receive email? -> { checked, ok, undeliverable, risky, problems }
 export const checkEmails = (emails) => strict(e.checkEmails, { emails });
