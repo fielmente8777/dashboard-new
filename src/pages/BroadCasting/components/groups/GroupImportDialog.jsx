@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import Button from "../../../../components/ui/Button";
 import Dialog from "../../../../components/ui/Dialog";
 import { Field, Input, Select } from "../../../../components/ui/Field";
@@ -12,7 +13,11 @@ import {
   useImportIntoWhatsAppGroupMutation,
 } from "../../../../redux/api/broadcastApi";
 import { formatNumber } from "../../broadcastUtils";
+import { selectCurrentLocation } from "../../../../redux/slice/UserSlice";
 import { COUNTRY_CODES, GroupFileReader } from "../../utils/groupFileReader";
+import { PhoneCountry } from "../../utils/phoneCountry";
+
+const AUTO = "auto";
 
 // gian takes at most this many numbers per call (whatsappGroups MAX_IMPORT_BATCH)
 const BATCH = 5000;
@@ -21,7 +26,8 @@ const BATCH = 5000;
  * Make a group from an Excel / CSV file, or add another file to a group (group given). The
  * numbers stay in the group only: they are not added to Contacts. A number already in the
  * group is skipped, so the same file can be imported twice safely. Big files go in parts of
- * 5,000. Numbers written without a country code get the chosen one (India by default).
+ * 5,000. Numbers written without a country code get one detected for each number (the hotel's
+ * country first), or the one code the hotel picks for all.
  */
 export default function GroupImportDialog({ open, group = null, onClose }) {
   const { hid } = useTenant();
@@ -31,7 +37,10 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
 
   const [name, setName] = useState("");
   const [reader, setReader] = useState(null); // GroupFileReader of the picked file
-  const [countryCode, setCountryCode] = useState("91");
+  const location = useSelector(selectCurrentLocation);
+  // the hotel's own country: the first guess for a number without a code
+  const home = PhoneCountry.codeOf(location?.country) ?? "91";
+  const [choice, setChoice] = useState(AUTO);
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState(null); // { done, total }
   const [result, setResult] = useState(null);
@@ -40,7 +49,7 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
     if (!open) return;
     setName("");
     setReader(null);
-    setCountryCode("91");
+    setChoice(AUTO);
     setProgress(null);
     setResult(null);
   }, [open]);
@@ -58,8 +67,15 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
     }
   };
 
-  // the numbers again whenever the country code changes
-  const file = useMemo(() => (reader ? reader.numbers(countryCode) : null), [reader, countryCode]);
+  // the numbers again whenever the choice changes
+  const file = useMemo(() => (reader ? reader.numbers(choice, home) : null), [reader, choice, home]);
+  const choices = useMemo(
+    () => [
+      { value: AUTO, label: `Detect for each number (${PhoneCountry.nameOf(home)} first)` },
+      ...COUNTRY_CODES.map((c) => ({ value: c.value, label: `Always ${c.label}` })),
+    ],
+    [home],
+  );
   const busy = Boolean(progress) && !result;
   const missing =
     !group && !name.trim()
@@ -170,16 +186,18 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
             </div>
           </FileDropZone>
 
-          <Field label="Country code" hint="Added to numbers written without one, like 98765 43210.">
-            <Select
-              value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              options={COUNTRY_CODES}
-              disabled={busy}
-            />
+          <Field
+            label="Country code for numbers without one"
+            hint={
+              choice === AUTO
+                ? `Like 98765 43210. Each number gets the code that fits it: ${PhoneCountry.nameOf(home)} (your hotel) when it fits, else the country its shape matches or a Country column says.`
+                : "Like 98765 43210. Every number without a code gets this one."
+            }
+          >
+            <Select value={choice} onChange={(e) => setChoice(e.target.value)} options={choices} disabled={busy} />
           </Field>
 
-          {file && <FileSummary file={file} countryCode={countryCode} />}
+          {file && <FileSummary file={file} />}
 
           {progress && (
             <div className="space-y-1.5">
@@ -208,8 +226,9 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
 }
 
 /** What was read from the file: the column, the numbers, the code added, the rows left out. */
-function FileSummary({ file, countryCode }) {
+function FileSummary({ file }) {
   const [showSkipped, setShowSkipped] = useState(false);
+  const [showUnsure, setShowUnsure] = useState(false);
   const columns = file.columns
     .map((c) => (c.header ? `"${c.header}"` : "the numbers column") + (file.columns.length > 1 ? ` (${c.sheet})` : ""))
     .join(", ");
@@ -221,8 +240,27 @@ function FileSummary({ file, countryCode }) {
       </p>
       {file.codeAdded > 0 && (
         <p className="text-xs text-app-text-muted">
-          +{countryCode} added to {formatNumber(file.codeAdded)} numbers written without a country code.
+          Country code added to {formatNumber(file.codeAdded)} numbers:{" "}
+          {file.addedBy.map(([code, n]) => `+${code} ${PhoneCountry.nameOf(code)} ${formatNumber(n)}`).join(" · ")}
         </p>
+      )}
+      {file.unsureCount > 0 && (
+        <div className="text-xs text-app-text-muted">
+          <button type="button" className="underline underline-offset-2" onClick={() => setShowUnsure((v) => !v)}>
+            {formatNumber(file.unsureCount)} numbers could be from more than one country: check them
+          </button>
+          {showUnsure && (
+            <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">
+              {file.unsure.map((u) => (
+                <li key={`${u.sheet}-${u.row}-${u.value}`}>
+                  Row {u.row}: "{u.value}" → {u.phone}
+                </li>
+              ))}
+              {file.unsureCount > file.unsure.length && <li>…and {formatNumber(file.unsureCount - file.unsure.length)} more</li>}
+            </ul>
+          )}
+          <p className="mt-0.5">To be sure, add a Country column to the file, or pick one code above.</p>
+        </div>
       )}
       {file.skippedCount > 0 && (
         <div className="text-xs text-amber-700 dark:text-amber-400">
