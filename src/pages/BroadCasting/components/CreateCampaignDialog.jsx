@@ -2,6 +2,8 @@ import {
   AlertTriangle,
   Bot,
   BookUser,
+  ContactRound,
+  Plus,
   CalendarCheck,
   Check,
   CircleDashed,
@@ -41,7 +43,11 @@ import {
   formatRupees,
 } from "../broadcastUtils";
 import { useCreateCampaign } from "../hooks/useCreateCampaign";
-import { AudienceCheckList, AudienceRecap } from "./AudienceCheckList";
+import { useState } from "react";
+import { AudienceCheckList, AudienceRecap, LeadSourcePicker } from "./AudienceCheckList";
+import { leadPickText } from "../utils/leadPick";
+import CreateTemplate from "../../Channels/Whatsapp/components/CreateTemplate";
+import Switch from "../../../components/ui/Switch";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const SOURCE_ICON = {
@@ -187,7 +193,9 @@ const CreateCampaignDialog = ({
     label: sourceLabel(s.source),
     icon: SOURCE_ICON[s.source] || CircleDashed,
     count: s.count,
+    campaigns: s.campaigns || [],
   }));
+  const [makingTemplate, setMakingTemplate] = useState(false);
   const { categories } = useTradeCategories();
   const tradeItems = segmentItems(f.tradeFacets, categories);
   const names = (list, picked) => list.filter((item) => picked.includes(item.value)).map((item) => item.label).join(", ");
@@ -195,8 +203,9 @@ const CreateCampaignDialog = ({
     f.crm && {
       key: "crm",
       title: "Guests & leads",
-      detail: f.sources.length ? `from ${names(sourceItems, f.sources)}` : "all sources",
+      detail: leadPickText(sourceItems, { sources: f.sources, campaigns: f.campaigns }),
     },
+    f.contacts && { key: "contacts", title: "Contacts", detail: `${formatNumber(f.contactsCount)} with a phone` },
     f.useGroups && {
       key: "groups",
       title: f.groupIds.length === 1 ? "WhatsApp group" : "WhatsApp groups",
@@ -270,21 +279,23 @@ const CreateCampaignDialog = ({
             icon={Users}
             tint="bg-blue-500/10 text-blue-600 dark:text-blue-400"
             title="Guests & leads"
-            sub="Everyone in your leads with a phone number, from all sources or the ones you pick"
+            sub="Your leads with a phone number: all, some sources, or single Google / Meta ad campaigns"
             count={f.crm ? f.crmCount : f.crmTotal}
             counting={f.crm && f.audienceLoading}
           >
             {f.sourcesLoading ? (
               <Skeleton className="h-8" />
             ) : sourceItems.length ? (
-              <AudienceCheckList
-                allLabel="All sources"
+              <LeadSourcePicker
                 items={sourceItems}
-                selected={f.sources}
-                onChange={f.setSources}
-                emptyMeansAll
+                value={{ sources: f.sources, campaigns: f.campaigns }}
+                onChange={(next) => {
+                  f.setSources(next.sources);
+                  f.setCampaigns(next.campaigns);
+                }}
                 onNone={() => {
                   f.clearSources();
+                  f.setCampaigns([]);
                   f.setCrm(false);
                 }}
               />
@@ -294,6 +305,16 @@ const CreateCampaignDialog = ({
               </p>
             )}
           </AudienceCard>
+
+          <AudienceCard
+            checked={f.contacts}
+            onChange={f.setContacts}
+            icon={ContactRound}
+            tint="bg-sky-500/10 text-sky-600 dark:text-sky-400"
+            title="Contacts"
+            sub="Everyone in your Contacts list with a phone number"
+            count={f.contactsLoading ? null : f.contactsCount}
+          />
 
           <AudienceCard
             checked={f.useGroups}
@@ -390,12 +411,17 @@ const CreateCampaignDialog = ({
           hint="Only templates WhatsApp has approved can start a conversation."
         >
           <>
-            <Segmented
-              label="Template type"
-              options={TEMPLATE_CATEGORIES}
-              value={f.category}
-              onChange={f.changeCategory}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="Template type"
+                options={TEMPLATE_CATEGORIES}
+                value={f.category}
+                onChange={f.changeCategory}
+              />
+              <Button variant="secondary" size="sm" icon={Plus} className="ml-auto" onClick={() => setMakingTemplate(true)}>
+                Create template
+              </Button>
+            </div>
             {f.templatesLoading ? (
               <Skeleton className="h-40" />
             ) : (
@@ -406,6 +432,42 @@ const CreateCampaignDialog = ({
                 onSelect={f.chooseTemplate}
                 onValuesChange={f.setValues}
               />
+            )}
+            {f.template && (
+              <div className="space-y-2 rounded-xl border border-app-border! px-3 py-2.5">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <span className="mt-0.5">
+                    <Switch checked={f.skipSent} onChange={f.setSkipSent} label="Skip numbers that already got this template" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-app-text">Skip numbers that already got this template</span>
+                    <span className="block text-xs text-app-text-muted">
+                      Nobody gets "{f.template.name}" twice from this property. Failed sends still get it.
+                    </span>
+                  </span>
+                </label>
+                {f.previewLoading && !f.preview ? (
+                  <p className="flex items-center gap-1.5 text-xs text-app-text-muted">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden /> Checking every number…
+                  </p>
+                ) : f.preview ? (
+                  <p className="text-xs text-app-text-muted">
+                    {formatNumber(f.preview.found)} different numbers
+                    {f.preview.alreadySent > 0 && (
+                      <>
+                        {" · "}
+                        <span className="font-medium text-amber-700 dark:text-amber-400">
+                          {formatNumber(f.preview.alreadySent)} already got it{f.skipSent ? " (skipped)" : " (will get it again)"}
+                        </span>
+                      </>
+                    )}
+                    {" · "}
+                    <span className="font-medium text-app-text">{formatNumber(f.preview.willSend)} will get it</span>
+                    {" · "}
+                    {formatMoney(f.preview.cost)}
+                  </p>
+                ) : null}
+              </div>
             )}
             {f.trackedButton && (
               <Field
@@ -441,7 +503,7 @@ const CreateCampaignDialog = ({
             label="Cost (WhatsApp wallet)"
             tone={f.walletShort ? "text-red-600" : ""}
           >
-            {formatRupees(f.cost)}
+            {f.audienceLoading ? <Loader2 className="size-4 animate-spin" /> : formatRupees(f.cost)}
           </Summary>
           <Summary icon={Clock} label="Takes">
             {f.duration ? f.duration.text.replace(/^about /, "~") : "—"}
@@ -506,6 +568,18 @@ const CreateCampaignDialog = ({
           </p>
         )}
       </div>
+      <Dialog
+        open={makingTemplate}
+        onClose={() => setMakingTemplate(false)}
+        size="xl"
+        title="Create a WhatsApp template"
+        description="Meta reviews new templates, usually within minutes. Once approved it shows up in this list."
+      >
+        <CreateTemplate
+          onClose={() => setMakingTemplate(false)}
+          onSaved={() => setMakingTemplate(false)}
+        />
+      </Dialog>
     </Dialog>
   );
 };

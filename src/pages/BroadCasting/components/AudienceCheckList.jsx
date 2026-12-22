@@ -1,4 +1,6 @@
-import { Check, Minus } from "lucide-react";
+import { Check, ChevronDown, Minus } from "lucide-react";
+import { useState } from "react";
+import { LeadPickModel, NO_CAMPAIGN } from "../utils/leadPick";
 import { formatNumber } from "../broadcastUtils";
 
 /** A square tick box: on, off, or "some" (a dash, for "some of the list"). */
@@ -112,6 +114,102 @@ export function AudienceRecap({ lines }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Lead sources as tick boxes, each one opening to tick single ad campaigns. */
+export function LeadSourcePicker({ items, value, onChange, onNone }) {
+  const [open, setOpen] = useState({});
+  const model = new LeadPickModel(items, value);
+  const onSources = items.filter((i) => model.sourceState(i.value) !== "off").length;
+  const allState = model.all ? "on" : onSources ? "some" : "off";
+  const apply = (next) => (next ? onChange(next) : onNone?.());
+
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={allState === "on" ? true : allState === "some" ? "mixed" : false}
+        onClick={() => (model.all ? onNone?.() : onChange({ sources: [], campaigns: [] }))}
+        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-app-surface-secondary"
+      >
+        <TickBox state={allState} />
+        <span className="flex-1 font-medium text-app-text">All sources</span>
+        <span className="text-xs text-app-text-muted">
+          {onSources} of {items.length} ticked
+        </span>
+      </button>
+      <div className="space-y-1.5">
+        {items.map((item) => {
+          const state = model.sourceState(item.value);
+          const campaigns = item.campaigns || [];
+          const ItemIcon = item.icon;
+          const expanded = open[item.value] ?? state === "some";
+          const picked = campaigns.filter((c) => model.campaignOn(item.value, c.name)).length;
+          return (
+            <div
+              key={item.value}
+              className={`rounded-lg border transition ${
+                state !== "off" ? "border-emerald-500/50! bg-emerald-500/[0.06]" : "border-app-border! bg-app-surface"
+              }`}
+            >
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={state === "on" ? true : state === "some" ? "mixed" : false}
+                  onClick={() => apply(model.toggleSource(item.value))}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm"
+                >
+                  <TickBox state={state} />
+                  {ItemIcon && <ItemIcon className="size-4 shrink-0" style={{ color: item.color }} aria-hidden />}
+                  <span className={`min-w-0 flex-1 truncate ${state !== "off" ? "font-medium text-app-text" : "text-app-text-muted"}`}>
+                    {item.label}
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-app-text-muted">{formatNumber(item.count)}</span>
+                </button>
+                {campaigns.length > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen((o) => ({ ...o, [item.value]: !expanded }))}
+                    className="mr-1.5 inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                  >
+                    {state === "some" ? `${picked} of ${campaigns.length}` : campaigns.length} ad campaign
+                    {campaigns.length === 1 ? "" : "s"}
+                    <ChevronDown className={`size-3.5 transition ${expanded ? "rotate-180" : ""}`} aria-hidden />
+                  </button>
+                )}
+              </div>
+              {expanded && campaigns.length > 0 && (
+                <div className="grid gap-1 border-t border-app-border! px-2.5 py-2 sm:grid-cols-2">
+                  {campaigns.map((c) => {
+                    const on = model.campaignOn(item.value, c.name);
+                    return (
+                      <button
+                        key={c.name || "-"}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        onClick={() => apply(model.toggleCampaign(item.value, c.name))}
+                        className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-app-surface-secondary"
+                      >
+                        <TickBox state={on ? "on" : "off"} />
+                        <span className={`min-w-0 flex-1 truncate ${c.name ? "" : "italic"} ${on ? "text-app-text" : "text-app-text-muted"}`}>
+                          {c.name || NO_CAMPAIGN}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-app-text-muted">{formatNumber(c.count)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -44,6 +44,21 @@ export const broadcastApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // the popup's count and cost, by gian's own rules (one per number, already-sent left out):
+    // { hid, ...same body as create } -> { found, alreadySent, willSend, cost, costPerMessage }
+    getCampaignPreview: build.query({
+      query: ({ hid, ...body }) => ({ url: "/api/v1/whatsapp/campaign/preview", method: "POST", params: { hid }, body }),
+      transformResponse: (response) => response?.result || null,
+      extraOptions: NODE,
+    }),
+
+    // hid -> how many Contacts of this property have a phone number
+    getCampaignContactsCount: build.query({
+      query: (hid) => ({ url: "/api/v1/whatsapp/campaign/contacts", params: { hid } }),
+      transformResponse: (response) => response?.result?.total || 0,
+      extraOptions: NODE,
+    }),
+
     // { hid, campaignName, template: {...}, source? }
     createCampaign: build.mutation({
       query: ({ hid, ...body }) => ({
@@ -140,6 +155,8 @@ export const {
   useGetCampaignDetailsQuery,
   useCreateCampaignMutation,
   useGetCampaignLimitsQuery,
+  useGetCampaignPreviewQuery,
+  useGetCampaignContactsCountQuery,
   useResendCampaignRecipientMutation,
   useGetWhatsAppGroupsQuery,
   useCreateWhatsAppGroupMutation,

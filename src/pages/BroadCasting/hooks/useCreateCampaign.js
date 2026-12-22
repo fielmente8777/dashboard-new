@@ -4,10 +4,13 @@ import {
   isTemplateFilled,
 } from "../../../components/WhatsApp/templateValues";
 import { useApiAction } from "../../../hooks/useApiAction";
+import useDebounce from "../../../hooks/useDebounce";
 import { hasTenant, useTenant } from "../../../hooks/useTenant";
 import {
   useCreateCampaignMutation,
+  useGetCampaignContactsCountQuery,
   useGetCampaignLimitsQuery,
+  useGetCampaignPreviewQuery,
   useGetWhatsAppGroupsQuery,
 } from "../../../redux/api/broadcastApi";
 import { useGetWhatsAppTemplatesQuery } from "../../../redux/api/callsApi";
@@ -58,6 +61,10 @@ const toggle = (list, value) =>
  *   - trade     Trade Directory partners with a mobile: the hotel's own trade contacts, Eazotel's
  *               directory (with approved access) or both; gian reads the numbers itself
  *   - groups    WhatsApp groups (Groups tab): numbers imported into named lists; gian reads them
+ *   - contacts  the Contacts list of this property (numbers with a phone)
+ * Leads can be narrowed to sources and to single ad campaigns (Meta / utm). Once a template is
+ * picked, gian's preview gives the exact count (one per number) and leaves out the numbers that
+ * already got this template when "skip" is on (default), so nobody gets the same message twice.
  * A template whose website button is Eazotel's tracked link asks for the page it opens, so each
  * person's tap is recorded (campaign details → Opened link).
  */
@@ -79,7 +86,10 @@ export const useCreateCampaign = ({
   const [values, setValues] = useState(EMPTY_VALUES);
 
   const [crm, setCrm] = useState(true);
-  const [sources, setSources] = useState([]); // none = every source
+  const [sources, setSources] = useState([]); // none (and no campaigns) = every source
+  const [campaigns, setCampaigns] = useState([]); // single ad campaigns: [{ source, name }]
+  const [contacts, setContacts] = useState(false);
+  const [skipSent, setSkipSent] = useState(true);
   const [useImported, setUseImported] = useState(false);
   const [trade, setTrade] = useState(false);
   const [tradePool, setTradePool] = useState("mine");
@@ -97,6 +107,9 @@ export const useCreateCampaign = ({
     setTemplate(null);
     setValues(EMPTY_VALUES);
     setSources([]);
+    setCampaigns([]);
+    setContacts(false);
+    setSkipSent(true);
     const preset = presetKey ? presetKey.split(",") : [];
     setCrm(!hasImported && !preset.length);
     setUseImported(hasImported);
@@ -115,7 +128,9 @@ export const useCreateCampaign = ({
     [templatesQuery.data, category],
   );
   const sourcesQuery = useGetCampaignSourcesQuery(tenant.hid, { skip });
-  const crmQuery = useGetCampaignAudienceQuery({ hid: tenant.hid, sources }, { skip: skip || !crm });
+  const crmQuery = useGetCampaignAudienceQuery({ hid: tenant.hid, sources, campaigns }, { skip: skip || !crm });
+  const contactsQuery = useGetCampaignContactsCountQuery(tenant.hid, { skip });
+  const contactsCount = contactsQuery.data || 0;
   const crmCount = crmQuery.data || 0;
   // Meta's 24-hour limit for this number, what is used, the pace, the caps, rates and wallet
   const limitsQuery = useGetCampaignLimitsQuery(tenant.hid, { skip });
@@ -146,10 +161,48 @@ export const useCreateCampaign = ({
   const [createCampaign, { isLoading: creating }] = useCreateCampaignMutation();
 
   /* ── totals ── */
-  const audienceLoading = (crm && crmQuery.isFetching) || (trade && tradeQuery.isFetching);
   const importedCount = useImported ? importedContacts.length : 0;
-  // gian removes numbers that are in more than one list, so this is an upper bound
-  const audience = (crm ? crmCount : 0) + importedCount + tradeCount + groupCount;
+  const anyList = crm || useImported || trade || useGroups || contacts;
+
+  /** who gets it, as gian reads it (create and preview take the same body) */
+  const audienceBody = useMemo(() => {
+    const body = {
+      ...(crm && sources.length ? { sources } : {}),
+      ...(crm && campaigns.length ? { campaigns } : {}),
+      ...(trade ? { trade: { pool: tradePool, segments: tradeSegments } } : {}),
+      ...(useGroups && groupIds.length ? { groupIds } : {}),
+      ...(contacts ? { contacts: true } : {}),
+      skipAlreadySent: skipSent,
+    };
+    // the "Guests & leads only" campaign: the leads, nothing else, also when unticked
+    if (useImported || trade || (useGroups && groupIds.length) || contacts) body.includeCrm = crm;
+    return body;
+  }, [crm, sources, campaigns, trade, tradePool, tradeSegments, useGroups, groupIds, contacts, skipSent, useImported]);
+
+  // the exact count from the start: one per number over every ticked list, and once a template is
+  // picked, less those who already got it. The cost uses the chosen template type's rate.
+  // Debounced as text: a new object each render would never settle.
+  const previewKey = useDebounce(
+    anyList && !(useGroups && !groupIds.length)
+      ? JSON.stringify({
+          hid: tenant.hid,
+          template: { templateName: template?.name, templateCategory: category },
+          ...audienceBody,
+          ...(useImported ? { recipients: importedContacts.map((c) => ({ name: c.name || "", phone: c.phone })) } : {}),
+        })
+      : "",
+    400,
+  );
+  const previewArgs = useMemo(() => (previewKey ? JSON.parse(previewKey) : null), [previewKey]);
+  const previewQuery = useGetCampaignPreviewQuery(previewArgs, { skip: skip || !previewArgs });
+  const preview = previewArgs && !previewQuery.isError ? previewQuery.data : null;
+  const previewLoading = Boolean(previewArgs) && previewQuery.isFetching;
+
+  const audienceLoading = (crm && crmQuery.isFetching) || (trade && tradeQuery.isFetching) || previewLoading;
+  // gian's exact count; only while it is first counting, the lists added up
+  const audience = preview
+    ? preview.willSend
+    : (crm ? crmCount : 0) + importedCount + tradeCount + groupCount + (contacts ? contactsCount : 0);
   // ₹ from the property's WhatsApp wallet, at Meta's rate for the template category
   const rates = limits?.rates || PRICE_PER_MESSAGE;
   const perMessage = rates[category] ?? PRICE_PER_MESSAGE[category] ?? 0;
@@ -164,7 +217,7 @@ export const useCreateCampaign = ({
 
   const missing = !name.trim()
     ? "Give the campaign a name"
-    : !crm && !useImported && !trade && !useGroups
+    : !anyList
       ? "Choose who gets it"
       : useGroups && !groupIds.length
         ? "Pick at least one group"
@@ -184,7 +237,9 @@ export const useCreateCampaign = ({
     (audienceLoading
       ? "Counting…"
       : audience === 0
-        ? "No one with a WhatsApp number matches"
+        ? preview?.alreadySent
+          ? "Everyone here already got this template"
+          : "No one with a WhatsApp number matches"
         : audience > maxRecipients
           ? `Over ${maxRecipients.toLocaleString("en-IN")} people: pick fewer and send the rest in another campaign`
           : walletShort
@@ -198,14 +253,10 @@ export const useCreateCampaign = ({
       hid: tenant.hid,
       campaignName: name.trim(),
       template: buildCampaignTemplate(template, values),
-      ...(crm && sources.length ? { sources } : {}),
-      ...(trade ? { trade: { pool: tradePool, segments: tradeSegments } } : {}),
-      ...(useGroups && groupIds.length ? { groupIds } : {}),
+      ...audienceBody,
       ...(trackedButton ? { linkUrl: linkUrl.trim() } : {}),
     };
     if (recipients.length) payload.recipients = recipients;
-    // gian adds guests & leads to imported numbers, trade partners or groups only when this is true
-    if (recipients.length || trade || (useGroups && groupIds.length)) payload.includeCrm = crm;
 
     const created = await run(createCampaign(payload), { success: "Campaign created" });
     if (created) onCreated?.();
@@ -237,6 +288,8 @@ export const useCreateCampaign = ({
     toggleSource: (s) => setSources((now) => toggle(now, s)),
     clearSources: () => setSources([]),
     setSources,
+    campaigns,
+    setCampaigns,
     sourceList: sourcesQuery.data?.sources || [],
     sourcesLoading: sourcesQuery.isLoading,
     crmTotal: sourcesQuery.data?.total || 0,
@@ -268,6 +321,15 @@ export const useCreateCampaign = ({
     groupList,
     groupsLoading: groupsQuery.isLoading,
     groupCount,
+    contacts,
+    setContacts,
+    contactsCount,
+    contactsLoading: contactsQuery.isLoading,
+    // never the same template twice to a number
+    skipSent,
+    setSkipSent,
+    preview,
+    previewLoading,
     // tracked link
     trackedButton,
     linkUrl,

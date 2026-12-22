@@ -279,9 +279,15 @@ export const whatsappApi = api.injectEndpoints({
     // { hid, source?, sources?: string[] } -> how many contacts with a phone number a campaign
     // would reach (every source, or only the chosen ones)
     getCampaignAudience: build.query({
-      query: ({ hid, source, sources }) => ({
+      // campaigns: single ad campaigns [{ source, name }] (gian LeadSegments)
+      query: ({ hid, source, sources, campaigns }) => ({
         url: "/api/v1/whatsapp/campaign/users",
-        params: { hid, source: source || undefined, sources: sources?.length ? sources.join(",") : undefined },
+        params: {
+          hid,
+          source: source || undefined,
+          sources: sources?.length ? sources.join(",") : undefined,
+          campaigns: campaigns?.length ? JSON.stringify(campaigns) : undefined,
+        },
       }),
       transformResponse: (response) => response?.result?.totalUsers || 0,
       extraOptions: NODE,
