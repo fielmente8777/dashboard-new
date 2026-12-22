@@ -21,6 +21,7 @@ import PageShell from "../../components/ui/PageShell";
 import ServiceReportButton from "../../components/reports/ServiceReportButton";
 import Card from "../../components/ui/Card";
 import { EmptyState, ErrorState } from "../../components/ui/States";
+import Segmented from "../../components/ui/Segmented";
 import Tabs from "../../components/ui/Tabs";
 
 import { useToast } from "../../context/ToastContext";
@@ -49,6 +50,7 @@ import CreateCampaignDialog from "./components/CreateCampaignDialog";
 
 import { importWhatsAppContacts } from "./utils/importWhatsAppContacts";
 import WhatsAppImportPreview from "./components/WhatsAppImportPreview";
+import WhatsAppGroups from "./components/groups/WhatsAppGroups";
 
 const whatsappSettings = (section) =>
   dashboardPath(PAGES.SETTINGS, {
@@ -67,6 +69,9 @@ const WhatsappBroadcasting = () => {
   const [campaignMode, setCampaignMode] = useState("default");
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
+  // Campaigns | Groups (named lists from Excel, sent to again and again)
+  const [view, setView] = useState("campaigns");
+  const [presetGroupIds, setPresetGroupIds] = useState([]);
 
   // Excel / CSV import states
   const fileInputRef = useRef(null);
@@ -76,6 +81,7 @@ const WhatsappBroadcasting = () => {
 
   // Normal campaign opening
   const openDefaultCampaign = () => {
+    setPresetGroupIds([]);
     setSelectedContacts([]);
     setCampaignMode("default");
     setCreating(true);
@@ -202,9 +208,18 @@ const WhatsappBroadcasting = () => {
     setCreating(true);
   };
 
+  // a group's "Send campaign": the campaign starts with that group ticked
+  const sendToGroup = (group) => {
+    setSelectedContacts([]);
+    setPresetGroupIds([group.id]);
+    setCampaignMode("group");
+    setCreating(true);
+  };
+
   // Close campaign dialog
   const handleCloseCampaign = () => {
     setCreating(false);
+    setPresetGroupIds([]);
     setSelectedContacts([]);
     setCampaignMode("default");
   };
@@ -280,7 +295,20 @@ const WhatsappBroadcasting = () => {
         </>
       }
     >
-      {error ? (
+      <Segmented
+        label="Show"
+        value={view}
+        onChange={setView}
+        className="w-max"
+        options={[
+          { value: "campaigns", label: "Campaigns" },
+          { value: "groups", label: "Groups" },
+        ]}
+      />
+
+      {view === "groups" ? (
+        <WhatsAppGroups onSend={sendToGroup} />
+      ) : error ? (
         <ErrorState
           message={getApiErrorMessage(
             error,
@@ -371,6 +399,7 @@ const WhatsappBroadcasting = () => {
         open={creating}
         onClose={handleCloseCampaign}
         importedContacts={selectedContacts}
+        presetGroupIds={presetGroupIds}
         campaignMode={campaignMode}
       />
 

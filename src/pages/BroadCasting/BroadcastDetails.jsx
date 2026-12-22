@@ -60,6 +60,7 @@ const BroadcastDetails = () => {
         campaign &&
         [
           campaign.templateName && `Template: ${campaign.templateName}`,
+          campaign.groupNames?.length && `Groups: ${campaign.groupNames.join(", ")}`,
           campaign.createdAt && `Created ${formatDateTime(campaign.createdAt)}`,
           campaign.status === "in-progress" && campaign.estimatedFinishAt && `Finishes about ${formatDateTime(campaign.estimatedFinishAt)}`,
           campaign.waves > 1 && `Sent over ${campaign.waves} days (Meta limit)`,
