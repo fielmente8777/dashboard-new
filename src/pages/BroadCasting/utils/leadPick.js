@@ -80,13 +80,16 @@ export class LeadPickModel {
 export const leadPickText = (items, value) => {
   if (!value.sources.length && !value.campaigns.length) return "all sources";
   const label = (source) => items.find((i) => i.value === source)?.label || source;
+  // a Google Ads campaign is keyed "gads:<id>": show its name
+  const campaignLabel = (source, name) =>
+    items.find((i) => i.value === source)?.campaigns?.find((c) => c.name === name)?.label || name || NO_CAMPAIGN.toLowerCase();
   const parts = value.sources.map(label);
   const bySource = new Map();
   for (const c of value.campaigns) bySource.set(c.source, [...(bySource.get(c.source) || []), c.name]);
   for (const [source, names] of bySource) {
     parts.push(
       names.length === 1
-        ? `${label(source)}: ${names[0] || NO_CAMPAIGN.toLowerCase()}`
+        ? `${label(source)}: ${campaignLabel(source, names[0])}`
         : `${label(source)} (${names.length} ad campaigns)`,
     );
   }

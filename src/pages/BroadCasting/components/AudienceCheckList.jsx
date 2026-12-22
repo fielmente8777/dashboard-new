@@ -197,8 +197,11 @@ export function LeadSourcePicker({ items, value, onChange, onNone }) {
                         className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-app-surface-secondary"
                       >
                         <TickBox state={on ? "on" : "off"} />
-                        <span className={`min-w-0 flex-1 truncate ${c.name ? "" : "italic"} ${on ? "text-app-text" : "text-app-text-muted"}`}>
-                          {c.name || NO_CAMPAIGN}
+                        <span
+                          title={c.label || c.name || NO_CAMPAIGN}
+                          className={`min-w-0 flex-1 truncate ${c.name ? "" : "italic"} ${on ? "text-app-text" : "text-app-text-muted"}`}
+                        >
+                          {c.label || c.name || NO_CAMPAIGN}
                         </span>
                         <span className="shrink-0 tabular-nums text-app-text-muted">{formatNumber(c.count)}</span>
                       </button>
