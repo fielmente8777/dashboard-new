@@ -122,7 +122,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
 
           {problem === "signin" && (
             <p className="mb-1 rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed text-white/75">
-              To see client accounts, sign out and sign in again with the emailed code.
+              To see client accounts, sign out and sign in again.
             </p>
           )}
           {problem === "failed" && (
