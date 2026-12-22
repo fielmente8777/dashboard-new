@@ -2,7 +2,7 @@ import { ExternalLink, ImageIcon, Phone, Reply } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import Icon from "../../../../components/ui/Icon";
 
-const BUTTON_ICONS = { URL: ExternalLink, PHONE_NUMBER: Phone, QUICK_REPLY: Reply };
+const BUTTON_ICONS = { URL: ExternalLink, TRACKED_URL: ExternalLink, PHONE_NUMBER: Phone, QUICK_REPLY: Reply };
 
 const fillVariables = (text = "", values = []) =>
   String(text).replace(/{{(\d+)}}/g, (match, n) => values[n - 1] || match);

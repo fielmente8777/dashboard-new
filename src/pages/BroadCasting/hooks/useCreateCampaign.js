@@ -5,7 +5,11 @@ import {
 } from "../../../components/WhatsApp/templateValues";
 import { useApiAction } from "../../../hooks/useApiAction";
 import { hasTenant, useTenant } from "../../../hooks/useTenant";
-import { useCreateCampaignMutation, useGetCampaignLimitsQuery } from "../../../redux/api/broadcastApi";
+import {
+  useCreateCampaignMutation,
+  useGetCampaignLimitsQuery,
+  useGetWhatsAppGroupsQuery,
+} from "../../../redux/api/broadcastApi";
 import { useGetWhatsAppTemplatesQuery } from "../../../redux/api/callsApi";
 import { useGetTradeAccessQuery, useGetTradeFacetsQuery } from "../../../redux/api/tradeDirectoryApi";
 import {
@@ -29,6 +33,19 @@ export const MAX_IMPORTED_RECIPIENTS = 10000;
 const isApproved = (template) =>
   !template.status || template.status.toUpperCase() === "APPROVED";
 
+/** the template's tracked website button (URL `<linkBase>{{1}}`), or null */
+export const trackedButtonOf = (template, linkBase) => {
+  if (!template || !linkBase) return null;
+  const buttons = (template.components || []).find((c) => String(c.type).toUpperCase() === "BUTTONS")?.buttons || [];
+  return (
+    buttons.find(
+      (b) => String(b.type).toUpperCase() === "URL" && String(b.url || "").startsWith(linkBase) && String(b.url).includes("{{1}}"),
+    ) || null
+  );
+};
+
+const isPage = (url) => /^https?:\/\/\S+\.\S+/.test(String(url || "").trim());
+
 const toggle = (list, value) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
@@ -40,11 +57,15 @@ const toggle = (list, value) =>
  *   - imported  numbers from an Excel / CSV file (WhatsApp page → Import contacts)
  *   - trade     Trade Directory partners with a mobile: the hotel's own trade contacts, Eazotel's
  *               directory (with approved access) or both; gian reads the numbers itself
+ *   - groups    WhatsApp groups (Groups tab): numbers imported into named lists; gian reads them
+ * A template whose website button is Eazotel's tracked link asks for the page it opens, so each
+ * person's tap is recorded (campaign details → Opened link).
  */
 export const useCreateCampaign = ({
   open,
   onCreated,
   importedContacts = [],
+  presetGroupIds = [],
   campaignMode = "default",
 }) => {
   const tenant = useTenant();
@@ -63,6 +84,10 @@ export const useCreateCampaign = ({
   const [trade, setTrade] = useState(false);
   const [tradePool, setTradePool] = useState("mine");
   const [tradeSegments, setTradeSegments] = useState([]);
+  const [useGroups, setUseGroups] = useState(false);
+  const [groupIds, setGroupIds] = useState([]);
+  const [linkUrl, setLinkUrl] = useState("");
+  const presetKey = presetGroupIds.join(",");
 
   // fresh each time it opens; an imported file starts as the audience
   useEffect(() => {
@@ -72,12 +97,16 @@ export const useCreateCampaign = ({
     setTemplate(null);
     setValues(EMPTY_VALUES);
     setSources([]);
-    setCrm(!hasImported);
+    const preset = presetKey ? presetKey.split(",") : [];
+    setCrm(!hasImported && !preset.length);
     setUseImported(hasImported);
+    setUseGroups(preset.length > 0);
+    setGroupIds(preset);
+    setLinkUrl("");
     setTrade(false);
     setTradePool("mine");
     setTradeSegments([]);
-  }, [open, hasImported, campaignMode]);
+  }, [open, hasImported, campaignMode, presetKey]);
 
   /* ── the hotel's WhatsApp (gian) ── */
   const templatesQuery = useGetWhatsAppTemplatesQuery(tenant.hid, { skip });
@@ -92,6 +121,17 @@ export const useCreateCampaign = ({
   const limitsQuery = useGetCampaignLimitsQuery(tenant.hid, { skip });
   const limits = limitsQuery.data;
   const maxRecipients = limits?.maxRecipients || MAX_IMPORTED_RECIPIENTS;
+
+  /* ── WhatsApp groups (gian) ── */
+  const groupsQuery = useGetWhatsAppGroupsQuery(tenant.hid, { skip });
+  const groupList = groupsQuery.data || [];
+  // a number in two groups goes once: the sum is an upper bound, like the other lists
+  const groupCount = useGroups
+    ? groupList.filter((g) => groupIds.includes(g.id)).reduce((sum, g) => sum + (g.count || 0), 0)
+    : 0;
+
+  /* ── tracked link: the template's website button opens this page, through Eazotel ── */
+  const trackedButton = trackedButtonOf(template, limits?.linkBase);
 
   /* ── Trade Directory partners: categories from the data (gian-new), the count from gian ── */
   const access = useGetTradeAccessQuery(undefined, { skip });
@@ -109,7 +149,7 @@ export const useCreateCampaign = ({
   const audienceLoading = (crm && crmQuery.isFetching) || (trade && tradeQuery.isFetching);
   const importedCount = useImported ? importedContacts.length : 0;
   // gian removes numbers that are in more than one list, so this is an upper bound
-  const audience = (crm ? crmCount : 0) + importedCount + tradeCount;
+  const audience = (crm ? crmCount : 0) + importedCount + tradeCount + groupCount;
   // ₹ from the property's WhatsApp wallet, at Meta's rate for the template category
   const rates = limits?.rates || PRICE_PER_MESSAGE;
   const perMessage = rates[category] ?? PRICE_PER_MESSAGE[category] ?? 0;
@@ -124,15 +164,21 @@ export const useCreateCampaign = ({
 
   const missing = !name.trim()
     ? "Give the campaign a name"
-    : !crm && !useImported && !trade
+    : !crm && !useImported && !trade && !useGroups
       ? "Choose who gets it"
-      : !template
-        ? "Choose a template"
-        : !isTemplateFilled(values)
-          ? "Fill in every template value"
-          : busy
-            ? `${limits.activeCampaigns} campaigns are still sending. Wait for one to finish.`
-            : null;
+      : useGroups && !groupIds.length
+        ? "Pick at least one group"
+        : !template
+          ? "Choose a template"
+          : !isTemplateFilled(values)
+            ? "Fill in every template value"
+            : trackedButton && !isPage(linkUrl)
+              ? "Add the page the link opens (https://…)"
+              : busy
+                ? `${limits.activeCampaigns} campaigns are still sending. Wait for one to finish.`
+                : limits?.quality === "RED"
+                  ? "Meta rates your number's quality red: wait until it recovers"
+                  : null;
   const blocked =
     missing ||
     (audienceLoading
@@ -154,10 +200,12 @@ export const useCreateCampaign = ({
       template: buildCampaignTemplate(template, values),
       ...(crm && sources.length ? { sources } : {}),
       ...(trade ? { trade: { pool: tradePool, segments: tradeSegments } } : {}),
+      ...(useGroups && groupIds.length ? { groupIds } : {}),
+      ...(trackedButton ? { linkUrl: linkUrl.trim() } : {}),
     };
     if (recipients.length) payload.recipients = recipients;
-    // gian adds guests & leads to imported numbers or trade partners only when this is true
-    if (recipients.length || trade) payload.includeCrm = crm;
+    // gian adds guests & leads to imported numbers, trade partners or groups only when this is true
+    if (recipients.length || trade || (useGroups && groupIds.length)) payload.includeCrm = crm;
 
     const created = await run(createCampaign(payload), { success: "Campaign created" });
     if (created) onCreated?.();
@@ -210,6 +258,18 @@ export const useCreateCampaign = ({
     tradeFacets: tradeFacets.data,
     tradeAvailable: !tradeFacets.isError,
     tradeCount,
+    useGroups,
+    setUseGroups,
+    groupIds,
+    toggleGroup: (id) => setGroupIds((now) => toggle(now, id)),
+    groupList,
+    groupsLoading: groupsQuery.isLoading,
+    groupCount,
+    // tracked link
+    trackedButton,
+    linkUrl,
+    setLinkUrl,
+    quality: limits?.quality || null,
     // totals
     audience,
     audienceLoading,

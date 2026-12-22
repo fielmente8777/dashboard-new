@@ -2,7 +2,7 @@ import { baseApi } from "./baseApi";
 
 const NODE = { service: "node" };
 
-const api = baseApi.enhanceEndpoints({ addTagTypes: ["WhatsAppCampaign"] });
+const api = baseApi.enhanceEndpoints({ addTagTypes: ["WhatsAppCampaign", "WhatsAppGroup"] });
 
 // WhatsApp broadcast campaigns. The audience count and the templates come
 // from whatsappApi (getCampaignAudience) and callsApi (getWhatsAppTemplates).
@@ -69,6 +69,69 @@ export const broadcastApi = api.injectEndpoints({
       ],
       extraOptions: NODE,
     }),
+
+    /* ── WhatsApp groups (gian whatsapp_groups): numbers imported from Excel / CSV, apart from Contacts ── */
+
+    // hid -> [{ id, name, count, createdAt, updatedAt, lastImportAt }]
+    getWhatsAppGroups: build.query({
+      query: (hid) => ({ url: "/api/v1/whatsapp/groups", params: { hid } }),
+      transformResponse: (response) => response?.result?.groups || [],
+      providesTags: ["WhatsAppGroup"],
+      extraOptions: NODE,
+    }),
+
+    // { hid, name, members?: [{ phone, name }] (at most 5,000) } -> { group, imported }
+    createWhatsAppGroup: build.mutation({
+      query: ({ hid, ...body }) => ({ url: "/api/v1/whatsapp/groups", method: "POST", params: { hid }, body }),
+      transformResponse: (response) => response?.result,
+      invalidatesTags: ["WhatsAppGroup"],
+      extraOptions: NODE,
+    }),
+
+    // { hid, id, members: [{ phone, name }] (at most 5,000) } -> { added, already, invalid, invalidCount, count, overLimit }
+    importIntoWhatsAppGroup: build.mutation({
+      query: ({ hid, id, members }) => ({
+        url: `/api/v1/whatsapp/groups/${id}/members`,
+        method: "POST",
+        params: { hid },
+        body: { members },
+      }),
+      transformResponse: (response) => response?.result,
+      invalidatesTags: ["WhatsAppGroup"],
+      extraOptions: NODE,
+    }),
+
+    renameWhatsAppGroup: build.mutation({
+      query: ({ hid, id, name }) => ({ url: `/api/v1/whatsapp/groups/${id}`, method: "PATCH", params: { hid }, body: { name } }),
+      invalidatesTags: ["WhatsAppGroup"],
+      extraOptions: NODE,
+    }),
+
+    deleteWhatsAppGroup: build.mutation({
+      query: ({ hid, id }) => ({ url: `/api/v1/whatsapp/groups/${id}`, method: "DELETE", params: { hid } }),
+      invalidatesTags: ["WhatsAppGroup"],
+      extraOptions: NODE,
+    }),
+
+    // { hid, id, page, limit, search } -> { group, rows, total, page, limit }
+    getWhatsAppGroupMembers: build.query({
+      query: ({ hid, id, ...params }) => ({ url: `/api/v1/whatsapp/groups/${id}/members`, params: { hid, ...params } }),
+      transformResponse: (response) => response?.result || { rows: [], total: 0 },
+      providesTags: (result, error, { id }) => [{ type: "WhatsAppGroup", id }],
+      extraOptions: NODE,
+    }),
+
+    // { hid, id, phones: [] } -> { removed, count }
+    removeWhatsAppGroupMembers: build.mutation({
+      query: ({ hid, id, phones }) => ({
+        url: `/api/v1/whatsapp/groups/${id}/members/remove`,
+        method: "POST",
+        params: { hid },
+        body: { phones },
+      }),
+      invalidatesTags: (result, error, { id }) => ["WhatsAppGroup", { type: "WhatsAppGroup", id }],
+      extraOptions: NODE,
+    }),
   }),
 });
 
@@ -78,4 +141,11 @@ export const {
   useCreateCampaignMutation,
   useGetCampaignLimitsQuery,
   useResendCampaignRecipientMutation,
+  useGetWhatsAppGroupsQuery,
+  useCreateWhatsAppGroupMutation,
+  useImportIntoWhatsAppGroupMutation,
+  useRenameWhatsAppGroupMutation,
+  useDeleteWhatsAppGroupMutation,
+  useGetWhatsAppGroupMembersQuery,
+  useRemoveWhatsAppGroupMembersMutation,
 } = broadcastApi;

@@ -12,7 +12,9 @@ import {
   Facebook,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Globe,
+  Link2,
   IndianRupee,
   Instagram,
   Loader2,
@@ -227,14 +229,17 @@ const CreateCampaignDialog = ({
   open,
   onClose,
   importedContacts = [],
+  presetGroupIds = [],
   campaignMode = "default",
 }) => {
   const f = useCreateCampaign({
     open,
     onCreated: onClose,
     importedContacts,
+    presetGroupIds,
     campaignMode,
   });
+  const groupItems = f.groupList.map((g) => ({ value: g.id, label: g.name, icon: FolderOpen, count: g.count }));
   const sourceItems = f.sourceList.map((s) => ({
     value: s.source,
     label: sourceLabel(s.source),
@@ -321,6 +326,37 @@ const CreateCampaignDialog = ({
             )}
           </AudienceCard>
 
+          <AudienceCard
+            checked={f.useGroups}
+            onChange={f.setUseGroups}
+            icon={FolderOpen}
+            tint="bg-amber-500/10 text-amber-600 dark:text-amber-400"
+            title="WhatsApp groups"
+            sub="Numbers you imported into groups on the Groups tab (not in Contacts)"
+            count={f.useGroups ? f.groupCount : null}
+          >
+            {f.groupsLoading ? (
+              <Skeleton className="h-8" />
+            ) : groupItems.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {groupItems.map((item) => (
+                  <Chip
+                    key={item.value}
+                    active={f.groupIds.includes(item.value)}
+                    onClick={() => f.toggleGroup(item.value)}
+                    icon={item.icon}
+                    label={item.label}
+                    count={item.count}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-app-text-muted">
+                No groups yet. Make one on the Groups tab from an Excel or CSV file.
+              </p>
+            )}
+          </AudienceCard>
+
           {f.hasImported && (
             <AudienceCard
               checked={f.useImported}
@@ -403,6 +439,24 @@ const CreateCampaignDialog = ({
                 onValuesChange={f.setValues}
               />
             )}
+            {f.trackedButton && (
+              <Field
+                label={`Page the "${f.trackedButton.text || "website"}" button opens`}
+                hint="Each person gets their own link, so you can see who tapped it. They land on this page."
+              >
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-app-text-faint" aria-hidden />
+                  <Input
+                    type="url"
+                    value={f.linkUrl}
+                    onChange={(e) => f.setLinkUrl(e.target.value)}
+                    placeholder="https://yourhotel.com/offers/diwali"
+                    maxLength={2000}
+                    className="pl-9"
+                  />
+                </div>
+              </Field>
+            )}
           </>
         </Step>
 
@@ -454,6 +508,21 @@ const CreateCampaignDialog = ({
           </p>
         )}
 
+        {f.quality === "RED" && (
+          <p className="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-xs text-red-700 dark:text-red-400">
+            <AlertTriangle className="mt-px size-4 shrink-0" />
+            Meta rates your number's quality red (many people blocked or reported it). Campaigns are paused until it
+            is green or yellow again in WhatsApp Manager, so your normal WhatsApp chats keep working.
+          </p>
+        )}
+        {f.quality === "YELLOW" && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="mt-px size-4 shrink-0" />
+            Meta rates your number's quality yellow. Send only to people who expect your messages; if it turns red,
+            campaigns pause.
+          </p>
+        )}
+
         {f.overLimit && (
           <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-px size-4 shrink-0" />
@@ -462,7 +531,7 @@ const CreateCampaignDialog = ({
             Nothing extra to do: the next part starts by itself every 24 hours.
           </p>
         )}
-        {(f.useImported || f.trade) && f.crm && (
+        {[f.crm, f.useImported, f.trade, f.useGroups].filter(Boolean).length > 1 && (
           <p className="text-xs text-app-text-muted">
             The total is an estimate: a number that is in more than one list is
             sent to once.

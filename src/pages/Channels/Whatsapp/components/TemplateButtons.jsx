@@ -1,19 +1,37 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Link2, Plus, Trash2 } from "lucide-react";
+import { useEffect } from "react";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import { Field, Input } from "../../../../components/ui/Field";
 import IconButton from "../../../../components/ui/IconButton";
 import SelectMenu from "../../../../components/ui/SelectMenu";
-import { BUTTON_TYPES } from "./templateUtils";
+import { hasTenant, useTenant } from "../../../../hooks/useTenant";
+import { useGetCampaignLimitsQuery } from "../../../../redux/api/broadcastApi";
+import { BUTTON_TYPES, isTrackedUrl } from "./templateUtils";
 
 const MAX_BUTTONS = 3;
 
 // Up to three buttons under the message.
 const TemplateButtons = () => {
-  const { control, register, watch } = useFormContext();
+  const { control, register, watch, setValue, getValues } = useFormContext();
   const { fields, append, remove } = useFieldArray({ control, name: "buttons" });
   const buttons = watch("buttons") || [];
+  // where tracked links point (gian: <its address>/wa/); only needed once one is picked
+  const tenant = useTenant();
+  const wantsTracked = buttons.some((b) => b?.type === "TRACKED_URL");
+  const limits = useGetCampaignLimitsQuery(tenant.hid, { skip: !wantsTracked || !hasTenant(tenant) });
+  const linkBase = limits.data?.linkBase;
+
+  // a tracked button's address is always Eazotel's link with the person's code at the end
+  const shape = buttons.map((b) => `${b?.type}|${b?.url}`).join(",");
+  useEffect(() => {
+    if (!linkBase) return;
+    (getValues("buttons") || []).forEach((b, i) => {
+      if (b?.type === "TRACKED_URL" && b.url !== `${linkBase}{{1}}`) setValue(`buttons.${i}.url`, `${linkBase}{{1}}`);
+      if (b?.type === "URL" && isTrackedUrl(b.url)) setValue(`buttons.${i}.url`, "");
+    });
+  }, [linkBase, shape, getValues, setValue]);
 
   return (
     <Card
@@ -49,7 +67,7 @@ const TemplateButtons = () => {
                   <Input
                     {...register(`buttons.${index}.text`)}
                     maxLength={25}
-                    placeholder={type === "PHONE_NUMBER" ? "Call us" : type === "URL" ? "View booking" : "Yes, please"}
+                    placeholder={type === "PHONE_NUMBER" ? "Call us" : type === "URL" || type === "TRACKED_URL" ? "View offer" : "Yes, please"}
                   />
                 </Field>
                 {type === "URL" && (
@@ -61,6 +79,14 @@ const TemplateButtons = () => {
                       placeholder="https://yourhotel.com"
                     />
                   </Field>
+                )}
+                {type === "TRACKED_URL" && (
+                  <p className="flex items-start gap-1.5 self-end pb-2 text-xs text-app-text-muted">
+                    <Link2 className="mt-px size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                    {linkBase
+                      ? "Each guest gets their own link, so campaigns show who tapped it. You choose the page it opens when you send a campaign."
+                      : "Getting the tracked link…"}
+                  </p>
                 )}
                 {type === "PHONE_NUMBER" && (
                   <Field label="Phone number">
