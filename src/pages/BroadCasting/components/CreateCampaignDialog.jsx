@@ -41,6 +41,7 @@ import {
   formatRupees,
 } from "../broadcastUtils";
 import { useCreateCampaign } from "../hooks/useCreateCampaign";
+import { AudienceCheckList, AudienceRecap } from "./AudienceCheckList";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const SOURCE_ICON = {
@@ -140,65 +141,6 @@ const AudienceCard = ({
   </div>
 );
 
-/** small tick chips: "All" plus each option with its count */
-const ChipPicker = ({
-  allLabel,
-  allCount,
-  items,
-  selected,
-  onToggle,
-  onClear,
-}) => (
-  <div className="flex flex-wrap gap-1.5">
-    <Chip
-      active={!selected.length}
-      onClick={onClear}
-      label={allLabel}
-      count={allCount}
-    />
-    {items.map((item) => (
-      <Chip
-        key={item.value}
-        active={selected.includes(item.value)}
-        onClick={() => onToggle(item.value)}
-        icon={item.icon}
-        color={item.color}
-        label={item.label}
-        count={item.count}
-      />
-    ))}
-  </div>
-);
-
-const Chip = ({ active, onClick, icon: ChipIcon, color, label, count }) => (
-  <button
-    type="button"
-    aria-pressed={active}
-    onClick={onClick}
-    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-      active
-        ? "border-emerald-600! bg-emerald-600 text-white"
-        : "border-app-border! text-app-text hover:bg-app-surface-secondary"
-    }`}
-  >
-    {ChipIcon && (
-      <ChipIcon
-        className="size-3.5"
-        style={active ? undefined : { color }}
-        aria-hidden
-      />
-    )}
-    {label}
-    {count != null && (
-      <span
-        className={`tabular-nums ${active ? "text-white/80" : "text-app-text-muted"}`}
-      >
-        {formatNumber(count)}
-      </span>
-    )}
-  </button>
-);
-
 const segmentItems = (facets, categories) =>
   categories.map((s) => ({
     ...s,
@@ -248,6 +190,30 @@ const CreateCampaignDialog = ({
   }));
   const { categories } = useTradeCategories();
   const tradeItems = segmentItems(f.tradeFacets, categories);
+  const names = (list, picked) => list.filter((item) => picked.includes(item.value)).map((item) => item.label).join(", ");
+  const recap = [
+    f.crm && {
+      key: "crm",
+      title: "Guests & leads",
+      detail: f.sources.length ? `from ${names(sourceItems, f.sources)}` : "all sources",
+    },
+    f.useGroups && {
+      key: "groups",
+      title: f.groupIds.length === 1 ? "WhatsApp group" : "WhatsApp groups",
+      detail: f.groupIds.length ? names(groupItems, f.groupIds) : "none ticked yet",
+    },
+    f.hasImported && f.useImported && { key: "file", title: "Imported file", detail: `${formatNumber(f.importedCount)} numbers` },
+    f.trade && {
+      key: "trade",
+      title: "Trade partners",
+      detail: [
+        { mine: "my contacts", directory: "Eazotel's directory", both: "my contacts + directory" }[f.tradePool],
+        f.tradeSegments.length ? names(tradeItems, f.tradeSegments) : "all categories",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+  ].filter(Boolean);
 
   return (
     <Dialog
@@ -311,13 +277,16 @@ const CreateCampaignDialog = ({
             {f.sourcesLoading ? (
               <Skeleton className="h-8" />
             ) : sourceItems.length ? (
-              <ChipPicker
+              <AudienceCheckList
                 allLabel="All sources"
-                allCount={f.crmTotal}
                 items={sourceItems}
                 selected={f.sources}
-                onToggle={f.toggleSource}
-                onClear={f.clearSources}
+                onChange={f.setSources}
+                emptyMeansAll
+                onNone={() => {
+                  f.clearSources();
+                  f.setCrm(false);
+                }}
               />
             ) : (
               <p className="text-xs text-app-text-muted">
@@ -338,18 +307,12 @@ const CreateCampaignDialog = ({
             {f.groupsLoading ? (
               <Skeleton className="h-8" />
             ) : groupItems.length ? (
-              <div className="flex flex-wrap gap-1.5">
-                {groupItems.map((item) => (
-                  <Chip
-                    key={item.value}
-                    active={f.groupIds.includes(item.value)}
-                    onClick={() => f.toggleGroup(item.value)}
-                    icon={item.icon}
-                    label={item.label}
-                    count={item.count}
-                  />
-                ))}
-              </div>
+              <AudienceCheckList
+                allLabel="All groups"
+                items={groupItems}
+                selected={f.groupIds}
+                onChange={f.setGroupIds}
+              />
             ) : (
               <p className="text-xs text-app-text-muted">
                 No groups yet. Make one on the Groups tab from an Excel or CSV file.
@@ -398,13 +361,16 @@ const CreateCampaignDialog = ({
               />
             )}
             {tradeItems.length ? (
-              <ChipPicker
+              <AudienceCheckList
                 allLabel="All categories"
-                allCount={f.tradeFacets?.total}
                 items={tradeItems}
                 selected={f.tradeSegments}
-                onToggle={f.toggleTradeSegment}
-                onClear={f.clearTradeSegments}
+                onChange={f.setTradeSegments}
+                emptyMeansAll
+                onNone={() => {
+                  f.clearTradeSegments();
+                  f.setTrade(false);
+                }}
               />
             ) : (
               <p className="text-xs text-app-text-muted">
@@ -414,6 +380,8 @@ const CreateCampaignDialog = ({
               </p>
             )}
           </AudienceCard>
+
+          <AudienceRecap lines={recap} />
         </Step>
 
         <Step
