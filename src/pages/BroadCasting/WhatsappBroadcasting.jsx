@@ -10,7 +10,7 @@ import {
   Plug,
 } from "lucide-react";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { QuickActions } from "../../components/Marketing/MarketingParts";
@@ -28,7 +28,7 @@ import { useToast } from "../../context/ToastContext";
 import { useIntegrationStatus } from "../../hooks/useIntegrationStatus";
 import { hasTenant, useTenant } from "../../hooks/useTenant";
 
-import { useGetCampaignsQuery } from "../../redux/api/broadcastApi";
+import { useGetCampaignsQuery, useUndoCampaignMutation } from "../../redux/api/broadcastApi";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 
 import {
@@ -51,6 +51,7 @@ import CreateCampaignDialog from "./components/CreateCampaignDialog";
 import { importWhatsAppContacts } from "./utils/importWhatsAppContacts";
 import WhatsAppImportPreview from "./components/WhatsAppImportPreview";
 import WhatsAppGroups from "./components/groups/WhatsAppGroups";
+import { announceUndone, useOnUndone } from "./utils/campaignUndo";
 
 const whatsappSettings = (section) =>
   dashboardPath(PAGES.SETTINGS, {
@@ -72,6 +73,13 @@ const WhatsappBroadcasting = () => {
   // Campaigns | Groups (named lists from Excel, sent to again and again)
   const [view, setView] = useState("campaigns");
   const [presetGroupIds, setPresetGroupIds] = useState([]);
+  // after Undo: the settings the pop-up opens with again
+  const [restore, setRestore] = useState(null);
+  // the imported numbers of the last campaign sent, for Undo (gian doesn't keep them)
+  const lastImported = useRef([]);
+  const [undoCampaign] = useUndoCampaignMutation();
+  // refresh while a campaign waits to start or sends, so the countdown and numbers move
+  const [poll, setPoll] = useState(0);
 
   // Excel / CSV import states
   const fileInputRef = useRef(null);
@@ -81,6 +89,7 @@ const WhatsappBroadcasting = () => {
 
   // Normal campaign opening
   const openDefaultCampaign = () => {
+    setRestore(null);
     setPresetGroupIds([]);
     setSelectedContacts([]);
     setCampaignMode("default");
@@ -96,6 +105,53 @@ const WhatsappBroadcasting = () => {
     refetch,
   } = useGetCampaignsQuery(tenant.hid, {
     skip: !hasTenant(tenant),
+    pollingInterval: poll,
+  });
+  useEffect(() => {
+    const waiting = campaigns.some((c) => c.status === "scheduled");
+    const sending = campaigns.some((c) => c.status === "in-progress");
+    setPoll(waiting ? 15000 : sending ? 30000 : 0);
+  }, [campaigns]);
+
+  // right after Send: it waits a few minutes, so the toast offers Undo
+  const handleCreated = (result) => {
+    lastImported.current = selectedContacts;
+    const id = result?.doc?._id;
+    const seconds = result?.undoSeconds || 0;
+    if (!id || !seconds) {
+      showToast({ type: "success", message: "Campaign started. Messages are going out now." });
+      return;
+    }
+    const minutes = Math.round(seconds / 60);
+    showToast({
+      type: "success",
+      title: "Campaign created",
+      message: `The first message goes in ${minutes >= 1 ? `${minutes} minute${minutes === 1 ? "" : "s"}` : `${seconds} seconds`}. Until then you can undo it.`,
+      duration: Math.min(seconds * 1000, 15000),
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          try {
+            const answer = await undoCampaign({ hid: tenant.hid, campaignId: id }).unwrap();
+            showToast({ type: "success", title: "Campaign cancelled", message: "Nothing was sent. Your campaign is open again to change." });
+            announceUndone(answer?.restore);
+          } catch (error) {
+            showToast({ type: "error", message: getApiErrorMessage(error, "It has already started sending, so it can't be undone.") });
+            refetch();
+          }
+        },
+      },
+    });
+  };
+
+  // Undo (toast, row or campaign page): open the pop-up again as it was
+  useOnUndone((kept) => {
+    setRestore(kept || {});
+    setSelectedContacts(kept?.useImported ? lastImported.current : []);
+    setPresetGroupIds([]);
+    setCampaignMode("default");
+    setView("campaigns");
+    setCreating(true);
   });
 
   // Campaign status tabs
@@ -202,6 +258,7 @@ const WhatsappBroadcasting = () => {
   const handleConfirmImport = (contacts) => {
     if (!contacts?.length) return;
 
+    setRestore(null);
     setSelectedContacts(contacts);
     setCampaignMode("excel");
     setImportPreview(null);
@@ -210,6 +267,7 @@ const WhatsappBroadcasting = () => {
 
   // a group's "Send campaign": the campaign starts with that group ticked
   const sendToGroup = (group) => {
+    setRestore(null);
     setSelectedContacts([]);
     setPresetGroupIds([group.id]);
     setCampaignMode("group");
@@ -219,6 +277,7 @@ const WhatsappBroadcasting = () => {
   // Close campaign dialog
   const handleCloseCampaign = () => {
     setCreating(false);
+    setRestore(null);
     setPresetGroupIds([]);
     setSelectedContacts([]);
     setCampaignMode("default");
@@ -374,6 +433,7 @@ const WhatsappBroadcasting = () => {
               campaigns={visible}
               loading={isLoading}
               onOpen={openCampaign}
+              onChanged={refetch}
               emptyMessage="No campaigns match these filters"
             />
           </section>
@@ -401,6 +461,8 @@ const WhatsappBroadcasting = () => {
         importedContacts={selectedContacts}
         presetGroupIds={presetGroupIds}
         campaignMode={campaignMode}
+        restore={restore}
+        onCreated={handleCreated}
       />
 
       {/* Excel / CSV Import Preview */}

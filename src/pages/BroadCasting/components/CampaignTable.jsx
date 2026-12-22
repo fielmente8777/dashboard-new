@@ -3,6 +3,7 @@ import DataTable from "../../../components/ui/DataTable";
 import { CampaignCard } from "../../../components/Marketing/MarketingParts";
 import { formatDateTime } from "../../../utils/formateDate";
 import { campaignStatus, formatNumber, percent } from "../broadcastUtils";
+import CampaignStartControl from "./CampaignStartControl";
 
 // a number with its share of a base underneath, e.g. 120 / 82%
 const Rate = ({ value, of, className = "" }) => (
@@ -14,7 +15,7 @@ const Rate = ({ value, of, className = "" }) => (
   </div>
 );
 
-const columns = [
+const columnsFor = (onChanged) => [
   {
     key: "name",
     header: "Campaign",
@@ -33,6 +34,8 @@ const columns = [
     key: "status",
     header: "Status",
     render: (row) => {
+      // waiting to start: the countdown with Undo / Start now
+      if (row.status === "scheduled") return <CampaignStartControl campaign={row} onChanged={onChanged} />;
       const { tone, label } = campaignStatus(row.status);
       return <Badge tone={tone}>{label}</Badge>;
     },
@@ -97,11 +100,11 @@ const columns = [
 ];
 
 // A table on wider screens; on phones, one card per campaign.
-const CampaignTable = ({ campaigns, loading, onOpen, emptyMessage }) => (
+const CampaignTable = ({ campaigns, loading, onOpen, emptyMessage, onChanged }) => (
   <>
     <div className="hidden md:block">
       <DataTable
-        columns={columns}
+        columns={columnsFor(onChanged)}
         rows={campaigns}
         rowKey={(row) => row._id}
         loading={loading}
@@ -120,6 +123,12 @@ const CampaignTable = ({ campaigns, loading, onOpen, emptyMessage }) => (
         campaigns.map((row) => {
           const { tone, label } = campaignStatus(row.status);
           return (
+            <div key={row._id} className="space-y-1.5">
+            {row.status === "scheduled" && (
+              <div className="rounded-xl border border-blue-500/30! bg-blue-500/[0.06] px-3 py-2">
+                <CampaignStartControl campaign={row} onChanged={onChanged} />
+              </div>
+            )}
             <CampaignCard
               key={row._id}
               title={row.name}
@@ -138,6 +147,7 @@ const CampaignTable = ({ campaigns, loading, onOpen, emptyMessage }) => (
                 },
               ]}
             />
+            </div>
           );
         })
       )}

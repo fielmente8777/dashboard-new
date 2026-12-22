@@ -71,6 +71,39 @@ export const broadcastApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // "Send test": the chosen template, values filled in, to up to 5 of the team's own numbers.
+    // { hid, to: ["9198…"], template: {...same as create}, linkUrl? } -> { results: [{ phone, ok, error? }], sent, cost }
+    // Saves no campaign. Each message is a real WhatsApp message, paid from the wallet.
+    testCampaign: build.mutation({
+      query: ({ hid, ...body }) => ({ url: "/api/v1/whatsapp/campaign/test", method: "POST", params: { hid }, body }),
+      transformResponse: (response) => response?.result || null,
+      extraOptions: NODE,
+    }),
+
+    // the few minutes before a new campaign starts (status "scheduled"): cancel it, nothing is
+    // sent -> { undone, restore } (the pop-up settings it was made with)
+    undoCampaign: build.mutation({
+      query: ({ hid, campaignId }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/undo`,
+        method: "POST",
+        params: { hid },
+      }),
+      transformResponse: (response) => response?.result || null,
+      invalidatesTags: ["WhatsAppCampaign"],
+      extraOptions: NODE,
+    }),
+
+    // skip the rest of the wait and start sending
+    sendCampaignNow: build.mutation({
+      query: ({ hid, campaignId }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/send-now`,
+        method: "POST",
+        params: { hid },
+      }),
+      invalidatesTags: (result, error, { campaignId }) => ["WhatsAppCampaign", { type: "WhatsAppCampaign", id: campaignId }],
+      extraOptions: NODE,
+    }),
+
     // sends the campaign's template again to one recipient whose message failed
     // { hid, campaignId, recipientId }
     resendCampaignRecipient: build.mutation({
@@ -158,6 +191,9 @@ export const {
   useGetCampaignPreviewQuery,
   useGetCampaignContactsCountQuery,
   useResendCampaignRecipientMutation,
+  useTestCampaignMutation,
+  useUndoCampaignMutation,
+  useSendCampaignNowMutation,
   useGetWhatsAppGroupsQuery,
   useCreateWhatsAppGroupMutation,
   useImportIntoWhatsAppGroupMutation,

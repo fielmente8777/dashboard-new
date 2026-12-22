@@ -14,6 +14,7 @@ import { formatDateTime } from "../../utils/formateDate";
 import { campaignStatus } from "./broadcastUtils";
 import CampaignStats from "./components/details/CampaignStats";
 import RecipientsTable from "./components/details/RecipientsTable";
+import CampaignStartControl from "./components/CampaignStartControl";
 import { useCampaignDetails } from "./hooks/useCampaignDetails";
 
 const BroadcastDetails = () => {
@@ -110,6 +111,15 @@ const BroadcastDetails = () => {
               {campaign.status === "stopped" ? "Stopped: " : ""}
               {campaign.errorMessage}
             </p>
+          )}
+          {/* waiting to start: Undo (back to the campaigns page with it open) or Start now */}
+          {campaign?.status === "scheduled" && (
+            <CampaignStartControl
+              campaign={campaign}
+              layout="banner"
+              onChanged={details.refetch}
+              onUndone={() => navigate(dashboardPath(PAGES.MARKETING_WHATSAPP))}
+            />
           )}
           {campaign && <CampaignStats campaign={campaign} />}
           <RecipientsTable

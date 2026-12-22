@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getTemplateDefaults,
   isTemplateFilled,
@@ -74,6 +74,8 @@ export const useCreateCampaign = ({
   importedContacts = [],
   presetGroupIds = [],
   campaignMode = "default",
+  // what Undo gave back (the settings this pop-up had when the campaign was made), or null
+  restore = null,
 }) => {
   const tenant = useTenant();
   const run = useApiAction();
@@ -98,10 +100,36 @@ export const useCreateCampaign = ({
   const [groupIds, setGroupIds] = useState([]);
   const [linkUrl, setLinkUrl] = useState("");
   const presetKey = presetGroupIds.join(",");
+  // after Undo: the template to pick again once the templates have loaded
+  const restoreTemplate = useRef(null);
 
-  // fresh each time it opens; an imported file starts as the audience
+  // fresh each time it opens; an imported file starts as the audience. After Undo, everything
+  // as it was when the campaign was made.
   useEffect(() => {
     if (!open) return;
+    if (restore) {
+      const r = restore;
+      const list = (value) => (Array.isArray(value) ? value : []);
+      setName(String(r.name || ""));
+      setCategory(r.category === "utility" ? "utility" : "marketing");
+      setTemplate(null);
+      setValues(EMPTY_VALUES);
+      restoreTemplate.current = r.templateName ? { name: r.templateName, values: r.values } : null;
+      setCrm(Boolean(r.crm));
+      setSources(list(r.sources));
+      setCampaigns(list(r.campaigns));
+      setContacts(Boolean(r.contacts));
+      setSkipSent(r.skipSent !== false);
+      setUseImported(Boolean(r.useImported) && hasImported);
+      setTrade(Boolean(r.trade));
+      setTradePool(["mine", "directory", "both"].includes(r.tradePool) ? r.tradePool : "mine");
+      setTradeSegments(list(r.tradeSegments));
+      setUseGroups(Boolean(r.useGroups));
+      setGroupIds(list(r.groupIds));
+      setLinkUrl(String(r.linkUrl || ""));
+      return;
+    }
+    restoreTemplate.current = null;
     setName("");
     setCategory("marketing");
     setTemplate(null);
@@ -119,7 +147,7 @@ export const useCreateCampaign = ({
     setTrade(false);
     setTradePool("mine");
     setTradeSegments([]);
-  }, [open, hasImported, campaignMode, presetKey]);
+  }, [open, hasImported, campaignMode, presetKey, restore]);
 
   /* ── the hotel's WhatsApp (gian) ── */
   const templatesQuery = useGetWhatsAppTemplatesQuery(tenant.hid, { skip });
@@ -127,6 +155,21 @@ export const useCreateCampaign = ({
     () => (templatesQuery.data || []).filter((t) => isApproved(t) && t.category?.toLowerCase() === category),
     [templatesQuery.data, category],
   );
+  // after Undo: the same template with the same values, once it is in the list
+  useEffect(() => {
+    const wanted = restoreTemplate.current;
+    if (!open || !wanted || !templates.length) return;
+    restoreTemplate.current = null;
+    const found = templates.find((t) => t.name === wanted.name);
+    if (!found) return;
+    const defaults = getTemplateDefaults(found);
+    const kept = wanted.values && typeof wanted.values === "object" ? wanted.values : {};
+    setTemplate(found);
+    setValues({
+      body: Array.isArray(kept.body) && kept.body.length === defaults.body.length ? kept.body : defaults.body,
+      header: Array.isArray(kept.header) && kept.header.length === defaults.header.length ? kept.header : defaults.header,
+    });
+  }, [open, templates]);
   const sourcesQuery = useGetCampaignSourcesQuery(tenant.hid, { skip });
   const crmQuery = useGetCampaignAudienceQuery({ hid: tenant.hid, sources, campaigns }, { skip: skip || !crm });
   const contactsQuery = useGetCampaignContactsCountQuery(tenant.hid, { skip });
@@ -215,6 +258,15 @@ export const useCreateCampaign = ({
   const duration = estimateDuration(audience, limits);
   const busy = limits && limits.activeCampaigns >= limits.maxActiveCampaigns;
 
+  // "Send test" needs only the message: a template with every value, and the page of its link
+  const testBlocked = !template
+    ? "Choose a template first"
+    : !isTemplateFilled(values)
+      ? "Fill in every template value first"
+      : trackedButton && !isPage(linkUrl)
+        ? "Add the page the link opens first"
+        : null;
+
   const missing = !name.trim()
     ? "Give the campaign a name"
     : !anyList
@@ -257,9 +309,30 @@ export const useCreateCampaign = ({
       ...(trackedButton ? { linkUrl: linkUrl.trim() } : {}),
     };
     if (recipients.length) payload.recipients = recipients;
+    // everything in this pop-up, so Undo (in the minutes before it starts) can open it again.
+    // Not the imported numbers: the page keeps those itself.
+    payload.restore = {
+      name: name.trim(),
+      category,
+      templateName: template.name,
+      values,
+      crm,
+      sources,
+      campaigns,
+      contacts,
+      skipSent,
+      useImported,
+      trade,
+      tradePool,
+      tradeSegments,
+      useGroups,
+      groupIds,
+      linkUrl: linkUrl.trim(),
+    };
 
-    const created = await run(createCampaign(payload), { success: "Campaign created" });
-    if (created) onCreated?.();
+    // the toast (with its Undo) is shown by the page
+    const created = await run(createCampaign(payload));
+    if (created) onCreated?.(created?.result || {});
   };
 
   return {
@@ -349,5 +422,11 @@ export const useCreateCampaign = ({
     missing: blocked,
     creating,
     submit,
+    // "Send test"
+    testBlocked,
+    testTemplate: template && !testBlocked ? buildCampaignTemplate(template, values) : null,
+    hid: tenant.hid,
+    testLimits: limits?.test || { maxNumbers: 5, perHour: 30 },
+    undoSeconds: limits?.undoSeconds ?? null,
   };
 };
