@@ -1,8 +1,8 @@
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Button from "../../../../components/ui/Button";
 import Dialog from "../../../../components/ui/Dialog";
-import { Field, Input } from "../../../../components/ui/Field";
+import { Field, Input, Select } from "../../../../components/ui/Field";
 import FileDropZone from "../../../../components/ui/FileDropZone";
 import { useToast } from "../../../../context/ToastContext";
 import { useTenant } from "../../../../hooks/useTenant";
@@ -12,7 +12,7 @@ import {
   useImportIntoWhatsAppGroupMutation,
 } from "../../../../redux/api/broadcastApi";
 import { formatNumber } from "../../broadcastUtils";
-import { importWhatsAppContacts } from "../../utils/importWhatsAppContacts";
+import { COUNTRY_CODES, GroupFileReader } from "../../utils/groupFileReader";
 
 // gian takes at most this many numbers per call (whatsappGroups MAX_IMPORT_BATCH)
 const BATCH = 5000;
@@ -21,7 +21,7 @@ const BATCH = 5000;
  * Make a group from an Excel / CSV file, or add another file to a group (group given). The
  * numbers stay in the group only: they are not added to Contacts. A number already in the
  * group is skipped, so the same file can be imported twice safely. Big files go in parts of
- * 5,000.
+ * 5,000. Numbers written without a country code get the chosen one (India by default).
  */
 export default function GroupImportDialog({ open, group = null, onClose }) {
   const { hid } = useTenant();
@@ -30,7 +30,8 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
   const [importInto] = useImportIntoWhatsAppGroupMutation();
 
   const [name, setName] = useState("");
-  const [file, setFile] = useState(null); // { name, contacts, valid, invalid }
+  const [reader, setReader] = useState(null); // GroupFileReader of the picked file
+  const [countryCode, setCountryCode] = useState("91");
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState(null); // { done, total }
   const [result, setResult] = useState(null);
@@ -38,30 +39,36 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
   useEffect(() => {
     if (!open) return;
     setName("");
-    setFile(null);
+    setReader(null);
+    setCountryCode("91");
     setProgress(null);
     setResult(null);
   }, [open]);
 
   const pick = async ([picked]) => {
     if (!picked) return;
-    if (!/\.(csv|xlsx|xls)$/i.test(picked.name)) {
-      showToast({ message: "Pick a CSV, XLS or XLSX file.", type: "error" });
-      return;
-    }
     setReading(true);
     try {
-      const read = await importWhatsAppContacts(picked);
-      setFile({ name: picked.name, contacts: read.contacts, invalid: read.invalidRows?.length ?? read.invalid ?? 0 });
+      setReader(await GroupFileReader.load(picked));
     } catch (error) {
+      setReader(null);
       showToast({ message: error.message || "Could not read this file.", type: "error" });
     } finally {
       setReading(false);
     }
   };
 
+  // the numbers again whenever the country code changes
+  const file = useMemo(() => (reader ? reader.numbers(countryCode) : null), [reader, countryCode]);
   const busy = Boolean(progress) && !result;
-  const missing = !group && !name.trim() ? "Give the group a name" : !file ? "Pick a file" : null;
+  const missing =
+    !group && !name.trim()
+      ? "Give the group a name"
+      : !file
+        ? "Pick a file"
+        : !file.contacts.length
+          ? "No phone numbers in this file"
+          : null;
 
   const upload = async () => {
     if (missing || busy) return;
@@ -154,14 +161,25 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
               ) : (
                 <FileSpreadsheet className="size-5 text-emerald-600" aria-hidden />
               )}
-              <p className="text-sm font-medium text-app-text">{file ? file.name : "Click or drop an Excel / CSV file"}</p>
+              <p className="text-sm font-medium text-app-text">{reader ? reader.fileName : "Click or drop an Excel / CSV file"}</p>
               <p className="text-xs text-app-text-muted">
-                {file
-                  ? `${formatNumber(file.contacts.length)} numbers found${file.invalid ? `, ${formatNumber(file.invalid)} rows skipped (not a phone number)` : ""}`
-                  : 'Needs a "Phone" (or Mobile / WhatsApp) column; "Name" is optional. 10-digit numbers are read as India (+91).'}
+                {reader
+                  ? "Click to pick another file"
+                  : "Any column called Phone, Mobile, WhatsApp or Contact (title rows above it are fine); Name is optional."}
               </p>
             </div>
           </FileDropZone>
+
+          <Field label="Country code" hint="Added to numbers written without one, like 98765 43210.">
+            <Select
+              value={countryCode}
+              onChange={(e) => setCountryCode(e.target.value)}
+              options={COUNTRY_CODES}
+              disabled={busy}
+            />
+          </Field>
+
+          {file && <FileSummary file={file} countryCode={countryCode} />}
 
           {progress && (
             <div className="space-y-1.5">
@@ -186,5 +204,44 @@ export default function GroupImportDialog({ open, group = null, onClose }) {
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** What was read from the file: the column, the numbers, the code added, the rows left out. */
+function FileSummary({ file, countryCode }) {
+  const [showSkipped, setShowSkipped] = useState(false);
+  const columns = file.columns
+    .map((c) => (c.header ? `"${c.header}"` : "the numbers column") + (file.columns.length > 1 ? ` (${c.sheet})` : ""))
+    .join(", ");
+  return (
+    <div className="space-y-1.5 rounded-lg bg-app-surface-secondary px-3 py-2.5 text-sm">
+      <p className="font-medium text-app-text">
+        {formatNumber(file.contacts.length)} numbers ready
+        <span className="font-normal text-app-text-muted"> · read from {columns}</span>
+      </p>
+      {file.codeAdded > 0 && (
+        <p className="text-xs text-app-text-muted">
+          +{countryCode} added to {formatNumber(file.codeAdded)} numbers written without a country code.
+        </p>
+      )}
+      {file.skippedCount > 0 && (
+        <div className="text-xs text-amber-700 dark:text-amber-400">
+          <button type="button" className="underline underline-offset-2" onClick={() => setShowSkipped((v) => !v)}>
+            {formatNumber(file.skippedCount)} rows left out (not a phone number)
+          </button>
+          {showSkipped && (
+            <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto text-app-text-muted">
+              {file.skipped.map((s) => (
+                <li key={`${s.sheet}-${s.row}`}>
+                  Row {s.row}
+                  {file.columns.length > 1 ? ` (${s.sheet})` : ""}: "{s.value}"
+                </li>
+              ))}
+              {file.skippedCount > file.skipped.length && <li>…and {formatNumber(file.skippedCount - file.skipped.length)} more</li>}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
