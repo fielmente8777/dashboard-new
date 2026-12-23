@@ -8,6 +8,7 @@ import IconButton from "../../../components/ui/IconButton";
 import { EmptyState } from "../../../components/ui/States";
 import Switch from "../../../components/ui/Switch";
 import { CHECK_IN, QuestionPresets } from "../eazbotQuestions";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 const isShown = (item) => item.active ?? true;
 const CHOICE_TYPES = ["select", "radio", "checkbox"];
@@ -108,12 +109,13 @@ const QuestionsSection = ({ flow, kind = "stay", setQuestion, setOption, addOpti
                           question: QuestionPresets.dateQuestion(kind, mode),
                         })
                       }
-                      className={`rounded-full border px-3 py-1 transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-3 transition ${
                         active
                           ? "border-app-accent! bg-app-accent-soft text-app-accent-text"
                           : "border-app-border! text-app-text-muted hover:text-app-text"
                       }`}
                     >
+                      <ChoiceMark checked={active} size="sm" />
                       {(DATE_MODES[kind] || DATE_MODES.stay)[mode]}
                     </button>
                   );

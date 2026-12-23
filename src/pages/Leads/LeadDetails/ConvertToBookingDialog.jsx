@@ -27,6 +27,7 @@ import { useGetRoomTypesQuery } from "../../../redux/api/roomsApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { Counter } from "../components/formParts";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 const DAY = 24 * 60 * 60 * 1000;
 // CGST and SGST, each on the room charge
@@ -168,7 +169,7 @@ const StatusPicker = ({ value, onChange }) => (
               : "border-app-border! text-app-text-muted hover:border-app-text-faint! hover:text-app-text"
           }`}
         >
-          <span className={`size-2 shrink-0 rounded-full ${status.dot}`} />
+          {active ? <ChoiceMark checked size="sm" /> : <span className={`size-2 shrink-0 rounded-full ${status.dot}`} />}
           {status.label}
         </button>
       );

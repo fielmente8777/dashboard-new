@@ -20,6 +20,8 @@ const Dialog = ({
   footer,
   size = "md",
   sheetOnPhone = false,
+  // keep the footer in view under the scrolling body (long forms), instead of at its end
+  stickyFooter = false,
   children,
 }) => {
   const isPhone = useIsPhone();
@@ -88,8 +90,18 @@ const Dialog = ({
         >
           {children}
 
-          {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+          {footer && !stickyFooter && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
         </div>
+
+        {footer && stickyFooter && (
+          <div
+            className={`flex shrink-0 items-center justify-end gap-2 border-t border-app-border! bg-app-surface px-5 pt-3 ${
+              sheet ? "pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "pb-3"
+            }`}
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

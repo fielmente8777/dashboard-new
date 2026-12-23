@@ -36,6 +36,26 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
         collapsed ? "md:w-16" : "md:w-60"
       }`}
     >
+      {/* at the top, so it stays in reach however long the page is */}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+        title={collapsed ? "Expand menu" : "Collapse menu"}
+        className={`mb-2 hidden shrink-0 items-center gap-2.5 rounded-lg border border-app-border! py-2 text-sm text-app-text-muted transition-colors hover:bg-app-surface-secondary hover:text-app-text md:flex ${
+          collapsed ? "justify-center" : "px-3"
+        }`}
+      >
+        {collapsed ? (
+          <Icon icon={PanelLeftOpen} className="shrink-0" />
+        ) : (
+          <>
+            <Icon icon={PanelLeftClose} className="shrink-0" />
+            Collapse menu
+          </>
+        )}
+      </button>
+
       {groups.map((group, index) => (
         <div
           key={group.title || index}
@@ -79,25 +99,6 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
           })}
         </div>
       ))}
-
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={collapsed ? "Expand menu" : "Collapse menu"}
-        title={collapsed ? "Expand menu" : "Collapse menu"}
-        className={`mt-auto hidden items-center gap-2.5 rounded-lg py-2 text-sm text-app-text-muted transition-colors hover:bg-app-surface-secondary hover:text-app-text md:flex ${
-          collapsed ? "justify-center" : "px-3"
-        }`}
-      >
-        {collapsed ? (
-          <Icon icon={PanelLeftOpen} className="shrink-0" />
-        ) : (
-          <>
-            <Icon icon={PanelLeftClose} className="shrink-0" />
-            Collapse
-          </>
-        )}
-      </button>
     </nav>
   );
 };

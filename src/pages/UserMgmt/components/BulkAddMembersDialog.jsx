@@ -19,6 +19,7 @@ import { useToast } from "../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useAddTeamMembersMutation, useGetTeamAddOptionsQuery } from "../../../redux/api/teamApi";
 import { useGetTeamPageQuery } from "../../../redux/api/usersApi";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 // no 0/O, 1/l/I: passwords are read out over the phone
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -142,10 +143,11 @@ const AccessPicker = ({ options, value, onChange, copyFrom = [] }) => (
                         ),
                       )
                     }
-                    className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium ${
                       on ? "border-primary! bg-primary text-white" : "border-app-border! text-app-text-muted hover:text-app-text"
                     }`}
                   >
+                    <ChoiceMark checked={on} type="checkbox" size="sm" />
                     {area.label}
                   </button>
                 );

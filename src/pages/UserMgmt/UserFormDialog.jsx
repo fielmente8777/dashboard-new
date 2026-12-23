@@ -24,6 +24,7 @@ import { plansPath } from "../../routes/paths";
 import { areasFromScope } from "../../utils/teamMembers";
 import { isGranted } from "./userAccess";
 import { roomFor, seatLine, USER_KINDS } from "./seatRules";
+import ChoiceMark from "../../components/ui/ChoiceMark";
 
 const EMPTY_FORM = { name: "", phone: "", email: "", password: "" };
 const PASSWORD_MIN = 8;
@@ -248,7 +249,10 @@ const UserFormDialog = ({ open, user, onClose, onSaved }) => {
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2 text-sm font-medium text-app-text">
-                      {option.label}
+                      <span className="flex items-center gap-2">
+                        <ChoiceMark checked={active} />
+                        {option.label}
+                      </span>
                       {seats.data && <span className="text-xs font-normal text-app-text-muted">{seatLine(seats.data, option.value)}</span>}
                     </span>
                     <span className="mt-0.5 block text-xs text-app-text-muted">{option.description}</span>
