@@ -12,6 +12,10 @@ export const templateSchema = z.object({
 
   language: z.string().min(1, "Language required"),
 
+  // kept through validation: without it every template went to Meta as UTILITY
+  // and every carousel was refused as "not Marketing"
+  category: z.enum(["UTILITY", "MARKETING", "AUTHENTICATION"]).default("UTILITY"),
+
   header: z.string().max(60).optional(),
   headerType: z.enum(["TEXT", "IMAGE", "VIDEO", "DOCUMENT", "NONE"]).optional(),
   headerImage: z.any().nullable().optional(),

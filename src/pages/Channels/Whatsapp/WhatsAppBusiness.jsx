@@ -11,7 +11,9 @@ import {
   ListTree,
   Settings,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { ReactFlowProvider } from "reactflow";
 import WhatsappBusinessSkelton from "../../../components/Skeltons/WhatsappBusinessSkelton";
 import { ErrorState } from "../../../components/ui/States";
@@ -24,6 +26,7 @@ import {
   getWhatsAppFlows,
   getWhatsAppMessageTemplates,
   getWhatsAppProfile,
+  syncWhatsAppProfileFromPage,
   updateWhatsAppProfile,
 } from "../../../redux/api/whatsappBusinessApi";
 import AccountCard from "./components/AccountCard";
@@ -43,6 +46,9 @@ import DisplayNameCard from "./components/DisplayNameCard";
 import WhatsappWidgetCard from "./components/WhatsappWidgetCard";
 import WhatsAppCreditsCard from "./components/WhatsAppCredits/WhatsAppCreditsCard";
 import WhatsappFlow from "./WhatsappFlow/WhatsappFlow";
+import { integrationPath } from "../../../routes/paths";
+import { isViewerSession } from "../../../utils/session";
+import { pageCanFillProfile } from "./components/profileFill";
 
 // The menu, in groups. `section` in the URL (?tab=WhatsApp&section=credits)
 // opens one directly.
@@ -101,6 +107,17 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
   const [templatesLoaded, setTemplatesLoaded] = useState(false);
   const [flows, setFlows] = useState({});
   const [profile, setProfile] = useState({});
+  // { code, message } when WhatsApp could not give the profile (disconnected number, Meta down)
+  const [profileProblem, setProfileProblem] = useState(null);
+  // the hotel's Facebook Page details on Meta, offered for the empty profile fields
+  const [facebookPage, setFacebookPage] = useState(null);
+  // the last automatic fill from the Facebook Page: { filled: [...], pageLink }
+  const [profileSync, setProfileSync] = useState(null);
+  // properties already synced on this visit (one try each; the server also allows one per 6 hours)
+  const syncTried = useRef(new Set());
+  const navigate = useNavigate();
+  const hotelProfile = useSelector((state) => state.userProfile.user?.Profile);
+  const selectedHid = useSelector((state) => state.userProfile.hid);
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   // what "Create template" opens: blank, a library or AI template, or one to edit
   // (aiCheck: set for an AI template, the numbers in it to check)
@@ -134,14 +151,46 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     }
   }, []);
 
+  // Auto-detect: when the hotel's Facebook Page has what the WhatsApp profile is missing
+  // (text or logo), copy it in. Only empty fields; Edit changes anything afterwards.
+  const autoSyncProfile = useCallback(
+    async (doc, page) => {
+      const hid = selectedHid;
+      if (!hid || !page || isViewerSession() || syncTried.current.has(hid)) return;
+      if (!pageCanFillProfile(doc, page)) return;
+      syncTried.current.add(hid);
+      try {
+        const response = await syncWhatsAppProfileFromPage();
+        const sync = response?.result?.sync;
+        if (response?.success && sync?.status === "synced") {
+          setProfile(response.result.doc || doc);
+          setProfileSync({ filled: sync.filled || [], pageLink: sync.pageLink });
+          showToast({ message: `Filled ${(sync.filled || []).join(", ")} from your Facebook Page` });
+        }
+      } catch {
+        // the card still offers "Use Facebook Page details"
+      }
+    },
+    [selectedHid, showToast],
+  );
+
   const fetchProfile = useCallback(async () => {
     try {
       const response = await getWhatsAppProfile();
-      if (response?.success) setProfile(response?.result?.doc || {});
+      if (response?.success) {
+        const doc = response?.result?.doc || {};
+        const page = response?.result?.facebookPage || null;
+        setProfile(doc);
+        setFacebookPage(page);
+        setProfileProblem(null);
+        autoSyncProfile(doc, page);
+      } else {
+        setProfileProblem({ code: response?.code, message: response?.responseMessage });
+      }
     } catch {
-      // the profile card stays empty
+      setProfileProblem({ code: "meta_unavailable", message: "Couldn't load the business profile." });
     }
-  }, []);
+  }, [autoSyncProfile]);
 
   useEffect(() => {
     if (!isConnected) return;
@@ -167,6 +216,7 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
     try {
       const formData = new FormData();
       if (data.about) formData.append("about", data.about);
+      if (data.description) formData.append("description", data.description);
       if (data.vertical) formData.append("vertical", data.vertical);
       if (data.email) formData.append("email", data.email);
       if (data.address) formData.append("address", data.address);
@@ -181,14 +231,19 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
       }
 
       const response = await updateWhatsAppProfile(formData);
-      if (!response?.success) throw new Error(response?.responseMessage);
+      if (!response?.success) {
+        if (response?.code === "disconnected") setProfileProblem({ code: response.code, message: response.responseMessage });
+        throw new Error(response?.responseMessage);
+      }
       showToast({ message: "Profile updated" });
       fetchProfile();
+      return true;
     } catch (error) {
       showToast({
         message: error?.message || "Could not update the profile.",
         type: "error",
       });
+      return false;
     } finally {
       setIsProfileSaving(false);
     }
@@ -279,8 +334,15 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
             </div>
             <WhatsAppProfileCard
               profile={profile}
+              problem={profileProblem}
+              hotelProfile={hotelProfile}
+              hid={selectedHid}
+              facebookPage={facebookPage}
+              sync={profileSync}
               loading={isProfileSaving}
               onSave={saveProfile}
+              onRetry={fetchProfile}
+              onReconnect={() => navigate(integrationPath("whatsapp"))}
             />
           </div>
         )}

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { useToast } from "../../context/ToastContext";
 import { useLocationSwitcher } from "../../hooks/useLocationSwitcher";
 import { useClientAccounts } from "./hooks/useClientAccounts";
+import HotelAvatar from "../ui/HotelAvatar";
 
 const formatAddress = (location) =>
   [location?.city, location?.state, location?.country]
@@ -39,9 +40,9 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const canAddLocation = authUser?.isAdmin && !isOwner;
   const title =
     currentLocation?.local || accountName || "Select location";
-  const initial = (currentLocation?.local || accountName || "?")
-    .charAt(0)
-    .toUpperCase();
+  // the property's logo (website footer logo), else its first letter
+  const avatarName = currentLocation?.local || accountName || "?";
+  const logoUrl = currentLocation?.logoUrl || null;
 
   const isActive = (client) => client?.active !== false;
   // Active / Inactive are real clients only; the team's own test dashboards have their own chip
@@ -90,9 +91,9 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
           onExpand();
           setIsOpen(true);
         }}
-        className="mx-auto flex size-10 items-center justify-center rounded-lg bg-ternary text-sm font-semibold text-white ring-1 ring-white/10 transition hover:brightness-110"
+        className="mx-auto flex size-10 items-center justify-center rounded-lg ring-1 ring-white/10 transition hover:brightness-110"
       >
-        {initial}
+        <HotelAvatar name={avatarName} logoUrl={logoUrl} className="size-10 rounded-lg text-sm" alt="" />
       </button>
     );
   }
@@ -105,9 +106,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
         onClick={() => setIsOpen((prev) => !prev)}
         className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-white/[0.06]"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-ternary text-sm font-semibold text-white">
-          {initial}
-        </span>
+        <HotelAvatar name={avatarName} logoUrl={logoUrl} className="size-9 rounded-md text-sm" alt="" />
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold capitalize leading-snug text-white">
