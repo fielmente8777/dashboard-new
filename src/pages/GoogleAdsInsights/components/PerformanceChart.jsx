@@ -19,6 +19,7 @@ import {
 } from "../../../components/Charts/chartTheme";
 import Card from "../../../components/ui/Card";
 import Segmented from "../../../components/ui/Segmented";
+import SelectMenu from "../../../components/ui/SelectMenu";
 import { addDays, parseISODate, toISODate } from "../../../utils/datePresets";
 import {
   formatCurrency,
@@ -81,12 +82,24 @@ const PerformanceChart = ({ series = [], previousSeries = [], range }) => {
       title="Performance over time"
       description="Daily, with the previous period as a dashed line"
       actions={
-        <Segmented
-          label="Metric"
-          options={METRICS}
-          value={metric}
-          onChange={setMetric}
-        />
+        <>
+          {/* 7 choices do not fit a phone: a dropdown there, buttons from md up */}
+          <SelectMenu
+            label="Metric"
+            options={METRICS}
+            value={metric}
+            onChange={setMetric}
+            searchable={false}
+            className="w-40 md:hidden!"
+          />
+          <Segmented
+            label="Metric"
+            options={METRICS}
+            value={metric}
+            onChange={setMetric}
+            className="hidden! md:inline-flex!"
+          />
+        </>
       }
     >
       <div className="h-72">

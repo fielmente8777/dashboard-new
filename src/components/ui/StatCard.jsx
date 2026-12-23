@@ -34,11 +34,13 @@ const StatCard = ({
         {value}
       </p>
       {growth !== undefined && (
-        <p className={`mt-2 flex items-center gap-1 text-sm font-medium ${className}`}>
-          <Icon icon={trendIcon} />
-          {Math.abs(growth || 0)}%
+        <p className={`mt-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm font-medium ${className}`}>
+          <span className="inline-flex items-center gap-1">
+            <Icon icon={trendIcon} />
+            {Math.abs(growth || 0)}%
+          </span>
           {caption && (
-            <span className="font-normal text-app-text-muted">{caption}</span>
+            <span className="whitespace-nowrap font-normal text-app-text-muted">{caption}</span>
           )}
         </p>
       )}
