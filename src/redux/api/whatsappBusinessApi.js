@@ -36,6 +36,13 @@ export const whatsappBusinessApi = baseApi
       extraOptions: NODE,
     }),
 
+    // hid -> { result: { sync: { status, filled?, pageLink? }, doc } }: fills the EMPTY
+    // profile fields and picture from the hotel's Facebook Page (never overwrites)
+    syncWhatsAppProfileFromPage: build.mutation({
+      query: (hid) => ({ url: "/api/v1/whatsapp/profile/sync", method: "POST", params: { hid } }),
+      extraOptions: NODE,
+    }),
+
     // { phoneNumberId, autoMessage?, notification?, ai? }
     updateAutoMessageConfig: build.mutation({
       query: (body) => ({
@@ -184,6 +191,7 @@ export const getWhatsappAccountDetails = () => request(e.getWhatsAppAccountDetai
 export const getWhatsAppProfile = () => request(e.getWhatsAppBusinessProfile, selectedHid());
 export const updateWhatsAppProfile = (form) =>
   request(e.updateWhatsAppBusinessProfile, { hid: selectedHid(), form });
+export const syncWhatsAppProfileFromPage = () => request(e.syncWhatsAppProfileFromPage, selectedHid());
 export const updateAutoMessageConfig = (body) => request(e.updateAutoMessageConfig, body);
 export const getWhatsAppMessageTemplates = () => request(e.getWhatsAppTemplatesRaw, selectedHid());
 export const createWhatsAppMessageTemplate = (form) =>

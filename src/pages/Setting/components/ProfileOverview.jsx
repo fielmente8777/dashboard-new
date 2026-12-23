@@ -1,19 +1,12 @@
 import { Building2, Hotel, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useSelector } from "react-redux";
 import Badge from "../../../components/ui/Badge";
+import HotelAvatar from "../../../components/ui/HotelAvatar";
 import Icon from "../../../components/ui/Icon";
 import { useTenant } from "../../../hooks/useTenant";
 import { whatsappBusinessApi } from "../../../redux/api/whatsappBusinessApi";
 import { selectCurrentLocation } from "../../../redux/slice/UserSlice";
 import CopyField from "./CopyField";
-
-const initials = (text) =>
-  String(text || "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join("");
 
 // "test on bording" -> "Test On Bording"
 const titleCase = (text) =>
@@ -82,9 +75,12 @@ const ProfileOverview = ({ profile, authUser }) => {
       <div className="h-20 bg-linear-to-r from-blue-600/20 via-purple-500/10 to-orange-400/15 sm:h-24" />
 
       <div className="relative px-4 pb-5 sm:px-6">
-        <span className="absolute -top-8 left-4 flex size-16 items-center justify-center rounded-2xl bg-linear-to-br from-orange-400 to-orange-600 text-xl font-semibold text-white shadow-sm ring-4 ring-app-surface sm:left-6">
-          {initials(authUser?.userName || profile.hotelName)}
-        </span>
+        <HotelAvatar
+          name={authUser?.userName || profile.hotelName}
+          logoUrl={location?.logoUrl}
+          className="absolute -top-8 left-4 size-16 rounded-2xl text-xl font-semibold shadow-sm ring-4 ring-app-surface sm:left-6"
+          letterClassName="bg-linear-to-br from-orange-400 to-orange-600 text-white"
+        />
 
         <div className="flex flex-wrap items-start justify-between gap-3 pt-11">
           <div className="min-w-0">

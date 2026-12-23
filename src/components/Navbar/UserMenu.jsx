@@ -13,7 +13,8 @@ import { useColorMode } from "../../hooks/useColorMode";
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
-import { setHid } from "../../redux/slice/UserSlice";
+import { selectCurrentLocation, setHid } from "../../redux/slice/UserSlice";
+import HotelAvatar from "../ui/HotelAvatar";
 import { PAGES, ROUTES, dashboardPath } from "../../routes/paths";
 import { clearSession } from "../../utils/session";
 import { endAppSession } from "../../utils/appAuth";
@@ -37,7 +38,8 @@ const UserMenu = () => {
   const { isDarkMode, toggleColorMode } = useColorMode();
 
   const name = authUser?.userName || hotel?.Profile?.hotelName || "";
-  const initial = name.charAt(0).toUpperCase();
+  // the hotel's logo (selected property's website logo), else the first letter
+  const logoUrl = useSelector(selectCurrentLocation)?.logoUrl || null;
   const viewOnly = isViewerSession();
   const role = viewOnly
     ? "View only"
@@ -84,9 +86,9 @@ const UserMenu = () => {
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         title="Account"
-        className={`flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white ring-2 transition hover:brightness-125 dark:bg-white/10 ${isOpen ? "ring-ternary/60" : "ring-transparent"}`}
+        className={`flex size-9 items-center justify-center rounded-full ring-2 transition hover:brightness-110 ${isOpen ? "ring-ternary/60" : "ring-transparent"}`}
       >
-        {initial}
+        <HotelAvatar name={name} logoUrl={logoUrl} className="size-9 rounded-full text-sm" letterClassName="bg-primary text-white dark:bg-white/10" alt="" />
       </button>
 
       {isOpen && (
@@ -95,9 +97,7 @@ const UserMenu = () => {
           className="anim-menu fixed right-3 top-17 z-[9970] w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-app-border! bg-app-surface p-1.5 text-app-text shadow-xl sm:right-5"
         >
           <div className="flex items-center gap-3 px-3 py-2.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
-              {initial}
-            </span>
+            <HotelAvatar name={name} logoUrl={logoUrl} className="size-10 rounded-full text-sm" letterClassName="bg-primary text-white" alt="" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold capitalize">
                 {name}

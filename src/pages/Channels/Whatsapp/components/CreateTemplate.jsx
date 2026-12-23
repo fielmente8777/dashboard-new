@@ -135,8 +135,10 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
     setAiNote(checkNumbers || []);
   };
 
-  const onSubmit = async (data) => {
-    const carousel = data.templateType === "CAROUSEL";
+  const onSubmit = async (form) => {
+    const carousel = form.templateType === "CAROUSEL";
+    // a carousel is always Marketing (Meta allows nothing else)
+    const data = { ...form, category: carousel ? "MARKETING" : form.category || getValues("category") || "UTILITY" };
     const headerFile = data.headerType === "VIDEO" ? data.headerVideo : data.headerImage;
     const problem =
       (carousel
@@ -158,7 +160,7 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
       const formData = new FormData();
       formData.append("name", data.name);
       formData.append("language", data.language);
-      formData.append("category", data.category || "UTILITY");
+      formData.append("category", data.category);
       formData.append("templateType", carousel ? "CAROUSEL" : "STANDARD");
       formData.append("body", data.body);
       formData.append("bodyVariables", JSON.stringify(data.bodyVariables || []));

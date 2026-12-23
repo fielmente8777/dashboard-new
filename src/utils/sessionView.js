@@ -23,7 +23,7 @@ const toProfile = (view) => {
     hotels: Object.fromEntries(
       (view.properties ?? []).map((p) => [
         p.hid,
-        { local: p.name, city: p.city, state: p.state, country: p.country, pinCode: p.pinCode },
+        { local: p.name, city: p.city, state: p.state, country: p.country, pinCode: p.pinCode, logoUrl: p.logoUrl ?? null },
       ]),
     ),
   };
