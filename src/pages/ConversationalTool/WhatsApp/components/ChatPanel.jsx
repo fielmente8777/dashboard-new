@@ -36,6 +36,7 @@ import AssignPrompt from "./AssignPrompt";
 import ChatHeader from "./ChatHeader";
 import Composer from "./Composer";
 import MessageList from "./MessageList";
+import { TemplateLookupContext, useTemplateLookup } from "./templateLookup";
 import WindowClosingBar from "./WindowClosingBar";
 
 const NO_MESSAGES = [];
@@ -77,6 +78,7 @@ const ChatPanel = ({
   });
   const account = useGetWhatsAppAccountQuery(hid);
   const templates = useGetWhatsAppTemplatesQuery(hid);
+  const templateLookup = useTemplateLookup(templates.data);
   const flows = useGetWhatsAppFlowsQuery(hid);
   const quickReplies = useGetQuickRepliesQuery(hid);
   const users = useGetTeamUsersQuery();
@@ -357,15 +359,18 @@ const ChatPanel = ({
           />
         </div>
       ) : (
-        <MessageList
-          conversation={conversation}
-          messages={messageList}
-          loading={messages.isLoading}
-          ndid={ndid}
-          selectedKeys={selectedKeys}
-          onToggleSelect={handleToggleSelect}
-          onResend={handleResend}
-        />
+        // sent templates show their footer, buttons and cards from the approved template
+        <TemplateLookupContext.Provider value={templateLookup}>
+          <MessageList
+            conversation={conversation}
+            messages={messageList}
+            loading={messages.isLoading}
+            ndid={ndid}
+            selectedKeys={selectedKeys}
+            onToggleSelect={handleToggleSelect}
+            onResend={handleResend}
+          />
+        </TemplateLookupContext.Provider>
       )}
 
       <WindowClosingBar conversation={conversation} />

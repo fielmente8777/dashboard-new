@@ -25,6 +25,7 @@ import { getSendFailure } from "../sendFailure";
 import AudioMessage from "./AudioMessage";
 import InteractiveMessage from "./InteractiveMesssage";
 import LocationCard from "./LocationCard";
+import { TemplateBody, TemplateExtras, TemplateLabel } from "./TemplateMessage";
 import VideoMessage from "./VideoMessage";
 
 // longer texts are cut, with a "Read more"
@@ -114,51 +115,14 @@ const DocumentCard = ({ media, url }) => {
   );
 };
 
-// The header of a template message: an image, video, document or a line of text.
-const TemplateHeader = ({ message, ndid, onImageClick }) => {
-  const header = message.template.template.components?.find(
-    (component) => component.type?.toLowerCase() === "header",
-  );
-  const param = header?.parameters?.[0];
-  if (!param) return null;
-
-  const url = message.media?.url || getMediaUrl(param[param.type], ndid);
-
-  if (param.type === "image") {
-    return (
-      <img
-        src={url}
-        alt=""
-        onClick={() => onImageClick(url)}
-        className="mb-2 h-44 w-full cursor-zoom-in rounded-lg object-cover"
-      />
-    );
-  }
-  if (param.type === "video") {
-    return <video controls src={url} className="mb-2 h-44 w-full rounded-lg" />;
-  }
-  if (param.type === "document") {
-    return (
-      <div className="mb-2">
-        <DocumentCard media={param.document} url={url} />
-      </div>
-    );
-  }
-  if (param.type === "text") {
-    return (
-      <p className="mb-1 text-sm font-semibold text-app-text">{param.text}</p>
-    );
-  }
-  return null;
-};
-
 // "📍 My location\nhttps://maps.google.com/?q=28.6,78.5" -> map card;
 // any other text stays text (extra words are shown above the card)
 const TextOrLocation = ({ text }) => {
   const location = findLocationInText(text);
   if (!location) return <TextBody text={text} />;
 
-  const isShortLabel = location.label.length <= 60 && !location.label.includes("\n");
+  const isShortLabel =
+    location.label.length <= 60 && !location.label.includes("\n");
 
   return (
     <>
@@ -190,19 +154,12 @@ const MessageContent = ({ message, ndid, onImageClick }) => {
 
       {type === "template" && message.template?.template?.name && (
         <>
-          <TemplateHeader
+          <TemplateLabel message={message} />
+          <TemplateBody
             message={message}
             ndid={ndid}
             onImageClick={onImageClick}
           />
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-amber-600 dark:text-amber-400">
-            Template · {message.template.template.name}
-          </p>
-          {message.body ? (
-            <TextBody text={message.body} />
-          ) : (
-            <p className="text-xs text-app-text-faint">No text defined</p>
-          )}
         </>
       )}
 
@@ -266,6 +223,9 @@ const MessageBubble = ({
   onImageClick,
 }) => {
   const mine = isOutgoing(message);
+  const isTemplate =
+    message.messageType === "template" &&
+    Boolean(message.template?.template?.name);
   const status = STATUS_ICONS[message.status];
   const toggleSelect = () => onToggleSelect(message);
   const actions = useMessageActions({ disabled: selecting });
@@ -291,46 +251,64 @@ const MessageBubble = ({
       <div
         className={`flex min-w-0 flex-1 ${mine ? "justify-end" : "justify-start"}`}
       >
+        {/* the bubble, and under it a template's buttons and cards, as in WhatsApp */}
         <div
-          {...actions.bindBubble}
-          className={`group relative min-w-24 max-w-[85%] rounded-2xl border px-3 pb-1.5 pt-2.5 shadow-sm transition-[filter,transform] [-webkit-touch-callout:none] pointer-coarse:select-none sm:max-w-md ${
-            actions.mode === "sheet" ? "scale-[0.98] brightness-95" : ""
-          } ${
-            mine
-              ? "rounded-br-md border-emerald-200! bg-emerald-50 dark:border-emerald-800! dark:bg-[#0f3d2e]"
-              : "rounded-bl-md border-app-border! bg-app-surface dark:border-white/10! dark:bg-[#1f2633]"
-          } ${message.status === "failed" ? "border-red-500/50!" : ""}`}
+          className={`flex min-w-0 max-w-[85%] flex-col sm:max-w-md ${mine ? "items-end" : "items-start"} ${isTemplate ? "w-[85%] sm:w-md" : ""}`}
         >
-          <MessageContent
-            message={message}
-            ndid={ndid}
-            onImageClick={onImageClick}
-          />
+          <div
+            {...actions.bindBubble}
+            className={`group relative min-w-24 max-w-full rounded-lg px-2 pb-1 pt-1.5 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] transition-[filter,transform] [-webkit-touch-callout:none] pointer-coarse:select-none ${
+              isTemplate ? "w-full" : ""
+            } ${actions.mode === "sheet" ? "scale-[0.98] brightness-95" : ""} ${
+              mine
+                ? "rounded-tr-none bg-[#d9fdd3] dark:bg-[#005c4b]"
+                : "rounded-tl-none bg-white dark:bg-[#202c33]"
+            } ${message.status === "failed" ? "ring-1 ring-red-400/60" : ""}`}
+          >
+            <MessageContent
+              message={message}
+              ndid={ndid}
+              onImageClick={onImageClick}
+            />
 
-          <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-app-text-muted">
-            {message.reaction?.emoji && (
-              <span className="mr-auto text-sm">{message.reaction.emoji}</span>
+            <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-app-text-muted">
+              {message.reaction?.emoji && (
+                <span className="mr-auto text-sm">
+                  {message.reaction.emoji}
+                </span>
+              )}
+              {formatTime(message.createdAt)}
+              {mine && status && (
+                <span title={status.label} className={status.className}>
+                  <Icon icon={status.icon} size="sm" />
+                </span>
+              )}
+            </div>
+
+            {message.status === "failed" && (
+              <SendFailure message={message} onResend={onResend} />
             )}
-            {formatTime(message.createdAt)}
-            {mine && status && (
-              <span title={status.label} className={status.className}>
-                <Icon icon={status.icon} size="sm" />
-              </span>
+
+            {!selecting && (
+              <MessageActions
+                {...actions}
+                items={[
+                  COPYABLE_TYPES.includes(message.messageType) &&
+                    message.body && {
+                      label: "Copy",
+                      onClick: () =>
+                        navigator.clipboard?.writeText(message.body),
+                    },
+                  { label: "Delete", danger: true, onClick: toggleSelect },
+                ]}
+              />
             )}
           </div>
-
-          {message.status === "failed" && <SendFailure message={message} onResend={onResend} />}
-
-          {!selecting && (
-            <MessageActions
-              {...actions}
-              items={[
-                COPYABLE_TYPES.includes(message.messageType) && message.body && {
-                  label: "Copy",
-                  onClick: () => navigator.clipboard?.writeText(message.body),
-                },
-                { label: "Delete", danger: true, onClick: toggleSelect },
-              ]}
+          {isTemplate && (
+            <TemplateExtras
+              message={message}
+              ndid={ndid}
+              onImageClick={onImageClick}
             />
           )}
         </div>

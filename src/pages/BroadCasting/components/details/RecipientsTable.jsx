@@ -9,6 +9,7 @@ import Icon from "../../../../components/ui/Icon";
 import Tabs from "../../../../components/ui/Tabs";
 import { timeAgo } from "../../../../utils/formateDate";
 import { formatNumber, recipientStatus } from "../../broadcastUtils";
+import { recipientFailure } from "../../recipientFailure";
 
 const when = (date) => (date ? timeAgo(date) : "—");
 
@@ -67,19 +68,21 @@ const getColumns = ({ onResend, resendingId }) => [
   {
     key: "error",
     header: "Failure",
-    render: (row) =>
-      row.status === "failed" ? (
+    render: (row) => {
+      if (row.status !== "failed") return <span className="text-app-text-faint">—</span>;
+      const failure = recipientFailure(row);
+      return (
         <div className="max-w-xs text-xs">
           <p className="text-red-500">{when(row.failedAt)}</p>
-          {row.error && (
-            <p className="line-clamp-2 text-app-text-muted" title={row.error}>
-              {row.error}
-            </p>
+          <p className="line-clamp-2 text-app-text" title={row.error || failure.reason}>
+            {failure.reason}
+          </p>
+          {failure.next && (
+            <p className={failure.final ? "text-app-text-faint" : "text-blue-600 dark:text-blue-400"}>{failure.next}</p>
           )}
         </div>
-      ) : (
-        <span className="text-app-text-faint">—</span>
-      ),
+      );
+    },
   },
   ...(onResend
     ? [
@@ -87,7 +90,8 @@ const getColumns = ({ onResend, resendingId }) => [
           key: "resend",
           header: "",
           render: (row) =>
-            row.status === "failed" && (
+            // a genuine failure (no WhatsApp, opted out, blocked) is never sent again
+            row.status === "failed" && !recipientFailure(row).final && (
               <Button
                 variant="secondary"
                 size="sm"
