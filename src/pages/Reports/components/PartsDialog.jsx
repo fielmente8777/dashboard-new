@@ -5,17 +5,21 @@ import Dialog from "../../../components/ui/Dialog";
 import Icon from "../../../components/ui/Icon";
 import { useToast } from "../../../context/ToastContext";
 import { downloadDashboardReportPdf, partLabel } from "../../../redux/api/reportsApi";
+import { Field } from "../../../components/ui/Field";
+import { LanguageSelect } from "../../../components/reports/ReportOptions";
 
 // Download a saved report as one PDF, or each part as its own report (Leads report, Google
 // Ads report …). Drawing a PDF needs no new data: it is made from the saved report.
 const PartsDialog = ({ report, onClose }) => {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(null); // "all" | part key
+  const [language, setLanguage] = useState(null); // null = the report's own
+  const lang = language || report?.language || "en";
 
   const download = async (parts, key) => {
     setBusy(key);
     try {
-      await downloadDashboardReportPdf(report._id, parts);
+      await downloadDashboardReportPdf(report._id, parts, lang);
     } catch (error) {
       showToast({ message: error.message || "Could not download the report.", type: "error" });
     } finally {
@@ -37,7 +41,10 @@ const PartsDialog = ({ report, onClose }) => {
       }
     >
       {report && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          <Field as="div" label="Language" hint={lang === (report.language || "en") ? "The report's own language." : "Translated by AI the first time (uses AI credits); later downloads are instant."}>
+            <LanguageSelect value={lang} onChange={setLanguage} className="w-full" disabled={Boolean(busy)} />
+          </Field>
           <Button icon={Download} className="w-full" loading={busy === "all"} disabled={Boolean(busy)} onClick={() => download(null, "all")}>
             The whole report (one PDF)
           </Button>
