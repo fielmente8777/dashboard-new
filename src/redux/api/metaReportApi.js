@@ -1,5 +1,5 @@
 import { API_URLS } from "../../config/env";
-import { getToken } from "../../utils/session";
+import { authFetch } from "../../utils/appAuth";
 import { baseApi } from "./baseApi";
 
 // Meta reports: the PDF report of a property's Facebook + Instagram ads and content, made on
@@ -133,9 +133,7 @@ export const {
 
 // The report's PDF, saved to the browser's downloads.
 export async function downloadMetaReportPdf(id) {
-  const response = await fetch(`${API_URLS[SERVICE]}${BASE}/reports/${id}/pdf`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
+  const response = await authFetch(`${API_URLS[SERVICE]}${BASE}/reports/${id}/pdf`);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     // gian answers errors as { responseMessage }

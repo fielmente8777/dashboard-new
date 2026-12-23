@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useConfirm } from "../../../context/ConfirmContext";
 import { useApiAction } from "../../../hooks/useApiAction";
 import {
-  useCreateHotelMutation,
   useDeleteHotelMutation,
   useUpdateHotelMutation,
 } from "../../../redux/api/profileApi";
@@ -12,45 +11,29 @@ export const EMPTY_HOTEL = { local: "", city: "", state: "", country: "", pinCod
 const clean = (form) =>
   Object.fromEntries(Object.entries(form).map(([key, value]) => [key, String(value ?? "").trim()]));
 
-// gian expects the client to pick the new hotel's id. Follow the account's
-// existing ids: the next number when they are numeric, otherwise a timestamp.
-const nextHotelId = (hotels) => {
-  const ids = Object.keys(hotels);
-  if (ids.length && ids.every((id) => /^\d+$/.test(id))) {
-    return String(Math.max(...ids.map(Number)) + 1);
-  }
-  return String(Date.now());
-};
-
-// Add / edit / delete hotel locations. `editor` is null when the dialog is
-// closed, { hotelId: null } when adding, { hotelId } when editing.
+// Edit / delete hotel locations (AddLocationForm adds them). `editor` is null
+// when the edit dialog is closed.
 const useHotelManager = (hotels, onHotelsChange) => {
   const run = useApiAction();
   const { confirm } = useConfirm();
-  const [createHotel, createState] = useCreateHotelMutation();
   const [updateHotel, updateState] = useUpdateHotelMutation();
   const [deleteHotel] = useDeleteHotelMutation();
 
   const [editor, setEditor] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
-  const openAdd = () => setEditor({ hotelId: null, form: EMPTY_HOTEL });
   const openEdit = (hotelId) =>
     setEditor({ hotelId, form: { ...EMPTY_HOTEL, ...hotels[hotelId] } });
   const close = () => setEditor(null);
 
   const save = async (form) => {
     const body = clean(form);
-    const adding = editor.hotelId === null;
-    const hotelId = adding ? nextHotelId(hotels) : editor.hotelId;
+    const { hotelId } = editor;
 
-    const response = await run(
-      adding ? createHotel({ hotelId, ...body }) : updateHotel({ hotelId, ...body }),
-      {
-        success: adding ? "Location added" : "Location updated",
-        error: adding ? "Could not add the location." : "Could not update the location.",
-      },
-    );
+    const response = await run(updateHotel({ hotelId, ...body }), {
+      success: "Location updated",
+      error: "Could not update the location.",
+    });
     if (!response) return;
 
     onHotelsChange(
@@ -85,9 +68,8 @@ const useHotelManager = (hotels, onHotelsChange) => {
 
   return {
     editor,
-    saving: createState.isLoading || updateState.isLoading,
+    saving: updateState.isLoading,
     deletingId,
-    openAdd,
     openEdit,
     close,
     save,

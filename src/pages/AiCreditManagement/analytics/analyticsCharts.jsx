@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatCredits, formatPrice, formatTokens, providerLabel } from "../../../components/AiCredits/aiCredits";
+import { formatCredits, formatPrice, formatTokens, providerLabel, formatCount } from "../../../components/AiCredits/aiCredits";
 import { CHART_COLORS, CHART_OTHER, axisProps, formatCompact, formatDayLabel, gridProps, tooltipProps } from "../../../components/Charts/chartTheme";
 
 // Charts of the admin API usage analytics. Colours follow the entity, never
@@ -65,7 +65,7 @@ export const RequestsByProviderChart = ({ rows }) => (
         {...tooltipProps}
         labelFormatter={providerTick}
         formatter={(value, _name, item) => [
-          `${formatCredits(value)} requests (${formatCredits(item.payload.failed)} failed)`,
+          `${formatCount(value)} requests (${formatCount(item.payload.failed)} failed)`,
           "API calls",
         ]}
       />
@@ -142,7 +142,7 @@ export const ModelUsageChart = ({ rows }) => {
           <Tooltip
             {...tooltipProps}
             formatter={(value, _name, item) => [
-              `${formatCredits(value)} requests · ${formatTokens(item.payload.totalTokens)} tokens`,
+              `${formatCount(value)} requests · ${formatTokens(item.payload.totalTokens)} tokens`,
               `${providerLabel(item.payload.provider)} · ${item.payload.kind}`,
             ]}
           />
@@ -165,7 +165,7 @@ export const CreditsByProviderChart = ({ rows }) => (
       <CartesianGrid {...gridProps} />
       <XAxis dataKey="provider" tickFormatter={providerTick} {...axisProps} />
       <YAxis {...axisProps} width={48} tickFormatter={formatCompact} allowDecimals={false} />
-      <Tooltip {...tooltipProps} labelFormatter={providerTick} formatter={(value) => [`${formatCredits(value)} credits`, "Charged to clients"]} />
+      <Tooltip {...tooltipProps} labelFormatter={providerTick} formatter={(value) => [`${formatCredits(value)}`, "Charged to clients"]} />
       <Bar dataKey="credits" {...BAR}>
         {rows.map((r) => (
           <Cell key={r.provider} fill={providerColor(r.provider)} />
@@ -182,7 +182,7 @@ export const SuccessFailureChart = ({ rows }) => (
       <CartesianGrid {...gridProps} />
       <XAxis dataKey="provider" tickFormatter={providerTick} {...axisProps} />
       <YAxis {...axisProps} width={48} tickFormatter={formatCompact} allowDecimals={false} />
-      <Tooltip {...tooltipProps} labelFormatter={providerTick} formatter={(value, name) => [`${formatCredits(value)} calls`, name]} />
+      <Tooltip {...tooltipProps} labelFormatter={providerTick} formatter={(value, name) => [`${formatCount(value)} calls`, name]} />
       <Legend {...legendProps} />
       <Bar dataKey="success" name="Successful" stackId="s" fill={SUCCESS_COLOR} maxBarSize={40} stroke="var(--app-surface)" strokeWidth={2} />
       <Bar dataKey="failed" name="Failed" stackId="s" fill={FAILED_COLOR} {...BAR} stroke="var(--app-surface)" strokeWidth={2} />

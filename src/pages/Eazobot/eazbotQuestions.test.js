@@ -64,3 +64,29 @@ test("each date choice has its own question", () => {
     "When would you like to check in and check out?",
   );
 });
+
+test("our own account's bot asks for a service, not dates or guests", () => {
+  assert.equal(QuestionPresets.kindOf(undefined, "fielmente"), "company");
+  assert.equal(QuestionPresets.kindOf("hotel", "sampleresort"), "stay");
+  const flow = QuestionPresets.defaults("company");
+  assert.deepEqual(flow.map((q) => q.key), ["name", "phone", "email", "services"]);
+  assert.ok(flow.at(-1).options.length > 1);
+});
+
+test("our own bot started from the hotel questions: guests becomes services", () => {
+  const flow = QuestionPresets.defaults("stay").map((q) =>
+    q.key === "number of guest" ? { ...q, question: "Which service do you need?", options: [] } : q,
+  );
+  const fitted = QuestionPresets.fit(flow, "company");
+  assert.equal(fitted.at(-1).key, "services");
+  assert.equal(fitted.at(-1).question, "Which service do you need?");
+  assert.ok(fitted.at(-1).options.length > 1);
+  assert.equal(QuestionPresets.fit(fitted, "company"), fitted);
+});
+
+test("what is saved follows the option's text until it gets its own", () => {
+  const typed = QuestionPresets.editOption({ label: "", value: "" }, { label: "Hotel CRM" });
+  assert.deepEqual(typed, { label: "Hotel CRM", value: "Hotel CRM" });
+  const own = QuestionPresets.editOption(typed, { value: "crm" });
+  assert.deepEqual(QuestionPresets.editOption(own, { label: "CRM" }), { label: "CRM", value: "crm" });
+});

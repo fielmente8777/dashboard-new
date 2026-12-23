@@ -23,6 +23,8 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     useLocationSwitcher();
   const {
     isOwner,
+    problem,
+    retry,
     clients,
     isCurrentClient,
     switchingTo,
@@ -117,6 +119,20 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
       {isOpen && (
         <div className="space-y-1 px-2 pb-2">
           <div className="-mx-2 mb-2 h-px bg-white/10" />
+
+          {problem === "signin" && (
+            <p className="mb-1 rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed text-white/75">
+              To see client accounts, sign out and sign in again.
+            </p>
+          )}
+          {problem === "failed" && (
+            <div className="mb-1 rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed text-white/75">
+              Client accounts didn&apos;t load.{" "}
+              <button type="button" onClick={retry} className="font-semibold text-white underline">
+                Try again
+              </button>
+            </div>
+          )}
 
           {isOwner && (
             <div className="relative mb-1">

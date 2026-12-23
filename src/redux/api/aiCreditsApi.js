@@ -20,7 +20,7 @@ const clean = (params = {}) =>
 
 // AI credit wallet (gian: /api/v1/ai-credits).
 export const aiCreditsApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ["AiWallet", "AiAdmin"] })
+  .enhanceEndpoints({ addTagTypes: ["AiWallet", "AiAdmin", "BillingAccount"] })
   .injectEndpoints({
     endpoints: (build) => ({
       /* ------------------------------ tenant ------------------------------ */
@@ -75,8 +75,10 @@ export const aiCreditsApi = baseApi
         extraOptions: NODE,
       }),
 
-      // { items: [{ chatId, name, contact, credits, totalTokens, requests, lastUsedAt }], pagination }
-      // params: { group, from, to, page, limit }. The chats of one app that used credits.
+      // Credits per lead: { items: [{ chatId, app, name, contact, credits, totalTokens, requests, failed,
+      // lastUsedAt, lead: { id, hid, name, stage, source } | null }], totals: { credits, requests, failed },
+      // pagination }. `requests` counts failed replies too. params: { group, search, from, to, page, limit };
+      // without a group: every chat app together. A chatId of null is replies from before chats were saved.
       getAiUsageChats: build.query({
         query: (params) => ({ url: `${BASE}/usage/chats`, params: clean(params) }),
         transformResponse: result,
@@ -84,19 +86,73 @@ export const aiCreditsApi = baseApi
         extraOptions: NODE,
       }),
 
-      // packageId -> { orderId, amount (paise), currency, keyId, credits, packageName }
-      createAiRecharge: build.mutation({
-        query: (packageId) => ({ url: `${BASE}/recharge`, method: "POST", body: { packageId } }),
+      // Uses over time. { interval, totals: { uses, failed, chats, credits, totalTokens,
+      // avgCreditsPerUse, maxCreditsPerUse, historyUses }, buckets: [{ bucket, uses, failed, chats,
+      // credits, totalTokens, historyUses, byApp: { whatsapp: ₹, ... } }] }
+      // params: { interval: day|week|month, from, to, group, service, chatId }
+      getAiUsageActivity: build.query({
+        query: (params) => ({ url: `${BASE}/usage/activity`, params: clean(params) }),
         transformResponse: result,
+        providesTags: ["AiWallet"],
         extraOptions: NODE,
       }),
 
-      // Razorpay checkout response -> { credited, pending, alreadyProcessed, credits }
-      verifyAiRecharge: build.mutation({
-        query: (body) => ({ url: `${BASE}/recharge/verify`, method: "POST", body }),
+      // Each AI use (a reply, a draft, ...), newest first. { items: [{ requestId, at, service, app,
+      // credits, totalTokens, calls, models, status, error, units, history, chatId, chatName,
+      // chatContact }], pagination }. params: { from, to, group, service, chatId, status, page, limit }
+      getAiUses: build.query({
+        query: (params) => ({ url: `${BASE}/usage/uses`, params: clean(params) }),
         transformResponse: result,
-        invalidatesTags: ["AiWallet"],
+        providesTags: ["AiWallet"],
         extraOptions: NODE,
+      }),
+
+      // Recharges are paid like plans, through gian-new's billing (Razorpay, GST invoice, receipt).
+      // { packages: [{ id, name, credits, popular, currency, price, gst, total, totalPaise }],
+      //   gstPercent, canPay, paymentsReady }; price/gst/total in rupees, GST added to the package price.
+      getAiCreditShop: build.query({
+        query: () => "/api/v1/billing/ai-credits",
+        transformResponse: (response) => {
+          const shop = response?.data ?? {};
+          return {
+            ...shop,
+            packages: (shop.packages ?? []).map((p) => ({
+              id: p.id,
+              name: p.name,
+              credits: p.credits, // ₹ added to the credit balance
+              tokens: p.tokens ?? 0, // the same shown as tokens (display only)
+              replies: p.replies ?? 0, // about this many WhatsApp AI replies
+              popular: p.popular,
+              currency: p.currency,
+              price: p.pricePaise / 100,
+              gst: p.gstPaise / 100,
+              total: p.totalPaise / 100,
+              totalPaise: p.totalPaise,
+            })),
+          };
+        },
+        providesTags: ["AiWallet"],
+        extraOptions: { service: "app" },
+      }),
+
+      // pack -> { orderId, amountPaise, currency, keyId, description, prefill, purchase }
+      createAiRecharge: build.mutation({
+        query: (pack) => ({
+          url: "/api/v1/billing/ai-credits/checkout",
+          method: "POST",
+          body: { packageId: pack.id, expectedTotalPaise: pack.totalPaise },
+        }),
+        transformResponse: (response) => response?.data,
+        extraOptions: { service: "app" },
+      }),
+
+      // Razorpay checkout's handler result -> { credited, credits, balance }
+      verifyAiRecharge: build.mutation({
+        query: (body) => ({ url: "/api/v1/billing/ai-credits/confirm", method: "POST", body }),
+        transformResponse: (response) => response?.data,
+        // the payment also shows on the plans page's payment list
+        invalidatesTags: ["AiWallet", "BillingAccount"],
+        extraOptions: { service: "app" },
       }),
 
       /* ------------------------------ admin ------------------------------ */
@@ -229,6 +285,9 @@ export const {
   useGetAiUsageQuery,
   useGetAiUsageBreakdownQuery,
   useGetAiUsageChatsQuery,
+  useGetAiUsageActivityQuery,
+  useGetAiUsesQuery,
+  useGetAiCreditShopQuery,
   useCreateAiRechargeMutation,
   useVerifyAiRechargeMutation,
   useGetAdminAiOverviewQuery,

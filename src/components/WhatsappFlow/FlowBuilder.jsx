@@ -11,6 +11,7 @@ import "reactflow/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
 
 import { NEW_BASE_URL } from "../../data/constant";
+import { authFetch } from "../../utils/appAuth";
 import { getWhatsAppFlows } from "../../redux/api/whatsappBusinessApi";
 import { MousePointerClick, Rocket, X } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
@@ -298,13 +299,10 @@ export default function FlowBuilder() {
     });
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${NEW_BASE_URL}/api/v1/whatsapp/flow?hid=${localStorage.getItem("hid")}`,
         {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
           body: formData,
         },
       );

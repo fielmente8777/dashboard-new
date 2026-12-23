@@ -7,6 +7,7 @@ import Usermanagement from "../UserMgmt/Usermanagement";
 import Wallet from "../Wallet/Wallet";
 import Notification from "./Notification/Notification";
 import DeveloperApi from "./DeveloperApi/DeveloperApi";
+import AiKeys from "./AiKeys/AiKeys";
 import { useSearchParams } from "react-router-dom";
 import Subscription from "../Wallet/Subscription";
 import { useSelector } from "react-redux";
@@ -37,6 +38,8 @@ const Settings = () => {
     },
     { key: "Notification", label: "Notification", component: <Notification /> },
     { key: "Developer API", label: "Developer API", component: <DeveloperApi /> },
+    // the client's own OpenAI / Claude key instead of Eazotel AI credits
+    { key: "AI keys", label: "AI keys", component: <AiKeys /> },
     // { key: "EazWallet", label: "EazWallet", component: <Wallet /> },
     { key: "Subscription", label: "Subscription", component: <Subscription /> },
   ];

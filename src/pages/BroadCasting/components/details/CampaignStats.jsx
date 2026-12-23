@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCheck, Eye, Send, Users } from "lucide-react";
+import { AlertTriangle, CheckCheck, Eye, Link2, MessageSquareReply, MousePointerClick, Send, Users } from "lucide-react";
 import Card from "../../../../components/ui/Card";
 import StatCard from "../../../../components/ui/StatCard";
 import {
@@ -15,7 +15,11 @@ const CampaignStats = ({ campaign }) => {
     deliveredCount: delivered = 0,
     readCount: read = 0,
     failedCount: failed = 0,
+    repliedCount: replied = 0,
+    tappedCount: tapped = 0,
+    clickedCount: clicked = 0,
   } = campaign;
+  const tracked = Boolean(campaign.linkUrl);
 
   // delivered includes read, sent includes delivered: split them apart
   const segments = [
@@ -47,6 +51,39 @@ const CampaignStats = ({ campaign }) => {
           icon={AlertTriangle}
         />
       </div>
+
+      {/* what people did after reading it: each person counted once */}
+      <Card
+        title="Responses"
+        description="Each person is counted once. Replies are matched for 72 hours after the message."
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatCard
+            label="Replied"
+            value={`${formatNumber(replied)} · ${percent(replied, delivered)}%`}
+            icon={MessageSquareReply}
+          />
+          <StatCard
+            label="Tapped a quick reply"
+            value={`${formatNumber(tapped)} · ${percent(tapped, delivered)}%`}
+            icon={MousePointerClick}
+          />
+          <StatCard
+            label="Opened the link"
+            value={tracked ? `${formatNumber(clicked)} · ${percent(clicked, delivered)}%` : "Not tracked"}
+            icon={Link2}
+          />
+        </div>
+        {tracked ? (
+          <p className="mt-3 truncate text-xs text-app-text-muted" title={campaign.linkUrl}>
+            The button opened {campaign.linkUrl}
+          </p>
+        ) : (
+          <p className="mt-3 text-xs text-app-text-muted">
+            To see who opens your link, give the template a "Website, tracked" button (WhatsApp settings → Templates).
+          </p>
+        )}
+      </Card>
 
       <Card title="Delivery" description={`${formatNumber(total)} recipients`}>
         <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-app-surface-secondary">

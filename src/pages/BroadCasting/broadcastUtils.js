@@ -19,7 +19,8 @@ const CAMPAIGN_STATUS = {
   sending: { tone: "amber", label: "Sending" },
   inprogress: { tone: "amber", label: "In progress" },
   "in-progress": { tone: "amber", label: "In progress" },
-  scheduled: { tone: "blue", label: "Scheduled" },
+  // the few minutes before a new campaign starts, while it can be undone
+  scheduled: { tone: "blue", label: "Starting soon" },
   failed: { tone: "red", label: "Failed" },
   stopped: { tone: "red", label: "Stopped" },
 };

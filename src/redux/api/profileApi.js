@@ -60,14 +60,8 @@ export const profileApi = baseApi.injectEndpoints({
       extraOptions: NODE,
     }),
 
-    // Hotel locations (gian: /api/v1/profile/hotels). Each answers
+    // Hotel locations (gian: /api/v1/profile/hotels; adding one is locationsApi). Each answers
     // { result: { hotel, hotels } } with the profile's hotels after the change.
-
-    // { hotelId, local, city, state, country, pinCode } - the caller picks hotelId
-    createHotel: build.mutation({
-      query: (body) => ({ url: "/api/v1/profile/hotels", method: "POST", body }),
-      extraOptions: NODE,
-    }),
 
     // { hotelId, local, city, state, country, pinCode }
     updateHotel: build.mutation({
@@ -97,7 +91,6 @@ export const {
   useLazyGetNodeProfileQuery,
   useUpdateSecondaryPhoneMutation,
   useDeleteSecondaryPhoneMutation,
-  useCreateHotelMutation,
   useUpdateHotelMutation,
   useDeleteHotelMutation,
 } = profileApi;

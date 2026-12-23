@@ -5,19 +5,24 @@ import { FormProvider, useForm } from "react-hook-form";
 import Button from "../../../../components/ui/Button";
 import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
+import { useConfirm } from "../../../../context/ConfirmContext";
 import { useToast } from "../../../../context/ToastContext";
 import { templateSchema } from "../../../../schema/templateSchema";
 import {
   createWhatsAppMessageTemplate,
   updateWhatsAppMessageTemplate,
 } from "../../../../redux/api/whatsappBusinessApi";
+import AiTemplateDialog from "./AiTemplateDialog";
+import CarouselCards from "./CarouselCards";
 import TemplateButtons from "./TemplateButtons";
 import TemplateContent from "./TemplateContent";
 import TemplateHeader from "./TemplateHeader";
 import TemplatePreview from "./TemplatePreview";
 import {
   buttonsProblem,
+  carouselProblem,
   extractVariables,
+  mediaProblem,
   normalizeTemplate,
   toMetaButtons,
 } from "./templateUtils";
@@ -29,6 +34,10 @@ const toDefaults = (template) => ({
   headerType: template?.headerType || "NONE",
   header: template?.header || "",
   headerImage: template?.headerImage || null,
+  headerVideo: template?.headerVideo || null,
+  templateType: template?.templateType || "STANDARD",
+  cardMediaType: template?.cardMediaType || "IMAGE",
+  cards: template?.cards || [],
   body: template?.body || "",
   footer: template?.footer || "",
   headerVariables: template?.headerVariables || [],
@@ -49,7 +58,12 @@ const metaMessage = (response, fallback) =>
 // aiCheck: for an AI draft, the numbers in it the user did not give the AI.
 const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, onClose, onSaved }) => {
   const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const [loading, setLoading] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  // the numbers to check in an AI draft (from the page, or written here)
+  const [aiNote, setAiNote] = useState(aiCheck);
+  useEffect(() => setAiNote(aiCheck), [aiCheck]);
   const isEdit = mode === "edit";
 
   const template = useMemo(() => normalizeTemplate(initialData), [initialData]);
@@ -57,7 +71,7 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
     resolver: zodResolver(templateSchema),
     defaultValues: toDefaults(template),
   });
-  const { handleSubmit, watch, setValue, getValues, reset } = methods;
+  const { handleSubmit, watch, setValue, getValues, reset, formState } = methods;
 
   // a new template picked from the library refills the form
   useEffect(() => reset(toDefaults(template)), [template, reset]);
@@ -65,6 +79,8 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
   const header = watch("header");
   const body = watch("body");
   const headerType = watch("headerType");
+  const isCarousel = watch("templateType") === "CAROUSEL";
+  const cardMediaType = watch("cardMediaType") || "IMAGE";
 
   // one example per variable, keeping the ones already typed
   useEffect(() => {
@@ -76,19 +92,61 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
     fit("bodyVariables", body);
   }, [header, body, getValues, setValue]);
 
-  const components = [
-    headerType === "TEXT" && { type: "HEADER", format: "TEXT", text: header },
-    headerType === "IMAGE" && { type: "HEADER", format: "IMAGE", file: watch("headerImage") },
-    { type: "BODY", text: body },
-    { type: "FOOTER", text: watch("footer") },
-    { type: "BUTTONS", buttons: watch("buttons") || [] },
-  ].filter(Boolean);
+  const cards = watch("cards") || [];
+  const components = isCarousel
+    ? [
+        { type: "BODY", text: body },
+        {
+          type: "CAROUSEL",
+          cards: cards.map((card) => ({
+            components: [
+              { type: "HEADER", format: cardMediaType, file: card.media },
+              { type: "BODY", text: card.body },
+              { type: "BUTTONS", buttons: card.buttons || [] },
+            ],
+          })),
+        },
+      ]
+    : [
+        headerType === "TEXT" && { type: "HEADER", format: "TEXT", text: header },
+        headerType === "IMAGE" && { type: "HEADER", format: "IMAGE", file: watch("headerImage") },
+        headerType === "VIDEO" && { type: "HEADER", format: "VIDEO", file: watch("headerVideo") },
+        { type: "BODY", text: body },
+        { type: "FOOTER", text: watch("footer") },
+        { type: "BUTTONS", buttons: watch("buttons") || [] },
+      ].filter(Boolean);
+
+  // an AI draft of the chosen type fills the form; what was typed is replaced
+  const takeAiDraft = async ({ draft, checkNumbers }) => {
+    setAiOpen(false);
+    if (
+      formState.isDirty &&
+      !(await confirm("The AI draft replaces what you have written in this form.", {
+        title: "Use the AI draft",
+        confirmText: "Replace",
+        variant: "primary",
+      }))
+    ) {
+      return;
+    }
+    // a name already typed is kept
+    const name = getValues("name") || draft.name;
+    reset(toDefaults(normalizeTemplate({ ...draft, name })));
+    setAiNote(checkNumbers || []);
+  };
 
   const onSubmit = async (data) => {
+    const carousel = data.templateType === "CAROUSEL";
+    const headerFile = data.headerType === "VIDEO" ? data.headerVideo : data.headerImage;
     const problem =
-      buttonsProblem(data.buttons) ||
-      (data.headerType === "IMAGE" && !data.headerImage && "Add a header image or choose another header.") ||
-      ([...data.headerVariables, ...data.bodyVariables].some((v) => !v?.trim()) &&
+      (carousel
+        ? carouselProblem({ category: data.category, cards: data.cards, cardMediaType: data.cardMediaType })
+        : buttonsProblem(data.buttons) ||
+          (data.headerType === "IMAGE" && !data.headerImage && "Add a header image or choose another header.") ||
+          (data.headerType === "VIDEO" && !data.headerVideo && "Add a header video or choose another header.") ||
+          (["IMAGE", "VIDEO"].includes(data.headerType) && headerFile instanceof File &&
+            mediaProblem(data.headerType, headerFile))) ||
+      ([...(carousel ? [] : data.headerVariables), ...data.bodyVariables].some((v) => !v?.trim()) &&
         "Add an example for every variable.");
     if (problem) {
       showToast({ message: problem, type: "error" });
@@ -101,15 +159,31 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
       formData.append("name", data.name);
       formData.append("language", data.language);
       formData.append("category", data.category || "UTILITY");
-      formData.append("headerType", data.headerType);
-      formData.append("header", data.header || "");
+      formData.append("templateType", carousel ? "CAROUSEL" : "STANDARD");
       formData.append("body", data.body);
-      formData.append("footer", data.footer || "");
-      formData.append("headerVariables", JSON.stringify(data.headerVariables || []));
       formData.append("bodyVariables", JSON.stringify(data.bodyVariables || []));
-      formData.append("buttons", JSON.stringify(toMetaButtons(data.buttons)));
-      if (data.headerType === "IMAGE" && data.headerImage instanceof File) {
-        formData.append("file", data.headerImage);
+      if (carousel) {
+        // card text and buttons as JSON; each card's file as `cardMedia`, in card order
+        formData.append(
+          "cards",
+          JSON.stringify(
+            data.cards.map((card) => ({
+              mediaType: data.cardMediaType,
+              body: card.body.trim(),
+              buttons: toMetaButtons(card.buttons),
+            })),
+          ),
+        );
+        data.cards.forEach((card) => formData.append("cardMedia", card.media));
+      } else {
+        formData.append("headerType", data.headerType);
+        formData.append("header", data.header || "");
+        formData.append("footer", data.footer || "");
+        formData.append("headerVariables", JSON.stringify(data.headerVariables || []));
+        formData.append("buttons", JSON.stringify(toMetaButtons(data.buttons)));
+        if (["IMAGE", "VIDEO"].includes(data.headerType) && headerFile instanceof File) {
+          formData.append("file", headerFile);
+        }
       }
 
       const response = isEdit
@@ -150,17 +224,23 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
               a few minutes.
             </p>
           </div>
+          {!isEdit && (
+            <Button variant="secondary" icon={Sparkles} onClick={() => setAiOpen(true)} disabled={loading}>
+              Create with AI
+            </Button>
+          )}
         </div>
 
-        {aiCheck && (
+        {aiNote && (
           <div role="status" className="flex items-start gap-3 rounded-xl border border-blue-500/30! bg-blue-500/5 p-3 text-sm">
             <Icon icon={Sparkles} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
             <p className="min-w-0 text-app-text">
               <span className="font-medium">Written by AI.</span> Check every detail, and fill in
               any empty link or phone number, before you submit it.
-              {aiCheck.length > 0 && (
+              {isCarousel && " Then add each card's image or video."}
+              {aiNote.length > 0 && (
                 <span className="mt-1 block font-medium text-amber-600 dark:text-amber-400">
-                  Not in your description, please check: {aiCheck.join(", ")}
+                  Not in your description, please check: {aiNote.join(", ")}
                 </span>
               )}
             </p>
@@ -171,7 +251,7 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
           <div className="min-w-0 space-y-4">
             <TemplateHeader mode={mode} />
             <TemplateContent />
-            <TemplateButtons />
+            {isCarousel ? <CarouselCards /> : <TemplateButtons />}
 
             <div className="flex justify-end gap-2">
               {onClose && (isEdit || initialData) && (
@@ -197,6 +277,15 @@ const CreateTemplate = ({ initialData = null, mode = "create", aiCheck = null, o
           </div>
         </div>
       </form>
+      {!isEdit && (
+        <AiTemplateDialog
+          open={aiOpen}
+          onClose={() => setAiOpen(false)}
+          onDraft={takeAiDraft}
+          templateType={isCarousel ? "CAROUSEL" : "STANDARD"}
+          allowTypeSwitch
+        />
+      )}
     </FormProvider>
   );
 };

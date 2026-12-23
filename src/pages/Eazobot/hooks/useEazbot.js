@@ -33,7 +33,7 @@ export const useEazbot = () => {
   const current = bot.currentData;
   // a failed category answer only means the hotel questions are used
   const categoryReady = category.data !== undefined || category.isError;
-  const kind = QuestionPresets.kindOf(category.data?.current?.code);
+  const kind = QuestionPresets.kindOf(category.data?.current?.code, profile?.domain);
 
   const initial = useMemo(() => {
     if (current === undefined || !categoryReady) return null;
@@ -81,14 +81,11 @@ export const useEazbot = () => {
 
   const setOption = (index, optionIndex, changes) =>
     setOptions(index, (options) =>
-      options.map((o, i) => (i === optionIndex ? { ...o, ...changes } : o)),
+      options.map((o, i) => (i === optionIndex ? QuestionPresets.editOption(o, changes) : o)),
     );
 
   const addOption = (index) =>
-    setOptions(index, (options) => [
-      ...options,
-      { label: "New option", value: `option_${options.length + 1}`, active: true },
-    ]);
+    setOptions(index, (options) => [...options, { label: "", value: "", active: true }]);
 
   const removeOption = (index, optionIndex) =>
     setOptions(index, (options) => options.filter((_, i) => i !== optionIndex));

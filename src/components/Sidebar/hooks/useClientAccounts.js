@@ -2,32 +2,42 @@ import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { API_URLS } from "../../../config/env";
 import useDebounce from "../../../hooks/useDebounce";
 import { baseApi } from "../../../redux/api/baseApi";
 import { setHid } from "../../../redux/slice/UserSlice";
 import { ROUTES } from "../../../routes/paths";
-import { getSignedInToken } from "../../../utils/session";
+import { SWITCH_URL, refreshSignedInToken } from "../../../utils/appAuth";
+import { getSignedInToken, openClientSession } from "../../../utils/session";
 
 // gian-new: staff in the admin console team with "Open client accounts" (replaces nexon's
 // /admin/get-all-clients and /admin/switch-account, which let anyone in)
-const SWITCH_URL = `${API_URLS.app}/api/v1/admin/dashboard-switch/clients`;
 const STAFF_DOMAINS = ["eazotel.com", "fielmente.com"];
 
-// always the person signed in, never the account switched into
-const staffHeaders = () => ({
-  "Content-Type": "application/json",
-  Authorization: `Bearer ${getSignedInToken()}`,
-});
-
-/** The email inside the sign-in token (nexon: Email), read only to skip hotel logins. */
-const signedInEmail = () => {
+// always as the person signed in, never the account switched into; their token lasts
+// 15 minutes, so an expired one is renewed once
+const staffRequest = async (config) => {
+  const send = () =>
+    axios({ ...config, headers: { Authorization: `Bearer ${getSignedInToken()}` } });
   try {
-    const payload = JSON.parse(atob(getSignedInToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return String(payload.Email || payload.email || "").toLowerCase();
-  } catch {
-    return "";
+    return await send();
+  } catch (error) {
+    if (error.response?.status !== 401 || !(await refreshSignedInToken())) throw error;
+    return send();
   }
+};
+
+/** What the sign-in token says, read only to skip hotel logins and to explain a refusal. */
+const signedInClaims = () => {
+  try {
+    return JSON.parse(atob(getSignedInToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return {};
+  }
+};
+
+const signedInEmail = () => {
+  const claims = signedInClaims();
+  return String(claims.Email || claims.email || "").toLowerCase();
 };
 
 /** gian-new's client summary in the shape the switcher shows (hotels keyed by hid). */
@@ -70,6 +80,9 @@ export const useClientAccounts = () => {
   const [clients, setClients] = useState([]);
   // shown only once gian-new says this person may switch
   const [isOwner, setIsOwner] = useState(false);
+  // why an Eazotel / Fielmente login sees no list: "signin" (a sign-in that proved no mailbox) | "failed"
+  const [problem, setProblem] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [switchingTo, setSwitchingTo] = useState(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search.toLowerCase(), 300);
@@ -83,8 +96,8 @@ export const useClientAccounts = () => {
       const all = [];
       let after;
       for (let page = 0; page < 20; page += 1) {
-        const { data } = await axios.get(SWITCH_URL, {
-          headers: staffHeaders(),
+        const { data } = await staffRequest({
+          url: SWITCH_URL,
           params: { limit: 100, ...(after ? { after } : {}) },
         });
         all.push(...(data?.data?.items || []).map(toClient));
@@ -99,16 +112,21 @@ export const useClientAccounts = () => {
           (a.hotelName || "").localeCompare(b.hotelName || ""),
       );
       setClients(all);
+      setProblem(null);
       setIsOwner(true);
-    })().catch(() => {
-      // not staff, not in the admin team, or no "Open client accounts": no switcher
-      if (!cancelled) setIsOwner(false);
+    })().catch((error) => {
+      if (cancelled) return;
+      setIsOwner(false);
+      // 403: only Google or an emailed code counts as staff (gian-new). Refused with one too means not
+      // in the admin team, or no "Open client accounts": no switcher, nothing to explain.
+      if (error.response?.status !== 403) setProblem("failed");
+      else setProblem(signedInClaims().staff === false ? "signin" : null);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [maybeStaff]);
+  }, [maybeStaff, attempt]);
 
   // every word typed must appear somewhere: name, email, phone, website, ndid,
   // or any property's name and place ("radiance gmail" finds it too)
@@ -135,17 +153,16 @@ export const useClientAccounts = () => {
       localStorage.removeItem("SheetId");
       localStorage.removeItem("SheetName");
 
-      const { data } = await axios.post(
-        `${SWITCH_URL}/${encodeURIComponent(client.ndid)}/open`,
-        {},
-        { headers: staffHeaders() },
-      );
+      const { data } = await staffRequest({
+        method: "post",
+        url: `${SWITCH_URL}/${encodeURIComponent(client.ndid)}/open`,
+        data: {},
+      });
       const opened = data?.data;
 
       if (opened?.token) {
-        // the cookie keeps the staff member's own sign-in (see utils/session.js)
-        localStorage.setItem("token", opened.token);
-        localStorage.setItem("ndid", opened.ndid);
+        // the staff member's own sign-in is kept beside it (see utils/session.js)
+        openClientSession(opened.token, opened.ndid);
         const hid = opened.hid || Object.keys(client.hotels || {})[0];
         if (hid) dispatch(setHid(hid));
         // nothing cached from the previous account may show in this one;
@@ -165,6 +182,11 @@ export const useClientAccounts = () => {
 
   return {
     isOwner,
+    problem: maybeStaff ? problem : null,
+    retry: () => {
+      setProblem(null);
+      setAttempt((n) => n + 1);
+    },
     clients: filteredClients,
     isCurrentClient,
     switchingTo,

@@ -25,7 +25,7 @@ const AdjustCreditsDialog = ({ open, mode, tenant, busy = false, onClose, onSubm
   const error =
     amount === "" ? null
       : !(value > 0) ? "Enter a whole number above 0"
-        : tooMuch ? `This tenant only has ${formatCredits(tenant.availableCredits)} credits`
+        : tooMuch ? `This tenant only has ${formatCredits(tenant.availableCredits)}`
           : null;
   const valid = amount !== "" && !error && reason.trim();
   const after = tenant.availableCredits + (isAdd ? 1 : -1) * (value > 0 ? value : 0);

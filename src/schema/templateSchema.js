@@ -18,6 +18,11 @@ export const templateSchema = z.object({
   headerVideo: z.any().nullable().optional(),
   headerDocument: z.any().nullable().optional(),
 
+  // CAROUSEL: the body plus 2-10 cards (checked in carouselProblem before submit)
+  templateType: z.enum(["STANDARD", "CAROUSEL"]).optional(),
+  cardMediaType: z.enum(["IMAGE", "VIDEO"]).optional(),
+  cards: z.array(z.any()).optional(),
+
   body: z.string().min(10, "Body must be at least 10 characters").max(1024),
 
   footer: z.string().max(60).optional(),

@@ -135,11 +135,15 @@ const QuestionsSection = ({ flow, kind = "stay", setQuestion, setOption, addOpti
                   >
                     <Input
                       aria-label="Option label"
+                      placeholder="Type the option"
+                      // a new, empty option is ready to type in
+                      autoFocus={!option.label && !option.value}
                       value={option.label || ""}
                       onChange={(e) => setOption(index, optionIndex, { label: e.target.value })}
                     />
                     <Input
                       aria-label="Option value"
+                      placeholder="Same as shown"
                       value={option.value || ""}
                       onChange={(e) => setOption(index, optionIndex, { value: e.target.value })}
                       className="font-mono text-xs"
