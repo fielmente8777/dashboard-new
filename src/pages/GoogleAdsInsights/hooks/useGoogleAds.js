@@ -13,7 +13,6 @@ import { useGoogleAdsSync } from "./useGoogleAdsSync";
 import { presetRange } from "../../../utils/datePresets";
 import {
   ALL,
-  hasMetrics,
   previousRange,
   resolveBreakdown,
   resolveTarget,
@@ -29,6 +28,7 @@ const NO_METRICS = {
   averageCpc: 0,
   costPerConversion: 0,
   roas: 0,
+  conversionRate: 0,
 };
 
 // the name and id of each kind of item, as gian returns them
@@ -58,10 +58,19 @@ const tableRows = (level, items, metrics) => {
       paused: Boolean(item.paused),
       // a campaign's daily budget (in the account's currency)
       budget: level === "campaign" ? Number(item.budget) || null : null,
+      channelType: item.channelType || null,
+      biddingStrategy: item.biddingStrategy || null,
+      primaryStatus: item.primaryStatus || null,
+      optimizationScore: item.optimizationScore ?? null,
+      cpcBid: level === "adgroup" ? Number(item.cpcBid) || null : null,
+      adType: item.adType || null,
       ...NO_METRICS,
       ...byId.get(String(id)),
     };
-  });
+  }).map((row) => ({
+    ...row,
+    conversionRate: row.clicks > 0 ? row.conversions / row.clicks : 0,
+  }));
   return rows.sort(
     (a, b) => b.cost - a.cost || b.clicks - a.clicks || b.impressions - a.impressions,
   );
@@ -91,8 +100,6 @@ export const useGoogleAds = () => {
     ad: ALL,
   });
   const { account, campaign, adGroup } = selection;
-  // accounts already auto-synced once because they had no data
-  const autoSynced = useRef(new Set());
 
   const accounts = useGetAdsAccountsQuery(undefined, { skip: !connected });
   const campaigns = useGetAdsCampaignsQuery(account, { skip: !account });
@@ -135,10 +142,9 @@ export const useGoogleAds = () => {
     [breakdownTarget.level, items.data, breakdown.data],
   );
 
-  const { sync: runSync, syncing } = useGoogleAdsSync();
+  const { sync: runSync, syncOnOpen, syncing } = useGoogleAdsSync();
 
   const sync = async ({ quiet = false } = {}) => {
-    if (account) autoSynced.current.add(account);
     await runSync({
       accountId: account || undefined,
       campaignId: campaign !== ALL ? campaign : undefined,
@@ -146,30 +152,15 @@ export const useGoogleAds = () => {
     });
   };
 
-  // An account with nothing in our database yet is synced once by itself.
-  const accountLevel = target.level === "account";
+  // Opening the page brings the numbers up to date: gian-new syncs every linked
+  // account whose data is older than 6 hours (at most once per 6 hours, so
+  // the numbers match Google Ads without using up the manual syncs).
+  const openSynced = useRef(false);
   useEffect(() => {
-    if (
-      account &&
-      accountLevel &&
-      summary.isSuccess &&
-      !summary.isFetching &&
-      !hasMetrics(summary.data?.totals) &&
-      !autoSynced.current.has(account)
-    ) {
-      autoSynced.current.add(account);
-      // an account linked moments ago may still be on its first sync
-      const linked = status.data?.accounts?.find((a) => a.clientCustomerId === account);
-      if (!["queued", "running"].includes(linked?.lastSync?.status)) sync({ quiet: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    account,
-    accountLevel,
-    summary.isSuccess,
-    summary.isFetching,
-    summary.data,
-  ]);
+    if (!connected || openSynced.current) return;
+    openSynced.current = true;
+    syncOnOpen();
+  }, [connected, syncOnOpen]);
 
   // picking a level clears the levels under it
   const select = {
@@ -180,6 +171,13 @@ export const useGoogleAds = () => {
     adGroup: (value) =>
       setSelection((s) => ({ ...s, adGroup: value, ad: ALL })),
     ad: (value) => setSelection((s) => ({ ...s, ad: value })),
+    // one level up: ad -> its ad group, ad group -> its campaign, campaign -> the account
+    back: () =>
+      setSelection((s) => {
+        if (s.ad !== ALL) return { ...s, ad: ALL };
+        if (s.adGroup !== ALL) return { ...s, adGroup: ALL, ad: ALL };
+        return { ...s, campaign: ALL, adGroup: ALL, ad: ALL };
+      }),
   };
 
   // a row of the table opens that item

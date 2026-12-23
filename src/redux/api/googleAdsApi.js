@@ -103,6 +103,21 @@ export const googleAdsApi = api.injectEndpoints({
       extraOptions: APP,
     }),
 
+    // Google Ads' other reports, read from our database (a sync fetches them):
+    // { view, level: "account" | "campaign" | "adgroup", entityId, range }
+    //   view: keyword | searchTerm | location | age | gender | hour | network | conversionAction | overview
+    //   -> tables { rows, truncated }, hour { hours[24], days[7] }, overview { allConversions, impressionShare, ... }
+    //      plus synced (false: never fetched yet) and available (false: per campaign only)
+    getAdsInsights: build.query({
+      query: ({ view, level, entityId, range }) => ({
+        url: `${BASE}/metrics/insights/${entityId}`,
+        params: { view, level, startDate: range.start, endDate: range.end },
+      }),
+      transformResponse: (response) => response?.data || {},
+      providesTags: ["GoogleAds"],
+      extraOptions: APP,
+    }),
+
     // --- connecting the hotel's own Google login (owner and admins) ---
 
     // { hid } -> { url } : Google's consent page. Google sends the browser back to
@@ -162,6 +177,15 @@ export const googleAdsApi = api.injectEndpoints({
         method: "POST",
         body: { ...(accountId ? { accountId } : {}), ...(campaignId ? { campaignId } : {}) },
       }),
+      transformResponse: data,
+      extraOptions: APP,
+    }),
+
+    // The page was opened: gian-new syncs accounts whose data is older than 6 hours
+    // (once per account per 6-hour block, not counted as a manual sync).
+    // -> { runs: [runs to follow], fresh: [account ids that needed nothing] }
+    syncGoogleAdsOnOpen: build.mutation({
+      query: () => ({ url: `${BASE}/sync/on-open`, method: "POST" }),
       transformResponse: data,
       extraOptions: APP,
     }),
@@ -231,6 +255,7 @@ export const {
   useGetAdsSummaryQuery,
   useGetAdsDevicesQuery,
   useGetAdsBreakdownQuery,
+  useGetAdsInsightsQuery,
   useStartGoogleAdsConnectMutation,
   useGetGoogleAdsPickableQuery,
   useRefreshGoogleAdsConnectionMutation,
@@ -238,6 +263,7 @@ export const {
   useDisconnectGoogleAdsConnectionMutation,
   useUnlinkGoogleAdsAccountMutation,
   useSyncGoogleAdsMutation,
+  useSyncGoogleAdsOnOpenMutation,
   useLazyGetGoogleAdsRunQuery,
   useGetAdsAccessQuery,
   useSetAdsStatusMutation,
