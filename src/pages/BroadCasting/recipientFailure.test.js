@@ -27,3 +27,7 @@ test("after two tries it points to Resend", () => {
   const r = recipientFailure({ errorCode: "131049", autoRetries: 2 });
   assert.equal(r.next, "Tried again twice. Use Resend to try once more.");
 });
+
+test("Meta's experiment group is final", () => {
+  assert.equal(recipientFailure({ error: "User's number is part of an experiment" }).final, true);
+});

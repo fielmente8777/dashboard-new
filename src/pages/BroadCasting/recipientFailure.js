@@ -6,6 +6,7 @@ const FINAL = [
   { codes: ["131026"], test: /not on whatsapp|undeliverable|can.?t receive|unable to deliver/i, reason: "This number may not be on WhatsApp." },
   { codes: ["131050"], test: /stopped marketing|stop receiving marketing|opted out/i, reason: "This person stopped marketing messages from you." },
   { codes: ["130403"], test: /blocked/i, reason: "This person blocked your number." },
+  { codes: ["130472"], test: /part of an experiment/i, reason: "Meta is holding marketing messages back from this person as part of its own test." },
   { codes: ["131047"], test: /24.?hour|re-engagement/i, reason: "Outside the 24-hour reply window." },
 ];
 
