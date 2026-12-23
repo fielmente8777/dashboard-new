@@ -121,11 +121,12 @@ const DevicesCard = ({ rows }) => {
   );
 };
 
-// (search impression share is not synced from Google, so it has no card)
-const BreakdownCards = ({ totals, derived, devices }) => (
-  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+// `children`: a third card (the visibility card) next to the funnel and devices
+const BreakdownCards = ({ totals, derived, devices, children }) => (
+  <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${children ? "2xl:grid-cols-3" : ""}`}>
     <FunnelCard totals={totals} derived={derived} />
     <DevicesCard rows={devices} />
+    {children}
   </div>
 );
 
