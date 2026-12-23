@@ -1,4 +1,3 @@
-import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -6,25 +5,13 @@ import useDebounce from "../../../hooks/useDebounce";
 import { baseApi } from "../../../redux/api/baseApi";
 import { setHid } from "../../../redux/slice/UserSlice";
 import { ROUTES } from "../../../routes/paths";
-import { SWITCH_URL, refreshSignedInToken } from "../../../utils/appAuth";
+import { SWITCH_URL } from "../../../utils/appAuth";
 import { getSignedInToken, openClientSession } from "../../../utils/session";
+import { staffRequest } from "../../../utils/staffRequest";
 
 // gian-new: staff in the admin console team with "Open client accounts" (replaces nexon's
 // /admin/get-all-clients and /admin/switch-account, which let anyone in)
 const STAFF_DOMAINS = ["eazotel.com", "fielmente.com"];
-
-// always as the person signed in, never the account switched into; their token lasts
-// 15 minutes, so an expired one is renewed once
-const staffRequest = async (config) => {
-  const send = () =>
-    axios({ ...config, headers: { Authorization: `Bearer ${getSignedInToken()}` } });
-  try {
-    return await send();
-  } catch (error) {
-    if (error.response?.status !== 401 || !(await refreshSignedInToken())) throw error;
-    return send();
-  }
-};
 
 /** What the sign-in token says, read only to skip hotel logins and to explain a refusal. */
 const signedInClaims = () => {
@@ -91,26 +78,32 @@ export const useClientAccounts = () => {
     if (!maybeStaff) return;
     let cancelled = false;
 
-    // every client this person may open, 100 at a time
-    (async () => {
-      const all = [];
+    // every account of one kind this person may open, 100 at a time:
+    // "clients" = real hotels, "test" = the team's own dashboards (owner on an Eazotel email)
+    const loadKind = async (kind, maxPages) => {
+      const items = [];
       let after;
-      for (let page = 0; page < 20; page += 1) {
+      for (let page = 0; page < maxPages; page += 1) {
         const { data } = await staffRequest({
           url: SWITCH_URL,
-          params: { limit: 100, ...(after ? { after } : {}) },
+          params: { limit: 100, kind, ...(after ? { after } : {}) },
         });
-        all.push(...(data?.data?.items || []).map(toClient));
+        items.push(...(data?.data?.items || []).map((item) => ({ ...toClient(item), test: kind === "test" })));
         after = data?.data?.nextCursor;
         if (!after) break;
       }
+      return items;
+    };
+
+    (async () => {
+      const real = await loadKind("clients", 20);
+      // test accounts are a bonus: if they don't load, the real clients still show
+      const test = await loadKind("test", 5).catch(() => []);
       if (cancelled) return;
-      // active clients first, then by name
-      all.sort(
-        (a, b) =>
-          Number(b.active !== false) - Number(a.active !== false) ||
-          (a.hotelName || "").localeCompare(b.hotelName || ""),
-      );
+      const byName = (a, b) => (a.hotelName || "").localeCompare(b.hotelName || "");
+      // active clients first, then by name; test accounts last
+      real.sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || byName(a, b));
+      const all = [...real, ...test.sort(byName)];
       setClients(all);
       setProblem(null);
       setIsOwner(true);

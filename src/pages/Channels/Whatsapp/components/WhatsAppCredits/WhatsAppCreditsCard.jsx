@@ -14,6 +14,7 @@ import {
 } from "../../../../../redux/api/whatsappBusinessApi";
 import AddCreditsModal from "./AddCreditsModal";
 import ProgressBar from "./ProgressBar";
+import StaffWalletPanel from "./StaffWalletPanel";
 import UsageBreakdown from "./UsageBreakdown";
 import { formatCount, formatDate, formatMoney, percent } from "./utils";
 import WhatsAppTransactions from "./WhatsAppTransactions";
@@ -207,6 +208,8 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
           </Button>
         </div>
       </div>
+
+      <StaffWalletPanel onChanged={fetchBilling} />
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
