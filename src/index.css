@@ -906,3 +906,19 @@ html.dark select option {
     animation: none;
   }
 }
+
+/* iPhone Safari and in-app webviews zoom the whole page when a text box under
+   16px gets focus, and leave it zoomed. On touch phones only, text boxes use
+   16px (unlayered, so it wins over Tailwind's text-sm). Desktop is unchanged. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (max-width: 767px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
