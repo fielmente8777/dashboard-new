@@ -4,6 +4,7 @@ import Notice from "../../components/ui/Notice";
 import { VIEWER_UNAVAILABLE_MESSAGE } from "../../utils/viewerAccess";
 import { ONBOARDING_SIGNUP_URL } from "../../config/env";
 import { ROUTES } from "../../routes/paths";
+import { ENDED_MESSAGE, ENDED_PARAM } from "../../utils/sessionRules";
 import AuthLayout from "./components/AuthLayout";
 import CodeStep from "./components/CodeStep";
 import ForgotPasswordForm from "./components/ForgotPasswordForm";
@@ -33,6 +34,8 @@ const Login = () => {
   // sent back here by the route guard: a view-only login whose account came back empty
   const [searchParams] = useSearchParams();
   const viewerUnavailable = searchParams.get("viewer") === "unavailable";
+  // signed out because the session ran out (utils/appAuth endSession)
+  const sessionEnded = searchParams.has(ENDED_PARAM);
 
   const {
     pending,
@@ -98,6 +101,11 @@ const Login = () => {
       subtitle="Sign in to access your account."
     >
       {viewerUnavailable && <Notice tone="warning">{VIEWER_UNAVAILABLE_MESSAGE}</Notice>}
+      {sessionEnded && (
+        <Notice tone="warning" role="alert">
+          {ENDED_MESSAGE}
+        </Notice>
+      )}
       <LoginForm
         mode={mode}
         onModeChange={setMode}

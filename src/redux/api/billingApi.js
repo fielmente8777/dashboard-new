@@ -1,5 +1,5 @@
 import { API_URLS } from "../../config/env";
-import { getToken } from "../../utils/session";
+import { authFetch } from "../../utils/appAuth";
 import { baseApi } from "./baseApi";
 import { currency as converter } from "../../utils/currency/CurrencyConverter.js";
 
@@ -88,9 +88,7 @@ export const {
 
 // Saves an invoice PDF to the browser's downloads (a file, so not through RTK Query).
 export async function downloadInvoice(invoiceId) {
-  const response = await fetch(`${API_URLS.app}/api/v1/billing/invoices/${invoiceId}/pdf`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
+  const response = await authFetch(`${API_URLS.app}/api/v1/billing/invoices/${invoiceId}/pdf`);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.error?.message || "Could not download the invoice.");

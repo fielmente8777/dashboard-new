@@ -43,6 +43,28 @@ const getColumns = ({ onResend, resendingId }) => [
   { key: "deliveredAt", header: "Delivered", className: "whitespace-nowrap text-app-text-muted!", render: (row) => when(row.deliveredAt) },
   { key: "readAt", header: "Read", className: "whitespace-nowrap text-app-text-muted!", render: (row) => when(row.readAt) },
   {
+    key: "response",
+    header: "Response",
+    render: (row) => {
+      const parts = [
+        row.repliedAt && { tone: "blue", label: "Replied", title: row.replyText || "" },
+        row.tappedAt && { tone: "purple", label: row.tappedButton ? `Tapped "${row.tappedButton}"` : "Tapped", title: "" },
+        row.clickedAt && { tone: "green", label: row.clickCount > 1 ? `Opened link ×${row.clickCount}` : "Opened link", title: "" },
+      ].filter(Boolean);
+      return parts.length ? (
+        <div className="flex max-w-xs flex-wrap gap-1">
+          {parts.map((p) => (
+            <span key={p.label} title={p.title}>
+              <Badge tone={p.tone}>{p.label}</Badge>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <span className="text-app-text-faint">—</span>
+      );
+    },
+  },
+  {
     key: "error",
     header: "Failure",
     render: (row) =>

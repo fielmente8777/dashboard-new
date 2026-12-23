@@ -2,6 +2,8 @@ import {
   AlertTriangle,
   Bot,
   BookUser,
+  ContactRound,
+  Plus,
   CalendarCheck,
   Check,
   CircleDashed,
@@ -10,9 +12,13 @@ import {
   ConciergeBell,
   Eye,
   Facebook,
+  FlaskConical,
+  Undo2,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Globe,
+  Link2,
   IndianRupee,
   Instagram,
   Loader2,
@@ -39,6 +45,12 @@ import {
   formatRupees,
 } from "../broadcastUtils";
 import { useCreateCampaign } from "../hooks/useCreateCampaign";
+import { useState } from "react";
+import { AudienceCheckList, AudienceRecap, LeadSourcePicker } from "./AudienceCheckList";
+import { leadPickText } from "../utils/leadPick";
+import CreateTemplate from "../../Channels/Whatsapp/components/CreateTemplate";
+import TestSendDialog from "./TestSendDialog";
+import Switch from "../../../components/ui/Switch";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
 const SOURCE_ICON = {
@@ -138,65 +150,6 @@ const AudienceCard = ({
   </div>
 );
 
-/** small tick chips: "All" plus each option with its count */
-const ChipPicker = ({
-  allLabel,
-  allCount,
-  items,
-  selected,
-  onToggle,
-  onClear,
-}) => (
-  <div className="flex flex-wrap gap-1.5">
-    <Chip
-      active={!selected.length}
-      onClick={onClear}
-      label={allLabel}
-      count={allCount}
-    />
-    {items.map((item) => (
-      <Chip
-        key={item.value}
-        active={selected.includes(item.value)}
-        onClick={() => onToggle(item.value)}
-        icon={item.icon}
-        color={item.color}
-        label={item.label}
-        count={item.count}
-      />
-    ))}
-  </div>
-);
-
-const Chip = ({ active, onClick, icon: ChipIcon, color, label, count }) => (
-  <button
-    type="button"
-    aria-pressed={active}
-    onClick={onClick}
-    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-      active
-        ? "border-emerald-600! bg-emerald-600 text-white"
-        : "border-app-border! text-app-text hover:bg-app-surface-secondary"
-    }`}
-  >
-    {ChipIcon && (
-      <ChipIcon
-        className="size-3.5"
-        style={active ? undefined : { color }}
-        aria-hidden
-      />
-    )}
-    {label}
-    {count != null && (
-      <span
-        className={`tabular-nums ${active ? "text-white/80" : "text-app-text-muted"}`}
-      >
-        {formatNumber(count)}
-      </span>
-    )}
-  </button>
-);
-
 const segmentItems = (facets, categories) =>
   categories.map((s) => ({
     ...s,
@@ -227,22 +180,61 @@ const CreateCampaignDialog = ({
   open,
   onClose,
   importedContacts = [],
+  presetGroupIds = [],
   campaignMode = "default",
+  // after Undo: the settings it had, to open with
+  restore = null,
+  // (result of the create call) the page shows the toast with Undo
+  onCreated,
 }) => {
   const f = useCreateCampaign({
     open,
-    onCreated: onClose,
+    onCreated: (result) => {
+      onCreated?.(result);
+      onClose();
+    },
     importedContacts,
+    presetGroupIds,
     campaignMode,
+    restore,
   });
+  const [testing, setTesting] = useState(false);
+  const groupItems = f.groupList.map((g) => ({ value: g.id, label: g.name, icon: FolderOpen, count: g.count }));
   const sourceItems = f.sourceList.map((s) => ({
     value: s.source,
     label: sourceLabel(s.source),
     icon: SOURCE_ICON[s.source] || CircleDashed,
     count: s.count,
+    campaigns: s.campaigns || [],
   }));
+  const [makingTemplate, setMakingTemplate] = useState(false);
   const { categories } = useTradeCategories();
   const tradeItems = segmentItems(f.tradeFacets, categories);
+  const names = (list, picked) => list.filter((item) => picked.includes(item.value)).map((item) => item.label).join(", ");
+  const recap = [
+    f.crm && {
+      key: "crm",
+      title: "Guests & leads",
+      detail: leadPickText(sourceItems, { sources: f.sources, campaigns: f.campaigns }),
+    },
+    f.contacts && { key: "contacts", title: "Contacts", detail: `${formatNumber(f.contactsCount)} with a phone` },
+    f.useGroups && {
+      key: "groups",
+      title: f.groupIds.length === 1 ? "WhatsApp group" : "WhatsApp groups",
+      detail: f.groupIds.length ? names(groupItems, f.groupIds) : "none ticked yet",
+    },
+    f.hasImported && f.useImported && { key: "file", title: "Imported file", detail: `${formatNumber(f.importedCount)} numbers` },
+    f.trade && {
+      key: "trade",
+      title: "Trade partners",
+      detail: [
+        { mine: "my contacts", directory: "Eazotel's directory", both: "my contacts + directory" }[f.tradePool],
+        f.tradeSegments.length ? names(tradeItems, f.tradeSegments) : "all categories",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+  ].filter(Boolean);
 
   return (
     <Dialog
@@ -256,7 +248,11 @@ const CreateCampaignDialog = ({
           <WhatsAppMark className="size-5.5" />
         </span>
       }
-      description="Pick who gets it and an approved template. Only contacts with a WhatsApp number are counted."
+      description={
+        restore
+          ? "Undone: nothing was sent. Everything is as you left it, change what you need and send again."
+          : "Pick who gets it and an approved template. Only contacts with a WhatsApp number are counted."
+      }
       footer={
         <>
           <p className="mr-auto min-w-0 self-center truncate text-xs text-app-text-muted">
@@ -265,6 +261,15 @@ const CreateCampaignDialog = ({
           </p>
           <Button variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button
+            variant="secondary"
+            icon={FlaskConical}
+            onClick={() => setTesting(true)}
+            disabled={Boolean(f.testBlocked)}
+            title={f.testBlocked || "Send this message to your own WhatsApp first"}
+          >
+            Send test
           </Button>
           <Button
             onClick={f.submit}
@@ -299,24 +304,64 @@ const CreateCampaignDialog = ({
             icon={Users}
             tint="bg-blue-500/10 text-blue-600 dark:text-blue-400"
             title="Guests & leads"
-            sub="Everyone in your leads with a phone number, from all sources or the ones you pick"
+            sub="Your leads with a phone number: all, some sources, or single Google / Meta ad campaigns"
             count={f.crm ? f.crmCount : f.crmTotal}
             counting={f.crm && f.audienceLoading}
           >
             {f.sourcesLoading ? (
               <Skeleton className="h-8" />
             ) : sourceItems.length ? (
-              <ChipPicker
-                allLabel="All sources"
-                allCount={f.crmTotal}
+              <LeadSourcePicker
                 items={sourceItems}
-                selected={f.sources}
-                onToggle={f.toggleSource}
-                onClear={f.clearSources}
+                value={{ sources: f.sources, campaigns: f.campaigns }}
+                onChange={(next) => {
+                  f.setSources(next.sources);
+                  f.setCampaigns(next.campaigns);
+                }}
+                onNone={() => {
+                  f.clearSources();
+                  f.setCampaigns([]);
+                  f.setCrm(false);
+                }}
               />
             ) : (
               <p className="text-xs text-app-text-muted">
                 No leads with a phone number yet.
+              </p>
+            )}
+          </AudienceCard>
+
+          <AudienceCard
+            checked={f.contacts}
+            onChange={f.setContacts}
+            icon={ContactRound}
+            tint="bg-sky-500/10 text-sky-600 dark:text-sky-400"
+            title="Contacts"
+            sub="Everyone in your Contacts list with a phone number"
+            count={f.contactsLoading ? null : f.contactsCount}
+          />
+
+          <AudienceCard
+            checked={f.useGroups}
+            onChange={f.setUseGroups}
+            icon={FolderOpen}
+            tint="bg-amber-500/10 text-amber-600 dark:text-amber-400"
+            title="WhatsApp groups"
+            sub="Numbers you imported into groups on the Groups tab (not in Contacts)"
+            count={f.useGroups ? f.groupCount : null}
+          >
+            {f.groupsLoading ? (
+              <Skeleton className="h-8" />
+            ) : groupItems.length ? (
+              <AudienceCheckList
+                allLabel="All groups"
+                items={groupItems}
+                selected={f.groupIds}
+                onChange={f.setGroupIds}
+              />
+            ) : (
+              <p className="text-xs text-app-text-muted">
+                No groups yet. Make one on the Groups tab from an Excel or CSV file.
               </p>
             )}
           </AudienceCard>
@@ -362,13 +407,16 @@ const CreateCampaignDialog = ({
               />
             )}
             {tradeItems.length ? (
-              <ChipPicker
+              <AudienceCheckList
                 allLabel="All categories"
-                allCount={f.tradeFacets?.total}
                 items={tradeItems}
                 selected={f.tradeSegments}
-                onToggle={f.toggleTradeSegment}
-                onClear={f.clearTradeSegments}
+                onChange={f.setTradeSegments}
+                emptyMeansAll
+                onNone={() => {
+                  f.clearTradeSegments();
+                  f.setTrade(false);
+                }}
               />
             ) : (
               <p className="text-xs text-app-text-muted">
@@ -378,6 +426,8 @@ const CreateCampaignDialog = ({
               </p>
             )}
           </AudienceCard>
+
+          <AudienceRecap lines={recap} />
         </Step>
 
         <Step
@@ -386,12 +436,17 @@ const CreateCampaignDialog = ({
           hint="Only templates WhatsApp has approved can start a conversation."
         >
           <>
-            <Segmented
-              label="Template type"
-              options={TEMPLATE_CATEGORIES}
-              value={f.category}
-              onChange={f.changeCategory}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="Template type"
+                options={TEMPLATE_CATEGORIES}
+                value={f.category}
+                onChange={f.changeCategory}
+              />
+              <Button variant="secondary" size="sm" icon={Plus} className="ml-auto" onClick={() => setMakingTemplate(true)}>
+                Create template
+              </Button>
+            </div>
             {f.templatesLoading ? (
               <Skeleton className="h-40" />
             ) : (
@@ -402,6 +457,60 @@ const CreateCampaignDialog = ({
                 onSelect={f.chooseTemplate}
                 onValuesChange={f.setValues}
               />
+            )}
+            {f.template && (
+              <div className="space-y-2 rounded-xl border border-app-border! px-3 py-2.5">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <span className="mt-0.5">
+                    <Switch checked={f.skipSent} onChange={f.setSkipSent} label="Skip numbers that already got this template" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-app-text">Skip numbers that already got this template</span>
+                    <span className="block text-xs text-app-text-muted">
+                      Nobody gets "{f.template.name}" twice from this property. Failed sends still get it.
+                    </span>
+                  </span>
+                </label>
+                {f.previewLoading && !f.preview ? (
+                  <p className="flex items-center gap-1.5 text-xs text-app-text-muted">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden /> Checking every number…
+                  </p>
+                ) : f.preview ? (
+                  <p className="text-xs text-app-text-muted">
+                    {formatNumber(f.preview.found)} different numbers
+                    {f.preview.alreadySent > 0 && (
+                      <>
+                        {" · "}
+                        <span className="font-medium text-amber-700 dark:text-amber-400">
+                          {formatNumber(f.preview.alreadySent)} already got it{f.skipSent ? " (skipped)" : " (will get it again)"}
+                        </span>
+                      </>
+                    )}
+                    {" · "}
+                    <span className="font-medium text-app-text">{formatNumber(f.preview.willSend)} will get it</span>
+                    {" · "}
+                    {formatMoney(f.preview.cost)}
+                  </p>
+                ) : null}
+              </div>
+            )}
+            {f.trackedButton && (
+              <Field
+                label={`Page the "${f.trackedButton.text || "website"}" button opens`}
+                hint="Each person gets their own link, so you can see who tapped it. They land on this page."
+              >
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-app-text-faint" aria-hidden />
+                  <Input
+                    type="url"
+                    value={f.linkUrl}
+                    onChange={(e) => f.setLinkUrl(e.target.value)}
+                    placeholder="https://yourhotel.com/offers/diwali"
+                    maxLength={2000}
+                    className="pl-9"
+                  />
+                </div>
+              </Field>
             )}
           </>
         </Step>
@@ -419,7 +528,7 @@ const CreateCampaignDialog = ({
             label="Cost (WhatsApp wallet)"
             tone={f.walletShort ? "text-red-600" : ""}
           >
-            {formatRupees(f.cost)}
+            {f.audienceLoading ? <Loader2 className="size-4 animate-spin" /> : formatRupees(f.cost)}
           </Summary>
           <Summary icon={Clock} label="Takes">
             {f.duration ? f.duration.text.replace(/^about /, "~") : "—"}
@@ -454,6 +563,21 @@ const CreateCampaignDialog = ({
           </p>
         )}
 
+        {f.quality === "RED" && (
+          <p className="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-xs text-red-700 dark:text-red-400">
+            <AlertTriangle className="mt-px size-4 shrink-0" />
+            Meta rates your number's quality red (many people blocked or reported it). Campaigns are paused until it
+            is green or yellow again in WhatsApp Manager, so your normal WhatsApp chats keep working.
+          </p>
+        )}
+        {f.quality === "YELLOW" && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="mt-px size-4 shrink-0" />
+            Meta rates your number's quality yellow. Send only to people who expect your messages; if it turns red,
+            campaigns pause.
+          </p>
+        )}
+
         {f.overLimit && (
           <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-px size-4 shrink-0" />
@@ -462,13 +586,47 @@ const CreateCampaignDialog = ({
             Nothing extra to do: the next part starts by itself every 24 hours.
           </p>
         )}
-        {(f.useImported || f.trade) && f.crm && (
+        {f.undoSeconds > 0 && (
+          <p className="flex items-start gap-2 rounded-lg border border-app-border! px-3 py-2.5 text-xs text-app-text-muted">
+            <Undo2 className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>
+              After you press Send, the campaign waits{" "}
+              <b className="font-medium text-app-text">
+                {f.undoSeconds >= 60 ? `${Math.round(f.undoSeconds / 60)} minute${f.undoSeconds >= 120 ? "s" : ""}` : `${f.undoSeconds} seconds`}
+              </b>{" "}
+              before the first message, so you can still Undo it. Not sure how it looks? Use{" "}
+              <button
+                type="button"
+                onClick={() => setTesting(true)}
+                disabled={Boolean(f.testBlocked)}
+                className="font-medium text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-app-text-muted disabled:no-underline dark:text-blue-400"
+              >
+                Send test
+              </button>{" "}
+              first.
+            </span>
+          </p>
+        )}
+        {[f.crm, f.useImported, f.trade, f.useGroups].filter(Boolean).length > 1 && (
           <p className="text-xs text-app-text-muted">
             The total is an estimate: a number that is in more than one list is
             sent to once.
           </p>
         )}
       </div>
+      <TestSendDialog open={testing && open} onClose={() => setTesting(false)} f={f} />
+      <Dialog
+        open={makingTemplate}
+        onClose={() => setMakingTemplate(false)}
+        size="xl"
+        title="Create a WhatsApp template"
+        description="Meta reviews new templates, usually within minutes. Once approved it shows up in this list."
+      >
+        <CreateTemplate
+          onClose={() => setMakingTemplate(false)}
+          onSaved={() => setMakingTemplate(false)}
+        />
+      </Dialog>
     </Dialog>
   );
 };

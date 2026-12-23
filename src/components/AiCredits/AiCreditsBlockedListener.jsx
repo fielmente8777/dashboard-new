@@ -27,7 +27,7 @@ const AiCreditsBlockedListener = () => {
         title: suspended ? "AI wallet suspended" : "AI features are paused",
         message:
           (message || "Your AI credits are exhausted. Please recharge your wallet to continue using AI features.") +
-          (!suspended && availableCredits != null ? ` Available balance: ${formatCredits(availableCredits)} credits.` : ""),
+          (!suspended && availableCredits != null ? ` Available balance: ${formatCredits(availableCredits)}.` : ""),
         duration: 8000,
         action: suspended
           ? undefined

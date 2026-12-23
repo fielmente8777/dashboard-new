@@ -19,7 +19,7 @@ import BillingDetailsCard from "./components/BillingDetailsCard";
 
 const PAYMENT_TONE = { SUCCESS: "green", created: "amber", FAILED: "red" };
 const PAYMENT_LABEL = { SUCCESS: "Paid", created: "Not completed", FAILED: "Failed" };
-const KIND_LABEL = { new: "New plan", renew: "Renewal", change: "Plan change", auto_renew: "Auto-renewal" };
+const KIND_LABEL = { new: "New plan", renew: "Renewal", change: "Plan change", auto_renew: "Auto-renewal", ai_credits: "AI credits" };
 const DAY_MS = 86_400_000;
 
 export const SubscriptionSkeleton = () => (

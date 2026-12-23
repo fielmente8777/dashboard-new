@@ -1,12 +1,12 @@
-import { ImagePlus, Plus, X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { Plus } from "lucide-react";
+import { useEffect } from "react";
 import { useFormContext } from "react-hook-form";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../../components/ui/Field";
-import Icon from "../../../../components/ui/Icon";
 import Segmented from "../../../../components/ui/Segmented";
-import { extractVariables, HEADER_TYPES } from "./templateUtils";
+import MediaPicker from "./MediaPicker";
+import { extractVariables, HEADER_TYPES, MEDIA_RULES } from "./templateUtils";
 import VariableSamples from "./VariableSample";
 
 const Counter = ({ value = "", max }) => (
@@ -29,11 +29,15 @@ const TemplateContent = () => {
   const body = watch("body") || "";
   const footer = watch("footer") || "";
   const headerImage = watch("headerImage");
+  const headerVideo = watch("headerVideo");
+  // a carousel has no header or footer: its cards carry the media and buttons
+  const isCarousel = watch("templateType") === "CAROUSEL";
 
   // a header of another type is cleared
   useEffect(() => {
     if (headerType !== "TEXT") setValue("header", "");
     if (headerType !== "IMAGE") setValue("headerImage", null);
+    if (headerType !== "VIDEO") setValue("headerVideo", null);
   }, [headerType, setValue]);
 
   const addVariable = (name, text, limit) => {
@@ -43,17 +47,17 @@ const TemplateContent = () => {
     setValue(name, `${text}${spacer}{{${next}}}`, { shouldValidate: true });
   };
 
-  const imageUrl = useMemo(
-    () => (headerImage instanceof File ? URL.createObjectURL(headerImage) : headerImage),
-    [headerImage],
-  );
-
   return (
     <Card
       title="Message"
-      description="Use variables like {{1}} for details that change, such as the guest's name."
+      description={
+        isCarousel
+          ? "Shown above the cards. Use variables like {{1}} for details that change, such as the guest's name."
+          : "Use variables like {{1}} for details that change, such as the guest's name."
+      }
     >
       <div className="space-y-5">
+        {!isCarousel && (
         <Field as="div" label="Header (optional)">
           <Segmented
             label="Header type"
@@ -62,8 +66,9 @@ const TemplateContent = () => {
             onChange={(value) => setValue("headerType", value)}
           />
         </Field>
+        )}
 
-        {headerType === "TEXT" && (
+        {!isCarousel && headerType === "TEXT" && (
           <Field
             label={
               <span className="flex items-center justify-between">
@@ -87,41 +92,23 @@ const TemplateContent = () => {
           </Field>
         )}
 
-        {headerType === "IMAGE" && (
-          <Field as="div" label="Header image" hint="JPG or PNG, up to 5 MB.">
-            {imageUrl ? (
-              <div className="relative w-fit">
-                <img
-                  src={imageUrl}
-                  alt="Header"
-                  className="h-40 max-w-xs rounded-lg border border-app-border! object-cover"
-                />
-                <button
-                  type="button"
-                  aria-label="Remove image"
-                  onClick={() => setValue("headerImage", null)}
-                  className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                >
-                  <Icon icon={X} size="sm" />
-                </button>
-              </div>
-            ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-app-border! p-6 text-sm text-app-text-muted transition hover:border-blue-500! hover:text-blue-500">
-                <Icon icon={ImagePlus} size="2xl" />
-                Click to upload an image
-                <input
-                  hidden
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  onChange={(e) =>
-                    setValue("headerImage", e.target.files?.[0] || null, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                />
-              </label>
-            )}
+        {!isCarousel && (headerType === "IMAGE" || headerType === "VIDEO") && (
+          <Field
+            as="div"
+            label={headerType === "VIDEO" ? "Header video" : "Header image"}
+            hint={`${MEDIA_RULES[headerType].words}.`}
+          >
+            <MediaPicker
+              mediaType={headerType}
+              label={headerType === "VIDEO" ? "Header video" : "Header image"}
+              value={headerType === "VIDEO" ? headerVideo : headerImage}
+              onChange={(file) =>
+                setValue(headerType === "VIDEO" ? "headerVideo" : "headerImage", file, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
           </Field>
         )}
 
@@ -138,7 +125,11 @@ const TemplateContent = () => {
             {...register("body")}
             rows={6}
             maxLength={1024}
-            placeholder="Hi {{1}}, your booking at {{2}} is confirmed."
+            placeholder={
+              isCarousel
+                ? "Hi {{1}}, spend the holidays in the Himalayas with us. Swipe to see what's planned."
+                : "Hi {{1}}, your booking at {{2}} is confirmed."
+            }
           />
         </Field>
         <Button
@@ -151,6 +142,7 @@ const TemplateContent = () => {
           Add variable
         </Button>
 
+        {!isCarousel && (
         <Field
           label={
             <span className="flex items-center justify-between">
@@ -161,6 +153,7 @@ const TemplateContent = () => {
         >
           <Input {...register("footer")} maxLength={60} placeholder="e.g. Reply STOP to opt out" />
         </Field>
+        )}
 
         <VariableSamples />
       </div>

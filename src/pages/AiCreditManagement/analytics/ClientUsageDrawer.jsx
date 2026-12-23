@@ -8,8 +8,7 @@ import {
   formatPrice,
   formatTokens,
   providerLabel,
-  serviceLabel,
-} from "../../../components/AiCredits/aiCredits";
+  serviceLabel, formatCount } from "../../../components/AiCredits/aiCredits";
 import Badge from "../../../components/ui/Badge";
 import DataTable from "../../../components/ui/DataTable";
 import Drawer from "../../../components/ui/Drawer";
@@ -20,7 +19,7 @@ import { useGetAdminAiAnalyticsClientQuery } from "../../../redux/api/aiCreditsA
 
 const modelColumns = [
   { key: "model", header: "Provider / Model", className: "whitespace-nowrap", render: (r) => `${providerLabel(r.provider)} · ${r.model}` },
-  { key: "requests", header: "Requests", className: "text-right tabular-nums", render: (r) => `${formatCredits(r.requests)}${r.failed ? ` (${r.failed} failed)` : ""}` },
+  { key: "requests", header: "Requests", className: "text-right tabular-nums", render: (r) => `${formatCount(r.requests)}${r.failed ? ` (${r.failed} failed)` : ""}` },
   { key: "totalTokens", header: "Tokens", className: "text-right tabular-nums", render: (r) => formatTokens(r.totalTokens) },
   { key: "cost", header: "Cost", className: "text-right tabular-nums whitespace-nowrap", render: (r) => costText(r.cost) },
   { key: "credits", header: "Credits", className: "text-right tabular-nums", render: (r) => formatCredits(r.credits) },

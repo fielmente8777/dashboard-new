@@ -1,5 +1,5 @@
 import { API_URLS } from "../config/env";
-import { getToken, setAppSession } from "./session";
+import { getToken, isSwitchedAccount, setAppSession } from "./session";
 
 // Moves a sign-in that started somewhere else onto a gian-new session (dashboard v3):
 //
@@ -59,7 +59,8 @@ export const exchangeNexonToken = async (token) => {
  */
 export const adoptHandoffSignIn = async () => {
   const linked = takeLinkToken();
-  if (!linked && localStorage.getItem(STAFF_ACCESS_KEY)) return false;
+  // staff looking at a client: that token must never become a sign-in as the client
+  if (!linked && (localStorage.getItem(STAFF_ACCESS_KEY) || isSwitchedAccount())) return false;
   const token = linked ?? getToken();
   if (!token) return false;
   if (!isNexonToken(token)) {

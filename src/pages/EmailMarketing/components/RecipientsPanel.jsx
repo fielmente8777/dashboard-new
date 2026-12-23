@@ -1,5 +1,8 @@
-import { Check, ChevronLeft, ChevronRight, Minus, RefreshCw, Search, Send, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, Filter, Minus, RefreshCw, Search, Send, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Sources } from "../../../data/constant";
+import { LeadSourcePicker } from "../../BroadCasting/components/AudienceCheckList";
+import { leadPickText } from "../../BroadCasting/utils/leadPick";
 import Button from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Field";
 import Icon from "../../../components/ui/Icon";
@@ -10,6 +13,7 @@ import useDebounce from "../../../hooks/useDebounce";
 import {
   createLeadRecipientBatch,
   createLeadRecipientBatchFromFilter,
+  getEmailRecipientSources,
   getEmailRecipients,
 } from "../../../redux/api/emailMarketingApi";
 import { formatNumber } from "../emailUtils";
@@ -42,7 +46,14 @@ const initials = (name, email) =>
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
-// Leads that have an email address. The selected ones become a recipient
+const sourceLabel = (value) =>
+  Sources.find((s) => s.value === value)?.label ||
+  value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const ALL = { sources: [], campaigns: [] };
+
+// Leads that have an email address, narrowed by source and single ad campaign (same picker as
+// WhatsApp campaigns). The selected ones become a recipient
 // batch on the server and are handed to `onCompose({ batchId, count })`.
 // Bump `clearSignal` to drop the selection (after the email is sent).
 const RecipientsPanel = ({ onCompose, clearSignal }) => {
@@ -57,6 +68,28 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [allMatching, setAllMatching] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  // lead source / ad campaign filter: both empty = every lead
+  const [pick, setPick] = useState(ALL);
+  const [showFilter, setShowFilter] = useState(false);
+  const [sourceRows, setSourceRows] = useState([]);
+  const filtered = pick.sources.length > 0 || pick.campaigns.length > 0;
+  const sourceItems = useMemo(
+    () =>
+      sourceRows.map((s) => ({
+        value: s.source,
+        label: sourceLabel(s.source),
+        icon: CircleDashed,
+        count: s.count,
+        campaigns: s.campaigns || [],
+      })),
+    [sourceRows],
+  );
+
+  useEffect(() => {
+    getEmailRecipientSources()
+      .then((res) => setSourceRows(res?.sources || []))
+      .catch(() => setSourceRows([]));
+  }, []);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -64,7 +97,7 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
     setLoading(true);
     setFailed(false);
     try {
-      const res = await getEmailRecipients({ page, limit: PAGE_SIZE, search: debouncedSearch });
+      const res = await getEmailRecipients({ page, limit: PAGE_SIZE, search: debouncedSearch, ...pick });
       setRecipients(res?.doc || []);
       setTotal(res?.pagination?.total || 0);
     } catch {
@@ -72,7 +105,7 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch]);
+  }, [page, debouncedSearch, pick]);
 
   useEffect(() => {
     load();
@@ -83,11 +116,11 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
     setSelectedIds([]);
   };
 
-  // a new search starts again from page 1 with nothing selected
+  // a new search or filter starts again from page 1 with nothing selected
   useEffect(() => {
     setPage(1);
     clearSelection();
-  }, [debouncedSearch]);
+  }, [debouncedSearch, pick]);
 
   useEffect(() => {
     if (clearSignal) clearSelection();
@@ -115,7 +148,7 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
     setPreparing(true);
     try {
       const res = allMatching
-        ? await createLeadRecipientBatchFromFilter({ search: debouncedSearch })
+        ? await createLeadRecipientBatchFromFilter({ search: debouncedSearch, ...pick })
         : await createLeadRecipientBatch({ leadIds: selectedIds });
       const batchId = res?.doc?.recipientBatchId;
       if (!batchId) throw new Error();
@@ -169,6 +202,18 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
           />
         </div>
         <IconButton icon={RefreshCw} label="Refresh" onClick={load} disabled={loading} />
+        {sourceItems.length > 0 && (
+          <Button
+            size="sm"
+            variant={filtered ? "primary" : "secondary"}
+            icon={Filter}
+            onClick={() => setShowFilter((v) => !v)}
+            aria-expanded={showFilter}
+          >
+            {filtered ? "Source & ad campaign: filtered" : "Source & ad campaign"}
+            <ChevronDown className={`size-3.5 transition ${showFilter ? "rotate-180" : ""}`} aria-hidden />
+          </Button>
+        )}
 
         <div className="ml-auto flex items-center gap-1 text-xs text-app-text-muted">
           <span className="mr-1 whitespace-nowrap">
@@ -179,6 +224,24 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
         </div>
       </div>
 
+      {/* lead source / ad campaign filter */}
+      {showFilter && sourceItems.length > 0 && (
+        <div className="space-y-2 border-b border-app-border! p-3">
+          <LeadSourcePicker items={sourceItems} value={pick} onChange={setPick} onNone={() => setPick(ALL)} />
+          <p className="text-xs text-app-text-muted">
+            Showing leads {leadPickText(sourceItems, pick)}.
+            {filtered && (
+              <>
+                {" "}
+                <button type="button" className="text-blue-600 hover:underline dark:text-blue-400" onClick={() => setPick(ALL)}>
+                  Show all
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
+
       {/* selection bar */}
       {selectedCount > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-app-border! bg-blue-500/5 px-3 py-2 text-sm">
@@ -186,7 +249,7 @@ const RecipientsPanel = ({ onCompose, clearSignal }) => {
           {pageAllSelected && !allMatching && total > recipients.length && (
             <button type="button" onClick={() => setAllMatching(true)} className="text-blue-600 hover:underline dark:text-blue-400">
               Select all {formatNumber(total)}
-              {debouncedSearch ? " matching" : ""}
+              {debouncedSearch || filtered ? " matching" : ""}
             </button>
           )}
           <button type="button" onClick={clearSelection} className="text-app-text-muted hover:text-app-text hover:underline">

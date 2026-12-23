@@ -45,6 +45,10 @@ export const useCampaignDetails = (id) => {
           label: RECIPIENT_STATUS[value].label,
           count: counts[value],
         })),
+      // what they did after it (gian filters on repliedAt / tappedAt / clickedAt)
+      { value: "replied", label: "Replied", count: c.repliedCount || 0 },
+      { value: "tapped", label: "Tapped", count: c.tappedCount || 0 },
+      ...(c.linkUrl ? [{ value: "clicked", label: "Opened link", count: c.clickedCount || 0 }] : []),
     ];
   }, [lastCampaign]);
 

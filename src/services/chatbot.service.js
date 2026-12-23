@@ -1,25 +1,20 @@
 import { API_URLS } from "../config/env";
-import { getToken } from "../utils/session";
+import { authFetch } from "../utils/appAuth";
 import { isAiCreditsBlock, notifyAiCreditsBlocked } from "../utils/aiCreditsEvents";
 
 // "Ask Eazotel AI" is served by the Node API (gian: /api/v1/chatbot).
 const API_URL = `${API_URLS.node}/api/v1`;
 
 async function request(endpoint, options = {}) {
-  const token = getToken();
-  if (!token) {
-    throw new Error("Login token missing. Please log in again.");
-  }
   const headers = {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
     ...(options.headers || {}),
   };
 
   let response;
   try {
     // "omit": aapka backend CORS origin '*' use karta hai, jo credentials "include" ke saath browser block kar deta hai
-    response = await fetch(`${API_URL}${endpoint}`, { ...options, headers, credentials: "omit" });
+    response = await authFetch(`${API_URL}${endpoint}`, { ...options, headers, credentials: "omit" });
   } catch (cause) {
     const error = new Error(import.meta.env.DEV
       ? `Cannot reach ${API_URL}. Is the backend running, and does CORS allow this origin?`
@@ -82,9 +77,6 @@ export function deleteConversation(id) { return request(`/chatbot/conversations/
 // Sent as multipart, so not through request(), which always sends JSON.
 // gian answers { success:false, code, message } on failure, e.g. NO_SPEECH.
 export async function transcribeAudio(blob) {
-  const token = getToken();
-  if (!token) throw new Error("Login token missing. Please log in again.");
-
   const form = new FormData();
   const type = (blob.type || "audio/webm").split(";")[0];
   const extension = type.split("/")[1] || "webm";
@@ -92,9 +84,8 @@ export async function transcribeAudio(blob) {
 
   let response;
   try {
-    response = await fetch(`${API_URL}/chatbot/transcribe`, {
+    response = await authFetch(`${API_URL}/chatbot/transcribe`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
       body: form,
       credentials: "omit",
     });

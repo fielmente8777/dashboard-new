@@ -127,7 +127,10 @@ export default function WhatsAppMessageTemplate({ onCreate, onEdit, onAiDraft, o
       render: (t) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <IconButton icon={Eye} label="Preview" onClick={() => setPreviewing(t)} />
-          {onEdit && <IconButton icon={Pencil} label="Edit" onClick={() => onEdit(t)} />}
+          {/* a carousel's cards can't be changed after creation: make a new one */}
+          {onEdit && !(t.components || []).some((c) => c.type === "CAROUSEL") && (
+            <IconButton icon={Pencil} label="Edit" onClick={() => onEdit(t)} />
+          )}
           <IconButton icon={Trash2} label="Delete" tone="danger" onClick={() => remove(t)} />
         </div>
       ),

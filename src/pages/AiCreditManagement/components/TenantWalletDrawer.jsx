@@ -135,7 +135,7 @@ const TenantWalletDrawer = ({ tenantId, tab, onTabChange, thresholds, onClose })
           <div className="space-y-4">
             <LowCreditBanner state={creditState(tenant.availableCredits, thresholds)} balance={tenant.availableCredits} />
             <dl className="grid grid-cols-2 gap-4 rounded-xl border border-app-border! bg-app-surface p-4">
-              <Detail label="Available credits">{formatCredits(tenant.availableCredits)}</Detail>
+              <Detail label="Available balance">{formatCredits(tenant.availableCredits)}</Detail>
               <Detail label="Wallet status">
                 <Badge tone={STATUS_TONES[tenant.walletStatus]}>{capitalize(tenant.walletStatus)}</Badge>
               </Detail>

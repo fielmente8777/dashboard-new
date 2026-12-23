@@ -31,7 +31,7 @@ describe("comparisonRows", () => {
     assert.deepEqual(byLabel("Full users included"), ["1 (admin)", "3 (incl. admin)", "As quoted"]);
     assert.deepEqual(byLabel("Extra full user"), ["₹499 / month", "₹499 / month", "Volume pricing"]);
     assert.deepEqual(byLabel("Front-desk user"), ["₹149 / month", "₹149 / month", "Included"]);
-    assert.deepEqual(byLabel("AI credits per user / month"), ["100", "500", "Custom"]);
+    assert.deepEqual(byLabel("AI wallet money per user / month"), ["₹100", "₹500", "Custom"]);
     assert.deepEqual(byLabel("Support"), ["Email", "Priority", "Dedicated account manager"]);
   });
 
