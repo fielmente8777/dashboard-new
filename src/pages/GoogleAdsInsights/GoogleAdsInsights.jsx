@@ -12,6 +12,21 @@ import ServiceReportButton from "../../components/reports/ServiceReportButton";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import { integrationPath } from "../../routes/paths";
 import AdPreviews from "./components/AdPreviews";
+import CampaignFacts from "./components/CampaignFacts";
+import DemographicsReport from "./components/DemographicsReport";
+import {
+  ConversionsReport,
+  KeywordsReport,
+  LocationsReport,
+  NetworksReport,
+  SearchTermsReport,
+} from "./components/InsightReports";
+import TimeReport from "./components/TimeReport";
+import VisibilityCard from "./components/VisibilityCard";
+import ConversionsCard from "./components/ConversionsCard";
+import ScopeSwitcher from "./components/ScopeSwitcher";
+import SuggestionsCard from "./components/SuggestionsCard";
+import { buildSuggestions } from "./suggestions";
 import AdsFilters from "./components/AdsFilters";
 import BreakdownCards from "./components/BreakdownCards";
 import BreakdownTable from "./components/BreakdownTable";
@@ -20,13 +35,28 @@ import ChangesCard from "./components/ChangesCard";
 import CreateCampaignDialog from "./components/CreateCampaignDialog";
 import KpiGrid from "./components/KpiGrid";
 import PerformanceChart from "./components/PerformanceChart";
-import { ALL, formatDate, hasMetrics, timeAgo } from "./googleAdsUtils";
+import { ALL, formatCurrency, formatDate, hasMetrics, timeAgo } from "./googleAdsUtils";
+import { useAdsInsights } from "./hooks/useAdsInsights";
 import { useAdsManage } from "./hooks/useAdsManage";
 import { useGoogleAds } from "./hooks/useGoogleAds";
 import CurrencySwitcher from "../../components/Currency/CurrencySwitcher";
 
 const TITLE = "Google Ads";
-const DESCRIPTION = "Spend, clicks and conversions from your Google Ads campaigns.";
+const DESCRIPTION =
+  "Everything from your Google Ads: campaigns, keywords, search terms, places, people, hours and conversions.";
+
+// the reports under the charts, as in Google Ads' left menu
+const REPORT_TABS = [
+  { value: "items", label: "Campaigns" },
+  { value: "keywords", label: "Keywords" },
+  { value: "searchTerms", label: "Search terms" },
+  { value: "locations", label: "Locations" },
+  { value: "demographics", label: "Age & gender" },
+  { value: "time", label: "Day & time" },
+  { value: "networks", label: "Networks" },
+  { value: "conversions", label: "Conversions" },
+];
+const ITEMS_LABEL = { campaign: "Campaigns", adgroup: "Ad groups", ad: "Ads" };
 
 const MetricsSkeleton = () => (
   <>
@@ -126,6 +156,17 @@ const GoogleAdsInsights = () => {
   const accountId = selection.account && selection.account !== ALL ? selection.account : null;
   const manage = useAdsManage(accountId);
   const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState("items");
+  const skipInsights = { skip: !ads.connected };
+  const overview = useAdsInsights("overview", selection, ads.range, skipInsights);
+  // for the conversions card and the suggestions (the same requests the tabs make)
+  const conversionActions = useAdsInsights("conversionAction", selection, ads.range, skipInsights);
+  const keywordReport = useAdsInsights("keyword", selection, ads.range, skipInsights);
+  const searchTermReport = useAdsInsights("searchTerm", selection, ads.range, skipInsights);
+  const openTab = (value) => {
+    setTab(value);
+    document.getElementById("ads-reports")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const website = useSelector((state) => {
     const domain = state.userProfile.user?.Profile?.domain;
     return domain ? (String(domain).startsWith("http") ? domain : `https://${domain}`) : "";
@@ -230,9 +271,33 @@ const GoogleAdsInsights = () => {
         />
       );
     }
+    const suggestions = buildSuggestions({
+      totals,
+      derived,
+      overview: overview.data,
+      items: ads.breakdown.rows,
+      itemNoun: { campaign: "campaign", adgroup: "ad group", ad: "ad" }[ads.breakdown.level],
+      keywords: keywordReport.data?.rows || [],
+      searchTerms: searchTermReport.data?.rows || [],
+    });
+    // top: the numbers and what to do; then results and reach; then the trend and the split
     return (
       <div className={`space-y-4 transition-opacity ${summary.isFetching ? "opacity-60" : ""}`}>
         <KpiGrid totals={totals} derived={derived} previous={ads.previous.data} />
+        <SuggestionsCard suggestions={suggestions} onOpen={openTab} />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="xl:col-span-2">
+            <ConversionsCard
+              totals={totals}
+              derived={derived}
+              actions={conversionActions}
+              items={ads.breakdown.rows}
+              itemNoun={{ campaign: "campaign", adgroup: "ad group", ad: "ad" }[ads.breakdown.level]}
+              onOpenReport={() => openTab("conversions")}
+            />
+          </div>
+          <VisibilityCard query={overview} wholeCampaign={overview.wholeCampaign} />
+        </div>
         <PerformanceChart
           series={series}
           previousSeries={ads.previous.data?.series || []}
@@ -243,8 +308,40 @@ const GoogleAdsInsights = () => {
     );
   };
 
+  const selectedCampaign =
+    selection.campaign !== ALL ? campaigns.data?.find((c) => c.campaignId === selection.campaign) : null;
+  const selectedAdGroup =
+    selection.adGroup !== ALL ? adGroups.data?.find((g) => g.adGroupId === selection.adGroup) : null;
+  const reportProps = { selection, range: ads.range, onSync: ads.sync, syncing: ads.syncing };
+  const reports = {
+    keywords: <KeywordsReport {...reportProps} />,
+    searchTerms: <SearchTermsReport {...reportProps} />,
+    locations: <LocationsReport {...reportProps} />,
+    demographics: <DemographicsReport {...reportProps} />,
+    time: <TimeReport {...reportProps} />,
+    networks: <NetworksReport {...reportProps} />,
+    conversions: <ConversionsReport {...reportProps} format={formatCurrency} />,
+  };
+  const tabs = REPORT_TABS.map((t) =>
+    t.value === "items" ? { ...t, label: ITEMS_LABEL[ads.breakdown.level] || t.label } : t,
+  );
+
+  // for the new campaign dialog: what already converted, and today's spend per day
+  const rangeDays = Math.max(1, Math.round((new Date(ads.range.end) - new Date(ads.range.start)) / 86_400_000) + 1);
+  const campaignIdeas = {
+    dailySpend: totals?.cost ? totals.cost / rangeDays : 0,
+    keywords: [
+      ...new Set(
+        [...(searchTermReport.data?.rows || []), ...(keywordReport.data?.rows || [])]
+          .filter((r) => r.conversions > 0 && r.label)
+          .sort((a, b) => b.conversions - a.conversions)
+          .map((r) => r.label.toLowerCase()),
+      ),
+    ],
+  };
+
   const syncedLine = ads.lastSync
-    ? `Synced ${timeAgo(ads.lastSync)} · each sync pulls the last 90 days`
+    ? `Synced ${timeAgo(ads.lastSync)} · updates by itself when you open this page (every 6 hours at most)`
     : "Not synced yet · a sync pulls the last 90 days";
 
   return (
@@ -268,7 +365,7 @@ const GoogleAdsInsights = () => {
       {ads.syncing ? (
         <div className="anim-enter flex items-center gap-2 rounded-xl border border-blue-500/30! bg-blue-500/5 px-4 py-3 text-sm text-blue-700 dark:text-blue-300">
           <Icon icon={Loader2} className="animate-spin" />
-          Pulling the last 90 days from Google Ads. This can take a minute; you can keep using the page.
+          Getting the latest numbers from Google Ads. This can take a minute; you can keep using the page.
         </div>
       ) : (
         <p className="-mt-2 text-xs text-app-text-muted">{syncedLine}</p>
@@ -313,10 +410,37 @@ const GoogleAdsInsights = () => {
             </div>
           )}
 
+          {selectedCampaign && <CampaignFacts campaign={selectedCampaign} adGroup={selectedAdGroup} />}
+
           {metrics()}
 
           {selection.account && (
+            <div id="ads-reports" className="scroll-mt-4 space-y-3">
+              <ScopeSwitcher
+                selection={selection}
+                select={select}
+                campaigns={campaigns}
+                adGroups={adGroups}
+                ads={ads.ads}
+                tabs={tabs}
+                tab={tab}
+                onTab={setTab}
+              />
+            </div>
+          )}
+
+          {selection.account && tab !== "items" && (
+            <Card
+              title={tabs.find((t) => t.value === tab)?.label}
+              description={`${formatDate(ads.range.start)} – ${formatDate(ads.range.end)} · ${selectedStep?.label || ""}`}
+            >
+              {reports[tab]}
+            </Card>
+          )}
+
+          {selection.account && tab === "items" && (
             <BreakdownTable
+              key={ads.breakdown.level}
               breakdown={ads.breakdown}
               scopeName={
                 ads.breakdown.level === "campaign" ? null : steps.find((s) =>
@@ -336,7 +460,7 @@ const GoogleAdsInsights = () => {
             />
           )}
 
-          {selection.adGroup !== ALL && (
+          {tab === "items" && selection.adGroup !== ALL && (
             <AdPreviews
               ads={ads.ads.data || []}
               statsById={adStats}
@@ -360,6 +484,7 @@ const GoogleAdsInsights = () => {
         open={creating}
         accountId={accountId}
         website={website}
+        ideas={campaignIdeas}
         onClose={() => setCreating(false)}
       />
     </PageShell>

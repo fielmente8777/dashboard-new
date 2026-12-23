@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, ChevronsUpDown, PauseCircle, Plus, Search } from "lucide-react";
+import { Check, CheckCircle2, ChevronsUpDown, FlaskConical, PauseCircle, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useToast } from "../../context/ToastContext";
@@ -44,14 +44,21 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     .toUpperCase();
 
   const isActive = (client) => client?.active !== false;
-  const activeCount = clients.filter(isActive).length;
-  const shownClients = clients.filter((client) =>
-    statusFilter === "all" ? true : statusFilter === "active" ? isActive(client) : !isActive(client),
-  );
+  // Active / Inactive are real clients only; the team's own test dashboards have their own chip
+  const realClients = clients.filter((client) => !client.test);
+  const testCount = clients.length - realClients.length;
+  const activeCount = realClients.filter(isActive).length;
+  const shownClients = clients.filter((client) => {
+    if (statusFilter === "all") return true;
+    if (statusFilter === "test") return client.test;
+    if (client.test) return false;
+    return statusFilter === "active" ? isActive(client) : !isActive(client);
+  });
   const filters = [
     { value: "all", label: "All", count: clients.length },
     { value: "active", label: "Active", count: activeCount },
-    { value: "inactive", label: "Inactive", count: clients.length - activeCount },
+    { value: "inactive", label: "Inactive", count: realClients.length - activeCount },
+    ...(testCount > 0 ? [{ value: "test", label: "Test", count: testCount }] : []),
   ];
 
   // close the list once the dashboard has moved to the other account
@@ -177,7 +184,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
               <p className="px-3 py-2 text-xs text-white/50">
                 {search.trim()
                   ? `No ${statusFilter === "all" ? "" : `${statusFilter} `}account matches "${search.trim()}"`
-                  : `No ${statusFilter} accounts`}
+                  : `No ${statusFilter === "test" ? "test" : statusFilter} accounts`}
               </p>
             )}
             {isOwner &&
@@ -192,7 +199,13 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                     key={client?.ndid || client?.hotelName}
                     type="button"
                     onClick={() => handleSwitch(client)}
-                    title={active ? "Active: services running" : "Inactive: paused or subscription ended"}
+                    title={
+                      client.test
+                        ? "Test account: an Eazotel team member's own dashboard"
+                        : active
+                          ? "Active: services running"
+                          : "Inactive: paused or subscription ended"
+                    }
                     disabled={Boolean(switchingTo)}
                     className={`${optionClassName} ${isCurrent ? "bg-white/10" : "hover:bg-white/10"} ${switchingTo && !isSwitching ? "opacity-50" : ""}`}
                   >
@@ -201,7 +214,11 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                         <span className={`truncate text-sm font-medium ${active ? "text-white" : "text-white/55"}`}>
                           {client?.hotelName}
                         </span>
-                        {active ? (
+                        {client.test ? (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sky-400/15 px-1.5 py-px text-[10px] font-medium text-sky-300">
+                            <FlaskConical size={10} aria-hidden /> Test
+                          </span>
+                        ) : active ? (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-400/15 px-1.5 py-px text-[10px] font-medium text-emerald-300">
                             <CheckCircle2 size={10} aria-hidden /> Active
                           </span>

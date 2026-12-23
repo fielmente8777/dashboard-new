@@ -9,6 +9,8 @@ import { addDays, DATE_PRESETS, toISODate } from "../../utils/datePresets";
 import Button from "../ui/Button";
 import DatePopover from "../ui/DatePopover";
 import DateRangePanel from "../ui/DateRangePanel";
+import ReportOptions from "./ReportOptions";
+import { useReportPrefs } from "./reportPrefs";
 
 const fromCommon = (key) => DATE_PRESETS.find((p) => p.key === key);
 const PRESETS = [
@@ -32,11 +34,12 @@ const ServiceReportButton = ({ part, label = "Download report", size = "md", ali
   const triggerRef = useRef(null);
   const [create, { isLoading }] = useCreateDashboardReportMutation();
   const close = useCallback(() => setOpen(false), []);
+  const [prefs, setPrefs] = useReportPrefs();
 
   const submit = async ({ start, end }) => {
     let report;
     try {
-      report = await create({ hid, sections: [part], since: start, until: end }).unwrap();
+      report = await create({ hid, sections: [part], since: start, until: end, language: prefs.language, ai: prefs.ai }).unwrap();
     } catch (error) {
       showToast({ message: getApiErrorMessage(error, "Could not make the report."), type: "error" });
       return;
@@ -63,7 +66,7 @@ const ServiceReportButton = ({ part, label = "Download report", size = "md", ali
           title={`${partLabel(part)} report`}
           align={align}
           width={576}
-          height={560}
+          height={640}
           showTitle
           onClose={isLoading ? () => {} : close}
         >
@@ -78,6 +81,7 @@ const ServiceReportButton = ({ part, label = "Download report", size = "md", ali
               submitIcon={FileDown}
               loading={isLoading}
               hint="Up to one year. The PDF uses the same look as the monthly report."
+              extra={<ReportOptions value={prefs} onChange={setPrefs} compact disabled={isLoading} />}
               onCancel={close}
               onSubmit={submit}
             />

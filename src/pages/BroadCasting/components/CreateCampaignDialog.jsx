@@ -50,6 +50,7 @@ import { AudienceCheckList, AudienceRecap, LeadSourcePicker } from "./AudienceCh
 import { leadPickText } from "../utils/leadPick";
 import CreateTemplate from "../../Channels/Whatsapp/components/CreateTemplate";
 import TestSendDialog from "./TestSendDialog";
+import { StaffAddBalance } from "../../Channels/Whatsapp/components/WhatsAppCredits/StaffWalletPanel";
 import Switch from "../../../components/ui/Switch";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
 
@@ -156,20 +157,26 @@ const segmentItems = (facets, categories) =>
     count: facets?.segments?.find((x) => x.segment === s.value)?.count || 0,
   })).filter((s) => s.count > 0);
 
-const Summary = ({ icon: SumIcon, label, children, tone = "" }) => (
-  <div className="flex items-center gap-3 rounded-xl bg-app-surface-secondary px-3 py-2.5">
-    <SumIcon
-      className={`size-4 shrink-0 text-app-text-muted ${tone}`}
-      aria-hidden
-    />
-    <div className="min-w-0">
-      <p className="text-[11px] text-app-text-muted">{label}</p>
-      <p className="text-sm font-semibold tabular-nums text-app-text">
-        {children}
-      </p>
-    </div>
+// One fact about the campaign: the icon and label on top, the value under them, and an
+// optional smaller line under the value (so long text doesn't squeeze the value).
+const Summary = ({ icon: SumIcon, label, children, sub, tone = "" }) => (
+  <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-app-surface-secondary px-3.5 py-3">
+    <p className="flex items-center gap-1.5 text-xs text-app-text-muted">
+      <SumIcon className={`size-3.5 shrink-0 ${tone || "text-app-text-muted"}`} aria-hidden />
+      <span className="truncate">{label}</span>
+    </p>
+    <p className={`text-lg font-semibold leading-tight tabular-nums ${tone.includes("red") ? tone : "text-app-text"}`}>
+      {children}
+    </p>
+    {sub && <p className="text-xs leading-snug text-app-text-muted">{sub}</p>}
   </div>
 );
+
+// "about 3 days: 1,800 today, then 1,800 a day" → ["~3 days", "1,800 today, then 1,800 a day"]
+const splitDuration = (text = "") => {
+  const [head, ...rest] = text.replace(/^about /, "~").split(": ");
+  return [head, rest.join(": ")];
+};
 
 /**
  * "New WhatsApp campaign": a name, who gets it (guests & leads by source, an imported file, trade
@@ -515,8 +522,8 @@ const CreateCampaignDialog = ({
           </>
         </Step>
 
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Summary icon={Users} label="Contacts reached">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <Summary icon={Users} label="Contacts reached" sub="Different WhatsApp numbers">
             {f.audienceLoading ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
@@ -525,16 +532,17 @@ const CreateCampaignDialog = ({
           </Summary>
           <Summary
             icon={IndianRupee}
-            label="Cost (WhatsApp wallet)"
-            tone={f.walletShort ? "text-red-600" : ""}
+            label="Cost"
+            tone={f.walletShort ? "text-red-600 dark:text-red-400" : ""}
+            sub={f.walletShort ? "More than the wallet has" : "From the WhatsApp wallet"}
           >
             {f.audienceLoading ? <Loader2 className="size-4 animate-spin" /> : formatRupees(f.cost)}
           </Summary>
-          <Summary icon={Clock} label="Takes">
-            {f.duration ? f.duration.text.replace(/^about /, "~") : "—"}
+          <Summary icon={Clock} label="Takes" sub={f.duration ? splitDuration(f.duration.text)[1] : null}>
+            {f.duration ? splitDuration(f.duration.text)[0] : "—"}
           </Summary>
-          <Summary icon={ShieldCheck} label="Sent from" tone="text-emerald-600">
-            Your WhatsApp number
+          <Summary icon={ShieldCheck} label="Sent from" tone="text-emerald-600" sub="Your own number, so replies come to you">
+            Your WhatsApp
           </Summary>
         </div>
         {f.walletBalance != null && (
@@ -550,6 +558,8 @@ const CreateCampaignDialog = ({
               : " Messages that fail are not charged."}
           </p>
         )}
+        {/* Eazotel staff switched into the client: top up the wallet here (hotels never see it) */}
+        {f.walletShort && <StaffAddBalance onChanged={() => f.refetchLimits?.()} />}
         {f.limitsKnown && (
           <p className="text-xs text-app-text-muted">
             Meta lets your number message{" "}

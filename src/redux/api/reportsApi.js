@@ -24,6 +24,25 @@ export const REPORT_PARTS = [
 ];
 export const partLabel = (key) => REPORT_PARTS.find((p) => p.key === key)?.label ?? key;
 
+// the languages a report PDF can be made in (gian's REPORT_LANGUAGES; /languages gives the same)
+export const REPORT_LANGUAGES = [
+  { code: "en", name: "English", native: "English" },
+  { code: "hi", name: "Hindi", native: "हिन्दी" },
+  { code: "mr", name: "Marathi", native: "मराठी" },
+  { code: "ne", name: "Nepali", native: "नेपाली" },
+  { code: "fr", name: "French", native: "Français" },
+  { code: "de", name: "German", native: "Deutsch" },
+  { code: "es", name: "Spanish", native: "Español" },
+  { code: "it", name: "Italian", native: "Italiano" },
+  { code: "pt", name: "Portuguese", native: "Português" },
+  { code: "nl", name: "Dutch", native: "Nederlands" },
+];
+export const languageLabel = (code) => {
+  const lang = REPORT_LANGUAGES.find((l) => l.code === (code || "en"));
+  if (!lang) return code;
+  return lang.native === lang.name ? lang.name : `${lang.name} · ${lang.native}`;
+};
+
 export const reportsApi = baseApi
   .enhanceEndpoints({ addTagTypes: ["DashboardReports", "DashboardReportSettings"] })
   .injectEndpoints({
@@ -43,7 +62,8 @@ export const reportsApi = baseApi
         extraOptions: { service: SERVICE },
       }),
 
-      // { hid, sections, since, until } -> the new report. Reading every part can take a minute.
+      // { hid, sections, since, until, language?, ai? } -> the new report. Reading every part
+      // (and the AI writing its summary) can take a minute.
       createDashboardReport: build.mutation({
         query: (body) => ({ url: `${BASE}/reports`, method: "POST", body }),
         transformResponse: doc,
@@ -51,12 +71,12 @@ export const reportsApi = baseApi
         extraOptions: { service: SERVICE },
       }),
 
-      // { id, emails?, parts? } -> { status, to, failed }
+      // { id, emails?, parts?, language? } -> { status, to, failed }
       sendDashboardReport: build.mutation({
-        query: ({ id, emails, parts }) => ({
+        query: ({ id, emails, parts, language }) => ({
           url: `${BASE}/reports/${id}/send`,
           method: "POST",
-          body: { ...(emails?.length && { emails }), ...(parts?.length && { parts }) },
+          body: { ...(emails?.length && { emails }), ...(parts?.length && { parts }), ...(language && { language }) },
         }),
         transformResponse: doc,
         invalidatesTags: ["DashboardReports"],
@@ -69,7 +89,7 @@ export const reportsApi = baseApi
         extraOptions: { service: SERVICE },
       }),
 
-      // hid -> { settings: { monthly, emails, sections }, recipients, defaults }
+      // hid -> { settings: { monthly, emails, sections, language, ai }, recipients, defaults }
       getDashboardReportSettings: build.query({
         query: (hid) => ({ url: `${BASE}/settings`, params: { hid } }),
         transformResponse: doc,
@@ -77,7 +97,7 @@ export const reportsApi = baseApi
         extraOptions: { service: SERVICE },
       }),
 
-      // { hid, monthly, emails|null, sections|null }
+      // { hid, monthly, emails|null, sections|null, language, ai }
       saveDashboardReportSettings: build.mutation({
         query: (body) => ({ url: `${BASE}/settings`, method: "PUT", body }),
         transformResponse: doc,
@@ -97,16 +117,29 @@ export const {
   useSaveDashboardReportSettingsMutation,
 } = reportsApi;
 
-// The report's PDF (all of it, or only `parts`), saved to the browser's downloads.
-export async function downloadDashboardReportPdf(id, parts) {
-  const query = parts?.length ? `?parts=${encodeURIComponent(parts.join(","))}` : "";
+// The report's PDF (all of it, or only `parts`; in `language`, else the report's own),
+// saved to the browser's downloads. Another language is translated by AI the first time.
+export async function downloadDashboardReportPdf(id, parts, language) {
+  const params = new URLSearchParams();
+  if (parts?.length) params.set("parts", parts.join(","));
+  if (language) params.set("lang", language);
+  const query = params.size ? `?${params}` : "";
   const response = await authFetch(`${API_URLS[SERVICE]}${BASE}/reports/${id}/pdf${query}`);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     // gian answers errors as { responseMessage }
     throw new Error(body?.responseMessage || body?.message || body?.error || "Could not download the report.");
   }
-  const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "Report.pdf";
+  const disposition = response.headers.get("content-disposition") || "";
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  let filename = /filename="([^"]+)"/.exec(disposition)?.[1] || "Report.pdf";
+  if (utf8) {
+    try {
+      filename = decodeURIComponent(utf8);
+    } catch {
+      // keep the plain name
+    }
+  }
   const url = URL.createObjectURL(await response.blob());
   const link = Object.assign(document.createElement("a"), { href: url, download: filename });
   document.body.appendChild(link);

@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/env";
-import { isViewerSession } from "./session";
+import { isSwitchedAccount, isViewerSession } from "./session";
 import { getToken } from "./session";
+import { pageLabel } from "./viewerPageReporter";
 import { LEAD_ACTIONS, OPEN_AGAIN_AFTER_MS, short } from "./leadActivity.js";
 
 // Mutations that are not "a change someone made": reads, previews, AI drafts, chat messages
@@ -150,6 +151,26 @@ class ActivityReporter {
         attemptedBy: short(assignee) || null,
         status: status ? String(status) : null,
       },
+    });
+  }
+
+  /**
+   * An Eazotel staff member inside a client's dashboard (after "Open dashboard") opened a page:
+   * logged once per page every 10 minutes, so the console's Activity shows where they went.
+   * Nothing is sent for the hotel's own users (their page views aren't logged).
+   */
+  pageOpened(page, hid = null) {
+    if (!page || !isSwitchedAccount()) return;
+    const key = `page:${page}`;
+    const before = this.known.get(key);
+    if (before?.openedAt && Date.now() - before.openedAt < OPEN_AGAIN_AFTER_MS) return;
+    this.remember(key, { openedAt: Date.now() });
+    const label = pageLabel(page).slice(0, 120);
+    this.record({
+      action: "dashboard.action",
+      hid: hid ? String(hid) : null,
+      summary: `Opened ${label}`,
+      details: { endpoint: "openPage", label: "Opened a page", page: page.slice(0, 200) },
     });
   }
 

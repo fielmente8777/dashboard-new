@@ -5,11 +5,27 @@ import { useEffect, useRef } from "react";
 // is scrolled into view, also when it is chosen by a link (?tab=...).
 const Tabs = ({ tabs, value, onChange, className = "" }) => {
   const listRef = useRef(null);
+  const shown = useRef(false);
 
   useEffect(() => {
-    const active = listRef.current?.querySelector('[aria-selected="true"]');
-    // "nearest" leaves the page itself where it is
-    active?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    const reveal = (behavior) =>
+      listRef.current
+        ?.querySelector('[aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+    // "nearest" leaves the page itself where it is; the first time it jumps
+    // straight there (a tab opened by a link), after that it glides
+    if (shown.current) {
+      reveal("smooth");
+      return undefined;
+    }
+    shown.current = true;
+    reveal("auto");
+    // the web font can arrive later and widen the tabs: look again then
+    let live = true;
+    document.fonts?.ready.then(() => live && reveal("auto"));
+    return () => {
+      live = false;
+    };
   }, [value]);
 
   return (
