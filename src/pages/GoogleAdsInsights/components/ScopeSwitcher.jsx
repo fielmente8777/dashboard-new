@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import Button from "../../../components/ui/Button";
 import Icon from "../../../components/ui/Icon";
+import ScrollArea from "../../../components/ui/ScrollArea";
 import SelectMenu from "../../../components/ui/SelectMenu";
 import Tabs from "../../../components/ui/Tabs";
 import { ALL } from "../googleAdsUtils";
@@ -43,9 +44,9 @@ const ScopeSwitcher = ({ selection, select, campaigns, adGroups, ads, tabs, tab,
 
   return (
     <div className="rounded-xl border border-app-border! bg-app-surface">
-      <div className="overflow-x-auto px-3 pt-3">
+      <ScrollArea arrows label="Reports" className="px-3 pt-3">
         <Tabs tabs={tabs} value={tab} onChange={onTab} className="flex-nowrap!" />
-      </div>
+      </ScrollArea>
       <div className="mt-3 flex flex-col gap-3 border-t border-app-border! px-3 py-3 sm:flex-row sm:items-end">
         {back && (
           <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={select.back} className="shrink-0 self-start sm:self-end">
