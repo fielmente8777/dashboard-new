@@ -19,11 +19,13 @@ import {
 } from "../../../components/Charts/chartTheme";
 import Card from "../../../components/ui/Card";
 import Segmented from "../../../components/ui/Segmented";
+import SelectMenu from "../../../components/ui/SelectMenu";
 import { addDays, parseISODate, toISODate } from "../../../utils/datePresets";
 import {
   formatCurrency,
   formatCurrencyCompact,
   formatNumber,
+  formatPercent,
   previousRange,
 } from "../googleAdsUtils";
 
@@ -31,8 +33,19 @@ const METRICS = [
   { value: "cost", label: "Spend", format: formatCurrency, axis: formatCurrencyCompact },
   { value: "clicks", label: "Clicks", format: formatNumber, axis: formatCompact },
   { value: "impressions", label: "Impressions", format: formatNumber, axis: formatCompact },
-  { value: "conversions", label: "Conversions", format: formatNumber, axis: formatCompact },
+  { value: "conversions", label: "Conv.", format: formatNumber, axis: formatCompact },
+  { value: "ctr", label: "CTR", format: formatPercent, axis: (n) => `${(n * 100).toFixed(1)}%` },
+  { value: "averageCpc", label: "CPC", format: formatCurrency, axis: formatCurrencyCompact },
+  { value: "conversionsValue", label: "Value", format: formatCurrency, axis: formatCurrencyCompact },
 ];
+
+// a day's number of the chosen metric (rates are worked out from the day's totals)
+const valueOf = (row, metric) => {
+  if (!row) return 0;
+  if (metric === "ctr") return row.impressions > 0 ? row.clicks / row.impressions : 0;
+  if (metric === "averageCpc") return row.clicks > 0 ? row.cost / row.clicks : 0;
+  return row[metric] || 0;
+};
 
 const COLOR = CHART_COLORS[0];
 
@@ -58,8 +71,8 @@ const PerformanceChart = ({ series = [], previousSeries = [], range }) => {
     const previousDays = days(previousRange(range));
     return days(range).map((date, i) => ({
       date,
-      value: current.get(date)?.[metric] || 0,
-      previous: before.get(previousDays.at(i))?.[metric] || 0,
+      value: valueOf(current.get(date), metric),
+      previous: valueOf(before.get(previousDays.at(i)), metric),
       previousDate: previousDays.at(i),
     }));
   }, [series, previousSeries, range, metric]);
@@ -69,12 +82,24 @@ const PerformanceChart = ({ series = [], previousSeries = [], range }) => {
       title="Performance over time"
       description="Daily, with the previous period as a dashed line"
       actions={
-        <Segmented
-          label="Metric"
-          options={METRICS}
-          value={metric}
-          onChange={setMetric}
-        />
+        <>
+          {/* 7 choices do not fit a phone: a dropdown there, buttons from md up */}
+          <SelectMenu
+            label="Metric"
+            options={METRICS}
+            value={metric}
+            onChange={setMetric}
+            searchable={false}
+            className="w-40 md:hidden!"
+          />
+          <Segmented
+            label="Metric"
+            options={METRICS}
+            value={metric}
+            onChange={setMetric}
+            className="hidden! md:inline-flex!"
+          />
+        </>
       }
     >
       <div className="h-72">

@@ -14,6 +14,8 @@ import {
   useGetReportPartsQuery,
 } from "../../../redux/api/reportsApi";
 import { DATE_PRESETS } from "../../../utils/datePresets";
+import ReportOptions from "../../../components/reports/ReportOptions";
+import { useReportPrefs } from "../../../components/reports/reportPrefs";
 
 const lastMonth = DATE_PRESETS.find((p) => p.key === "lastMonth");
 const DEFAULT_RANGE = { ...lastMonth.get(), preset: "lastMonth", label: lastMonth.label };
@@ -63,6 +65,7 @@ const CreateReportPanel = ({ hid, onCreated, onParts, onEmail }) => {
   const [range, setRange] = useState(DEFAULT_RANGE);
   const [picked, setPicked] = useState(null);
   const [made, setMade] = useState(null);
+  const [prefs, setPrefs] = useReportPrefs();
 
   const info = useMemo(() => new Map((partsQuery.data || []).map((p) => [p.key, p])), [partsQuery.data]);
 
@@ -78,7 +81,7 @@ const CreateReportPanel = ({ hid, onCreated, onParts, onEmail }) => {
   const submit = async () => {
     let report;
     try {
-      report = await create({ hid, sections: chosen, since: range.start, until: range.end }).unwrap();
+      report = await create({ hid, sections: chosen, since: range.start, until: range.end, language: prefs.language, ai: prefs.ai }).unwrap();
     } catch (error) {
       showToast({ message: getApiErrorMessage(error, "Could not create the report."), type: "error" });
       return;
@@ -123,10 +126,14 @@ const CreateReportPanel = ({ hid, onCreated, onParts, onEmail }) => {
         )}
       </Card>
 
+      <Card title="3 · Language & AI" description="The whole PDF in the language picked: titles, labels and the AI's summary. Names, numbers and searches stay as they are.">
+        <ReportOptions value={prefs} onChange={setPrefs} disabled={isLoading} />
+      </Card>
+
       <div className="flex flex-col gap-3 rounded-xl border border-app-border! bg-app-surface p-4 sm:flex-row sm:items-center">
         <p className="min-w-0 flex-1 text-sm text-app-text-muted">
           {isLoading
-            ? "Reading leads, ads, Google and Meta for these dates. This can take up to a minute."
+            ? `Reading leads, ads, Google and Meta for these dates${prefs.ai ? ", then the AI writes the summary" : ""}${prefs.language !== "en" ? " and translates it" : ""}. This can take a minute or two."`
             : `${chosen.length} part${chosen.length === 1 ? "" : "s"} · ${range.label || `${range.start} – ${range.end}`}`}
         </p>
         <Button icon={FileBarChart} loading={isLoading} disabled={!chosen.length || !hid} onClick={submit} className="w-full sm:w-auto">

@@ -10,6 +10,7 @@ import TagInput from "../../../components/ui/TagInput";
 import { useToast } from "../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { REPORT_PARTS, useGetDashboardReportSettingsQuery, useSaveDashboardReportSettingsMutation } from "../../../redux/api/reportsApi";
+import ReportOptions from "../../../components/reports/ReportOptions";
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const EMAIL_RE = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
@@ -27,7 +28,14 @@ const MonthlySettings = ({ hid }) => {
   const [form, setForm] = useState(null);
 
   useEffect(() => {
-    if (saved) setForm({ monthly: saved.monthly, emails: saved.emails ?? [], sections: saved.sections ?? REPORT_PARTS.map((p) => p.key) });
+    if (saved)
+      setForm({
+        monthly: saved.monthly,
+        emails: saved.emails ?? [],
+        sections: saved.sections ?? REPORT_PARTS.map((p) => p.key),
+        language: saved.language || "en",
+        ai: saved.ai === true,
+      });
   }, [saved]);
 
   if (query.isLoading || !form) return <Skeleton className="h-72" />;
@@ -37,8 +45,15 @@ const MonthlySettings = ({ hid }) => {
     monthly: form.monthly,
     emails: form.emails.length ? form.emails : null,
     sections: allParts ? null : form.sections,
+    language: form.language,
+    ai: form.ai,
   };
-  const dirty = body.monthly !== saved.monthly || !same(body.emails, saved.emails) || !same(body.sections, saved.sections);
+  const dirty =
+    body.monthly !== saved.monthly ||
+    !same(body.emails, saved.emails) ||
+    !same(body.sections, saved.sections) ||
+    body.language !== (saved.language || "en") ||
+    body.ai !== (saved.ai === true);
   const invalid = form.emails.filter((e) => !EMAIL_RE.test(e));
   const toggle = (key) =>
     setForm({ ...form, sections: form.sections.includes(key) ? form.sections.filter((k) => k !== key) : [...form.sections, key] });
@@ -80,6 +95,13 @@ const MonthlySettings = ({ hid }) => {
           }
         >
           <TagInput suggest="email" value={form.emails} onChange={(emails) => setForm({ ...form, emails: emails.slice(0, 10) })} placeholder={defaults?.[0] || "name@hotel.com"} />
+        </Field>
+        <Field
+          as="div"
+          label="Language & AI"
+          hint={form.ai ? "The AI summary is charged to AI credits each month. Without credits the report still goes, without it." : "Off: the report has the numbers and Eazotel's fixed advice only."}
+        >
+          <ReportOptions value={{ language: form.language, ai: form.ai }} onChange={(patch) => setForm({ ...form, ...patch })} />
         </Field>
         <Field as="div" label="In the monthly report" hint={form.sections.length ? "Parts that aren't connected show as missing in the PDF." : "Tick at least one part."}>
           <div className="flex flex-wrap gap-2">

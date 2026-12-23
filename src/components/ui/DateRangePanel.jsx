@@ -34,6 +34,7 @@ const DateBox = ({ label, value, active, onClick }) => (
 // onClear        shows a Clear button
 // submitLabel, submitIcon, loading    the main button
 // hint           a line of help above the buttons
+// extra          more choices, in a row above the buttons (a report's language …)
 // sheet          true on a phone, as DatePopover says
 const DateRangePanel = ({
   presets,
@@ -47,6 +48,7 @@ const DateRangePanel = ({
   submitIcon,
   loading = false,
   hint,
+  extra,
   sheet,
 }) => {
   const [draft, setDraft] = useState(initial || EMPTY);
@@ -129,6 +131,7 @@ const DateRangePanel = ({
         </div>
       </div>
 
+      {extra && <div className="shrink-0 border-t border-app-border! px-4 py-2.5">{extra}</div>}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-app-border! px-4 py-3">
         <div className={`text-xs ${sheet ? "w-full" : "min-w-0 flex-1"}`}>
           <p className="truncate text-app-text-muted">

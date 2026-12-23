@@ -29,6 +29,51 @@ const MATCH = [
   { value: "EXACT", label: "Exact" },
 ];
 
+// ready-made lines for hotels; a click puts one in the next empty box
+const HEADLINE_IDEAS = [
+  "Official Website",
+  "Book Direct & Save",
+  "Best Rate Guaranteed",
+  "Free Breakfast Included",
+  "Free Cancellation",
+  "Free Wi-Fi & Parking",
+  "Family Rooms Available",
+  "Book Your Stay Today",
+];
+const DESCRIPTION_IDEAS = [
+  "Book direct on our official website for the best price and free cancellation.",
+  "Comfortable rooms, warm service and a great location. Check availability now.",
+  "Plan your stay with us. Call or book online in a minute.",
+];
+
+// the keywords typed, one per line, each once (case ignored)
+const keywordList = (text) => {
+  const seen = new Set();
+  return text
+    .split("\n")
+    .map((k) => k.trim())
+    .filter((k) => k && !seen.has(k.toLowerCase()) && seen.add(k.toLowerCase()));
+};
+
+const Chips = ({ items, onPick, used = [] }) => (
+  <div className="flex flex-wrap gap-1.5">
+    {items.map((text) => {
+      const taken = used.some((u) => u.toLowerCase() === text.toLowerCase());
+      return (
+        <button
+          key={text}
+          type="button"
+          disabled={taken}
+          onClick={() => onPick(text)}
+          className="inline-flex items-center gap-1 rounded-full border border-app-border! px-2.5 py-1 text-xs text-app-text hover:border-blue-500! hover:text-blue-600 disabled:opacity-40"
+        >
+          <Icon icon={Plus} size="xs" /> {text}
+        </button>
+      );
+    })}
+  </div>
+);
+
 const blank = (website) => ({
   name: "",
   dailyBudget: "",
@@ -52,7 +97,7 @@ const isUrl = (v) => {
 
 // what is missing on each step (empty = the step is fine)
 const stepProblems = (f) => {
-  const kw = f.keywords.split("\n").map((k) => k.trim()).filter(Boolean);
+  const kw = keywordList(f.keywords);
   const h = f.headlines.map((x) => x.trim()).filter(Boolean);
   const d = f.descriptions.map((x) => x.trim()).filter(Boolean);
   return [
@@ -137,7 +182,8 @@ const AdPreview = ({ form }) => {
 // one responsive search ad. "Check with Google" asks Google to validate it
 // without creating anything; "Create" makes it PAUSED, so nothing spends until
 // someone switches it on in the campaigns table.
-const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
+// ideas: { keywords: [search terms and keywords that converted], dailySpend } from the page
+const CreateCampaignDialog = ({ open, accountId, website, ideas = {}, onClose }) => {
   const { showToast } = useToast();
   const [form, setForm] = useState(() => blank(website));
   const [step, setStep] = useState(0);
@@ -146,13 +192,17 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
   const [findPlaces, places] = useLazySearchAdsLocationsQuery();
   const [create, { isLoading: creating }] = useCreateAdsCampaignMutation();
 
+  // a closed dialog keeps what was typed (it is cleared after a campaign is created)
   useEffect(() => {
     if (!open) return;
-    setForm(blank(website));
-    setStep(0);
     setChecked(false);
     setPlaceQuery("");
+    setForm((f) => (f.finalUrl === "https://" && website ? { ...f, finalUrl: website } : f));
   }, [open, website]);
+  const reset = () => {
+    setForm(blank(website));
+    setStep(0);
+  };
 
   // places as you type (a short pause between letters)
   useEffect(() => {
@@ -170,7 +220,17 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
   // a step can be opened once every step before it is complete
   const firstBad = problems.findIndex((p) => p.length > 0);
   const firstOpen = firstBad === -1 ? STEPS.length - 1 : firstBad;
-  const keywords = form.keywords.split("\n").map((k) => k.trim()).filter(Boolean);
+  const keywords = keywordList(form.keywords);
+  const typedLines = form.keywords.split("\n").map((k) => k.trim()).filter(Boolean).length;
+  const addKeyword = (text) => set({ keywords: [...keywords, text].join("\n") });
+  const fillNext = (key, text) => {
+    const list = form[key];
+    const empty = list.findIndex((x) => !x.trim());
+    const limit = key === "headlines" ? 15 : 4;
+    if (empty >= 0) set({ [key]: list.map((x, i) => (i === empty ? text : x)) });
+    else if (list.length < limit) set({ [key]: [...list, text] });
+  };
+  const budgetPicks = [500, 1000, 2000, 5000];
 
   const payload = () => ({
     accountId,
@@ -193,6 +253,7 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
         showToast({ message: "Google accepted the campaign. You can create it now.", type: "success" });
       } else {
         showToast({ message: "Campaign created, paused. Switch it on in the campaigns table when you are ready.", type: "success" });
+        reset();
         onClose();
       }
     } catch (error) {
@@ -236,8 +297,29 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
             <Field label="Campaign name" className="sm:col-span-2">
               <Input value={form.name} maxLength={120} placeholder="e.g. Rooms - Search - Dehradun" onChange={(e) => set({ name: e.target.value })} />
             </Field>
-            <Field label="Daily budget" hint={Number(form.dailyBudget) > 0 ? `About ${formatCurrency(Number(form.dailyBudget) * 30.4)} a month` : "The average to spend each day"}>
+            <Field
+              label="Daily budget"
+              hint={
+                Number(form.dailyBudget) > 0
+                  ? `About ${formatCurrency(Number(form.dailyBudget) * 30.4)} a month`
+                  : ideas.dailySpend > 0
+                    ? `Your account spends about ${formatCurrency(ideas.dailySpend)} a day now`
+                    : "The average to spend each day"
+              }
+            >
               <Input type="number" min="1" inputMode="decimal" value={form.dailyBudget} onChange={(e) => set({ dailyBudget: e.target.value })} />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {budgetPicks.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    onClick={() => set({ dailyBudget: String(amount) })}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${Number(form.dailyBudget) === amount ? "border-blue-500! text-blue-600" : "border-app-border! text-app-text-muted hover:text-app-text"}`}
+                  >
+                    {formatCurrency(amount)}
+                  </button>
+                ))}
+              </div>
             </Field>
             <Field label="Aim for" as="div">
               <Segmented label="Bidding" options={BIDDING} value={form.bidding} onChange={(bidding) => set({ bidding })} />
@@ -305,7 +387,18 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
 
         {step === 2 && (
           <div className="space-y-3">
-            <Field label="Keywords, one per line" hint={`${keywords.length} keyword${keywords.length === 1 ? "" : "s"} · what people type on Google`}>
+            {ideas.keywords?.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-app-text-muted">
+                  Ideas from your account (searches and keywords that brought conversions)
+                </p>
+                <Chips items={ideas.keywords.slice(0, 12)} used={keywords} onPick={addKeyword} />
+              </div>
+            )}
+            <Field
+              label="Keywords, one per line"
+              hint={`${keywords.length} keyword${keywords.length === 1 ? "" : "s"}${typedLines > keywords.length ? ` (${typedLines - keywords.length} repeated, sent once)` : ""} · what people type on Google`}
+            >
               <Textarea rows={8} value={form.keywords} placeholder={"hotel in dehradun\nresort near mussoorie\nluxury stay dehradun"} onChange={(e) => set({ keywords: e.target.value })} />
             </Field>
             <Field label="Match" as="div" hint="Phrase: searches that include the meaning of your keyword (a good start). Broad: related searches too. Exact: close to the keyword only.">
@@ -318,7 +411,15 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4">
               <LineList label="Headlines" items={form.headlines} min={3} limit={15} max={30} placeholder="Headline" onChange={(headlines) => set({ headlines })} />
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-app-text-muted">Headline ideas</p>
+                <Chips items={HEADLINE_IDEAS} used={form.headlines} onPick={(t) => fillNext("headlines", t)} />
+              </div>
               <LineList label="Descriptions" items={form.descriptions} min={2} limit={4} max={90} placeholder="Description" onChange={(descriptions) => set({ descriptions })} />
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-app-text-muted">Description ideas</p>
+                <Chips items={DESCRIPTION_IDEAS} used={form.descriptions} onPick={(t) => fillNext("descriptions", t)} />
+              </div>
             </div>
             <div>
               <p className="mb-1.5 text-xs font-medium text-app-text-muted">Preview</p>
@@ -332,7 +433,7 @@ const CreateCampaignDialog = ({ open, accountId, website, onClose }) => {
           <div className="space-y-4">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="text-xs text-app-text-muted">Campaign</dt><dd className="font-medium">{form.name}</dd></div>
-              <div><dt className="text-xs text-app-text-muted">Daily budget</dt><dd className="font-medium">{formatCurrency(Number(form.dailyBudget))} · {BIDDING.find((b) => b.value === form.bidding)?.label}</dd></div>
+              <div><dt className="text-xs text-app-text-muted">Daily budget</dt><dd className="font-medium">{formatCurrency(Number(form.dailyBudget))} (about {formatCurrency(Number(form.dailyBudget) * 30.4)} a month) · {BIDDING.find((b) => b.value === form.bidding)?.label}</dd></div>
               <div><dt className="text-xs text-app-text-muted">Places</dt><dd className="font-medium">{form.locations.map((l) => l.name.split(",")[0]).join(", ")}</dd></div>
               <div><dt className="text-xs text-app-text-muted">Keywords</dt><dd className="font-medium">{keywords.length} ({form.match.toLowerCase()} match)</dd></div>
             </dl>

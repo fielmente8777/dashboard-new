@@ -1,3 +1,4 @@
+import ScrollArea from "./ScrollArea";
 import { Skeleton } from "./States";
 
 // columns: [{ key, header, render?(row, index), className? }]
@@ -11,7 +12,13 @@ const DataTable = ({
   emptyMessage = "No data found",
   skeletonRows = 5,
 }) => (
-  <div className="overflow-x-auto rounded-xl border border-app-border! bg-app-surface">
+  // wide tables scroll sideways with a visible track (phones hide the browser's)
+  <ScrollArea
+    track
+    rounded
+    label="Table"
+    innerClassName="rounded-xl border border-app-border! bg-app-surface"
+  >
     <table className="w-full min-w-max text-left text-sm">
       <thead className="bg-app-surface-secondary text-xs uppercase tracking-wide text-app-text-muted">
         <tr>
@@ -68,7 +75,7 @@ const DataTable = ({
           ))}
       </tbody>
     </table>
-  </div>
+  </ScrollArea>
 );
 
 export default DataTable;
