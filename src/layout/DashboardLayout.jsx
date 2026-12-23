@@ -15,6 +15,7 @@ import ViewOnlyPageNotice from "../components/ViewOnly/ViewOnlyPageNotice";
 import { isHiddenForViewer } from "../components/ViewOnly/viewOnlyPages";
 import { isViewerSession } from "../utils/session";
 import { reportViewerPage } from "../utils/viewerPageReporter";
+import { activityReporter } from "../utils/activityReporter";
 import { Fragment, useEffect } from "react";
 import { useCurrency } from "../hooks/useCurrency";
 
@@ -39,8 +40,10 @@ export default function DashboardLayout({ children }) {
   const viewOnly = isViewerSession();
   const closedForViewer = viewOnly && isHiddenForViewer(page);
   // what a view-only login looks at goes to the account's Activity (utils/viewerPageReporter.js)
+  // and what Eazotel staff open inside a client's dashboard goes to the console's Activity
   useEffect(() => {
     if (viewOnly) reportViewerPage(page || "dashboard", hid);
+    else activityReporter.pageOpened(page || "dashboard", hid);
   }, [viewOnly, page, hid]);
 
   return (

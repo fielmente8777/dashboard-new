@@ -1,4 +1,4 @@
-import { Download, FileBarChart, Files, Mail, Trash2 } from "lucide-react";
+import { Download, FileBarChart, Files, Languages, Mail, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
@@ -10,6 +10,7 @@ import { useToast } from "../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import {
   downloadDashboardReportPdf,
+  languageLabel,
   partLabel,
   useDeleteDashboardReportMutation,
   useGetDashboardReportsQuery,
@@ -58,6 +59,18 @@ const ReportRow = ({ report, onParts, onEmail }) => {
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-app-text">
           {report.period?.label}
           <Badge tone={report.kind === "monthly" ? "blue" : "gray"}>{report.kind === "monthly" ? "Monthly" : "Made by you"}</Badge>
+          {report.language && report.language !== "en" && (
+            <Badge tone="gray">
+              <Languages className="mr-1 inline size-3" aria-hidden />
+              {languageLabel(report.language)}
+            </Badge>
+          )}
+          {report.ai && (
+            <Badge tone="purple">
+              <Sparkles className="mr-1 inline size-3" aria-hidden />
+              AI summary
+            </Badge>
+          )}
           {report.status === "building" && <Badge tone="amber">Being made</Badge>}
           {report.status === "failed" && (
             <span title={report.error}>

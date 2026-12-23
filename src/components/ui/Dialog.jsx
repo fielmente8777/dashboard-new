@@ -1,8 +1,11 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useIsPhone, useLockBodyScroll } from "../../hooks/useIsPhone";
 import IconButton from "./IconButton";
+
+// the dialogs open right now, newest last
+const openDialogs = [];
 
 const SIZES = { md: "max-w-md", lg: "max-w-3xl", wide: "max-w-5xl", xl: "max-w-6xl" };
 
@@ -24,15 +27,27 @@ const Dialog = ({
 
   useLockBodyScroll(sheet);
 
+  // the latest onClose, so a parent's re-render doesn't move this dialog in the stack
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
 
+    // a dialog opened over another (Send test over a new campaign): Esc closes only the top one
+    const entry = {};
+    openDialogs.push(entry);
     const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && openDialogs.at(-1) === entry) closeRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      openDialogs.splice(openDialogs.indexOf(entry), 1);
+    };
+  }, [open]);
 
   if (!open) return null;
 

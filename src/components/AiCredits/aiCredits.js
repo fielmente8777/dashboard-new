@@ -85,6 +85,8 @@ export const SERVICE_LABELS = {
   email_write_ai: "AI email writing",
   email_mobile_ai: "AI email mobile layout",
   review_reply: "AI review replies",
+  report_ai: "Report AI summaries",
+  report_translate: "Report translations",
   unattributed: "Not linked to a client",
 };
 export const serviceLabel = (id) => SERVICE_LABELS[id] ?? id ?? "—";

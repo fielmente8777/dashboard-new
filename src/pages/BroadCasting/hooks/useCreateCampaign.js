@@ -415,6 +415,8 @@ export const useCreateCampaign = ({
     perMessage,
     walletBalance,
     walletShort,
+    // after staff add WhatsApp balance from the dialog
+    refetchLimits: limitsQuery.refetch,
     overLimit,
     dailyLimit,
     duration,
