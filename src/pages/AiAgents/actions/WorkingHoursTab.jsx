@@ -15,6 +15,7 @@ import { LANGUAGE_OPTIONS } from "../agentOptions";
 import { SCHEDULE_MODES, typeLabel } from "./actionModel";
 import ScheduleEditor, { ExceptionsEditor } from "./ScheduleEditor";
 import { formatInZone, officeHours, summarizeWeekly, validateSchedule } from "./scheduleCore";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 const OUT_OF_HOURS = [
   { value: "silent", label: "Stay quiet", hint: "Your team replies when they're back (how it worked before)." },
@@ -108,9 +109,12 @@ const WorkingHoursTab = ({ agent, channel, hid }) => {
             const checked = hours.outOfHours.mode === option.value;
             return (
               <button key={option.value} type="button" role="radio" aria-checked={checked} onClick={() => setOoh({ mode: option.value })}
-                className={`rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${checked ? "border-app-accent! bg-app-accent-soft" : "border-app-border! hover:bg-app-surface-secondary"}`}>
-                <span className={`block text-sm font-medium ${checked ? "text-app-accent-text" : "text-app-text"}`}>{option.label}</span>
-                <span className="mt-0.5 block text-xs text-app-text-muted">{option.hint}</span>
+                className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus ${checked ? "border-app-accent! bg-app-accent-soft" : "border-app-border! hover:bg-app-surface-secondary"}`}>
+                <ChoiceMark checked={checked} className="mt-0.5" />
+                <span className="min-w-0">
+                  <span className={`block text-sm font-medium ${checked ? "text-app-accent-text" : "text-app-text"}`}>{option.label}</span>
+                  <span className="mt-0.5 block text-xs text-app-text-muted">{option.hint}</span>
+                </span>
               </button>
             );
           })}

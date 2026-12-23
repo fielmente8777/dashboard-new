@@ -7,6 +7,7 @@ import { transcribeAudio } from "../../../../services/chatbot.service";
 import Button from "../../../../components/ui/Button";
 import Icon from "../../../../components/ui/Icon";
 import { NOTE_ACTIVITIES } from "./noteActivities";
+import ChoiceMark from "../../../../components/ui/ChoiceMark";
 
 // gian's speech-to-text takes about 30 seconds of audio at a time
 const MAX_TEXT_SECONDS = 30;
@@ -156,6 +157,7 @@ export default function ActivityModal({ open, onClose, onSave, initialData }) {
                   : "border-app-border! bg-app-surface text-app-text-muted hover:text-app-text"
               }`}
             >
+              <ChoiceMark checked={active} size="sm" />
               <Icon icon={activity.icon} size="sm" />
               {activity.label}
             </button>

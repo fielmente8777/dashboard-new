@@ -27,6 +27,7 @@ import { selectCurrentLocation } from "../../redux/slice/UserSlice";
 import { defaultCardContent, readCardDesign, saveCardDesign } from "./cardDesign";
 import CardEditor from "./CardEditor";
 import { CARD_DESIGNS, CARD_PALETTES, renderPrintCard } from "./printCard";
+import ChoiceMark from "../../components/ui/ChoiceMark";
 
 // for downloads: large enough to print sharply
 const PRINT_QR_SIZE = 1024;
@@ -136,6 +137,7 @@ const LinkTypePicker = ({ value, onChange }) => (
               {type.description}
             </span>
           </span>
+          <ChoiceMark checked={selected} className="ml-auto mt-0.5" />
         </button>
       );
     })}

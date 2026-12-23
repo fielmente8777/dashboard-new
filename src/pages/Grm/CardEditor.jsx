@@ -6,6 +6,7 @@ import Icon from "../../components/ui/Icon";
 import Switch from "../../components/ui/Switch";
 import { CARD_TEXT_FIELDS } from "./cardDesign";
 import { CARD_DESIGNS, CARD_PALETTES } from "./printCard";
+import ChoiceMark from "../../components/ui/ChoiceMark";
 
 // Everything on the print card that can be changed: the design (with a small
 // picture of each), the colours, every line of text and the Eazotel footer.
@@ -103,6 +104,7 @@ const CardEditor = ({
                     <span className="-ml-1.5 size-5 rounded-full ring-2 ring-white" style={{ background: p.accent }} />
                   </span>
                   {p.label}
+                  <ChoiceMark checked={selected} size="sm" />
                 </button>
               );
             })}

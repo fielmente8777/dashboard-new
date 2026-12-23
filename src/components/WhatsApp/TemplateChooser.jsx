@@ -1,6 +1,7 @@
 import TemplatePreview from "../../pages/Channels/Whatsapp/components/TemplatePreview";
 import { Field, Input } from "../ui/Field";
 import { EmptyState } from "../ui/States";
+import ChoiceMark from "../ui/ChoiceMark";
 
 // Picks an approved WhatsApp template and fills in its {{1}}, {{2}}...
 // The list is on the left; the chosen template's preview and values are on
@@ -42,17 +43,20 @@ const TemplateChooser = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelect(template)}
-                className={`block w-full px-3 py-2.5 text-left transition-colors ${
+                className={`flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors ${
                   active ? "bg-blue-500/10" : "hover:bg-app-surface-secondary"
                 }`}
               >
-                <span className="block truncate text-sm font-medium text-app-text">
-                  {template.name}
-                </span>
-                <span className="block text-xs text-app-text-muted">
-                  {[template.category, template.language]
-                    .filter(Boolean)
-                    .join(" · ")}
+                <ChoiceMark checked={active} className="mt-0.5" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-app-text">
+                    {template.name}
+                  </span>
+                  <span className="block text-xs text-app-text-muted">
+                    {[template.category, template.language]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </span>
               </button>
             </li>

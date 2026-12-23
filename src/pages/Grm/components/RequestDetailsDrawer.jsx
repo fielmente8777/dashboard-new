@@ -6,6 +6,7 @@ import Drawer from "../../../components/ui/Drawer";
 import Icon from "../../../components/ui/Icon";
 import { REQUEST_STATUSES, getStatus } from "../constants";
 import { formatDateTime, phoneDigits, timeAgo } from "../requestFormat";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 const sectionClassName =
   "rounded-xl border border-app-border! bg-app-surface p-4";
@@ -66,7 +67,7 @@ const RequestDetailsDrawer = ({ request, updating, onClose, onChangeStatus }) =>
                       : "border-app-border! text-app-text-muted hover:bg-app-surface-secondary hover:text-app-text disabled:opacity-60"
                   }`}
                 >
-                  <span className={`size-2 rounded-full ${option.dot}`} />
+                  {active ? <ChoiceMark checked size="sm" /> : <span className={`size-2 rounded-full ${option.dot}`} />}
                   {option.label}
                 </button>
               );

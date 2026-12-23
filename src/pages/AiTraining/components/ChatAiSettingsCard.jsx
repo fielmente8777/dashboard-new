@@ -12,6 +12,7 @@ import {
   useGetChatAiSettingsQuery,
   useUpdateChatAiSettingsMutation,
 } from "../../../redux/api/aiTrainingApi";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 const MESSAGE_LIMIT = 500;
 // Monday first, as people read a week; `day` is 0 = Sunday like the server
@@ -148,12 +149,13 @@ const ChatAiSettingsCard = ({ tenant }) => {
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggleDay(day)}
-                      className={`h-8 min-w-11 rounded-full border px-3 text-xs font-medium transition-colors ${
+                      className={`inline-flex h-8 min-w-11 items-center gap-1.5 rounded-full border pl-2 pr-3 text-xs font-medium transition-colors ${
                         on
-                          ? "border-primary! bg-primary text-white dark:border-blue-600! dark:bg-blue-600"
+                          ? "border-blue-500! bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
                           : "border-app-border! bg-app-surface text-app-text-muted hover:text-app-text"
                       }`}
                     >
+                      <ChoiceMark checked={on} type="checkbox" size="sm" />
                       {label}
                     </button>
                   );

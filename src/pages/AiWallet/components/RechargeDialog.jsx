@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatCount, formatCredits, formatMoney, formatMoneyExact, formatTokens } from "../../../components/AiCredits/aiCredits";
 import Button from "../../../components/ui/Button";
 import Dialog from "../../../components/ui/Dialog";
+import ChoiceMark from "../../../components/ui/ChoiceMark";
 
 // Picks a package; onConfirm(pack) starts the Razorpay payment (`busy` while it runs).
 // Package prices are before GST; the Pay button shows the total with GST.
@@ -54,7 +55,8 @@ const RechargeDialog = ({ open, packages, initialPackage, balance, gstPercent = 
                   : "border-app-border! hover:bg-app-surface-secondary"
               }`}
             >
-              <span>
+              <ChoiceMark checked={active} />
+              <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium text-app-text">{pack.name}</span>
                 <span className="block text-xs text-app-text-muted">
                   {formatTokens(pack.tokens)} AI tokens{pack.replies > 0 ? ` · about ${formatCount(pack.replies)} WhatsApp AI replies` : ""}
