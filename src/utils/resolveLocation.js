@@ -17,3 +17,10 @@ export const resolveHid = ({ hotels, authUser, storedHid }) => {
   }
   return (authUser?.isAdmin ? allowed[allowed.length - 1] : allowed[0]) ?? null;
 };
+
+// The same page and query for another location: /dashboard/client/<old>/leads -> /<new>/leads.
+export const swapLocation = (url, fromHid, toHid, basePath) => {
+  const prefix = `${basePath}/${fromHid}`;
+  const rest = url.pathname.startsWith(`${prefix}/`) || url.pathname === prefix ? url.pathname.slice(prefix.length) : "";
+  return `${basePath}/${toHid}${rest}${url.search}`;
+};

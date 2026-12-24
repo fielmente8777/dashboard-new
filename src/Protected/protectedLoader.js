@@ -6,14 +6,13 @@ import {
   selectNeedsOnboarding,
   setHid,
 } from "../redux/slice/UserSlice";
-import { PAGES, ROUTES, dashboardPath } from "../routes/paths";
-import handleLocalStorage from "../utils/handleLocalStorage";
+import { BASE_PATH, PAGES, ROUTES, dashboardPath } from "../routes/paths";
 import { getCookie } from "../utils/handleCookies";
 import { clearSession, getToken, isViewerSession } from "../utils/session";
 import { endedLoginPath } from "../utils/sessionRules";
 import { emptyAccountDestination } from "../utils/viewerRules";
 import { getLastLocation, rememberLocation } from "../utils/lastLocation";
-import { resolveHid } from "../utils/resolveLocation";
+import { resolveHid, swapLocation } from "../utils/resolveLocation";
 import { adoptHandoffSignIn } from "../utils/signInHandoff";
 
 // Runs before a protected page renders: a signed-out user never sees it, and
@@ -29,13 +28,11 @@ export const protectedLoader = async ({ request, params }) => {
     throw redirect(ended ? endedLoginPath(ROUTES.LOGIN) : ROUTES.LOGIN);
   }
 
-  // The URL belongs to another hotel than the one this session selected.
-  const storedHid = handleLocalStorage("hid");
-  if (storedHid && params.hid && params.hid !== String(storedHid)) {
-    // signs out, but keeps this browser's light/dark choice
-    clearSession();
-    throw redirect(endedLoginPath(ROUTES.LOGIN));
-  }
+  // A URL of another location than the one selected (another tab, the back button, a link
+  // saved before staff switched client) is NOT a reason to sign out: that told people "Your
+  // session has ended" again and again. One of this account's own locations opens that
+  // location; any other hotel's opens the same page of the selected one (below).
+  const urlHid = params.hid ? String(params.hid) : null;
 
   // waits only the first time; afterwards the answers come from the cache
   await store.dispatch(loadSession());
@@ -60,8 +57,9 @@ export const protectedLoader = async ({ request, params }) => {
       ? resolveHid({
           hotels: user.Profile.hotels,
           authUser,
-          // after a new sign-in "hid" is empty: the one last open in this account
-          storedHid: localStorage.getItem("hid") || getLastLocation(ndid),
+          // the URL's location when it is one of this account's, else the one selected here,
+          // else (after a new sign-in "hid" is empty) the one last open in this account
+          storedHid: (urlHid && user.Profile.hotels[urlHid] ? urlHid : null) || localStorage.getItem("hid") || getLastLocation(ndid),
         })
       : null;
   if (nextHid && nextHid !== hid) store.dispatch(setHid(nextHid));
@@ -74,9 +72,11 @@ export const protectedLoader = async ({ request, params }) => {
 
   // "/" has no page of its own, and another location's url is not this
   // session's: open the selected location's dashboard
-  const atRoot = new URL(request.url).pathname === ROUTES.ROOT;
-  if (currentHid && (atRoot || (params.hid && params.hid !== currentHid))) {
-    throw redirect(dashboardPath(PAGES.HOME, { hid: currentHid }));
+  const url = new URL(request.url);
+  const atRoot = url.pathname === ROUTES.ROOT;
+  if (currentHid && atRoot) throw redirect(dashboardPath(PAGES.HOME, { hid: currentHid }));
+  if (currentHid && urlHid && urlHid !== String(currentHid)) {
+    throw redirect(swapLocation(url, urlHid, currentHid, BASE_PATH));
   }
   return null;
 };
@@ -87,3 +87,4 @@ export const sessionLoader = () => {
   store.dispatch(loadSession());
   return null;
 };
+
