@@ -8,6 +8,8 @@ import Wallet from "../Wallet/Wallet";
 import Notification from "./Notification/Notification";
 import DeveloperApi from "./DeveloperApi/DeveloperApi";
 import AiKeys from "./AiKeys/AiKeys";
+import ClientListSettings from "./ClientList/ClientListSettings";
+import { isStaffLogin } from "../../components/Sidebar/hooks/useClientAccounts";
 import { useSearchParams } from "react-router-dom";
 import Subscription from "../Wallet/Subscription";
 import { useSelector } from "react-redux";
@@ -40,6 +42,8 @@ const Settings = () => {
     { key: "Developer API", label: "Developer API", component: <DeveloperApi /> },
     // the client's own OpenAI / Claude key instead of Eazotel AI credits
     { key: "AI keys", label: "AI keys", component: <AiKeys /> },
+    // Eazotel / Fielmente logins: which client lists the sidebar's switcher shows
+    ...(isStaffLogin() ? [{ key: "Client list", label: "Client list", component: <ClientListSettings /> }] : []),
     // { key: "EazWallet", label: "EazWallet", component: <Wallet /> },
     { key: "Subscription", label: "Subscription", component: <Subscription /> },
   ];
