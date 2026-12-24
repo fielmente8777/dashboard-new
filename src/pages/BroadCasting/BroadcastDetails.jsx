@@ -7,13 +7,15 @@ import PageShell from "../../components/ui/PageShell";
 import { ErrorState, Skeleton } from "../../components/ui/States";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useTenant } from "../../hooks/useTenant";
-import { useResendCampaignRecipientMutation } from "../../redux/api/broadcastApi";
+import { useResendCampaignRecipientMutation, useResendCampaignRecipientsMutation } from "../../redux/api/broadcastApi";
+import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { PAGES, dashboardPath } from "../../routes/paths";
 import { formatDateTime } from "../../utils/formateDate";
 import { campaignStatus } from "./broadcastUtils";
 import CampaignStats from "./components/details/CampaignStats";
 import RecipientsTable from "./components/details/RecipientsTable";
+import { canResend } from "./recipientFailure";
 import CampaignStartControl from "./components/CampaignStartControl";
 import { useCampaignDetails } from "./hooks/useCampaignDetails";
 
@@ -27,6 +29,48 @@ const BroadcastDetails = () => {
   const run = useApiAction();
   const [resendRecipient] = useResendCampaignRecipientMutation();
   const [resendingId, setResendingId] = useState(null);
+  const [resendMany] = useResendCampaignRecipientsMutation();
+  const { showToast } = useToast();
+  // ticked failed people (ids), kept while moving between pages and tabs
+  const [selected, setSelected] = useState(() => new Set());
+  const [resendingMany, setResendingMany] = useState(null); // "selected" | "all" | null
+
+  const toggle = (row) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(row._id)) next.delete(row._id);
+      else next.add(row._id);
+      return next;
+    });
+  // the box in the header: tick every failed person on this page, or untick them
+  const togglePage = () =>
+    setSelected((prev) => {
+      const rows = details.recipients.filter(canResend);
+      const next = new Set(prev);
+      const allTicked = rows.every((row) => next.has(row._id));
+      rows.forEach((row) => (allTicked ? next.delete(row._id) : next.add(row._id)));
+      return next;
+    });
+
+  // the ticked people, or ({ all: true }) every failed one that can be fixed, in one click
+  const sendAgain = async (all) => {
+    setResendingMany(all ? "all" : "selected");
+    const result = await run(
+      resendMany({ hid, campaignId: id, ...(all ? { all: true } : { recipientIds: [...selected] }) }),
+      { error: "Could not send them again." },
+    );
+    setResendingMany(null);
+    if (!result) return;
+    setSelected(new Set());
+    const notes = [
+      result.skipped && `${result.skipped} skipped (already sending, or sending again can't fix it)`,
+      result.overLimit && `${result.overLimit} left for later (Meta's daily limit)`,
+    ].filter(Boolean);
+    showToast({
+      message: `${result.queued ? `Sending again to ${result.queued}` : "Nobody to send again"}${notes.length ? `. ${notes.join("; ")}.` : "."}`,
+      type: result.queued ? "success" : "error",
+    });
+  };
 
   // sends again to one failed recipient; the list and stats refresh after
   const resend = async (row) => {
@@ -121,8 +165,21 @@ const BroadcastDetails = () => {
               onUndone={() => navigate(dashboardPath(PAGES.MARKETING_WHATSAPP))}
             />
           )}
-          {campaign && <CampaignStats campaign={campaign} />}
+          {campaign && (
+            <CampaignStats
+              campaign={campaign}
+              breakdown={details.breakdown}
+              onResendAll={() => sendAgain(true)}
+              resendingAll={resendingMany === "all"}
+            />
+          )}
           <RecipientsTable
+            selected={selected}
+            onToggle={toggle}
+            onTogglePage={togglePage}
+            onClearSelection={() => setSelected(new Set())}
+            onResendSelected={() => sendAgain(false)}
+            resendingSelected={resendingMany === "selected"}
             tabs={details.tabs}
             status={details.status}
             onStatusChange={details.setStatus}

@@ -25,6 +25,8 @@ export const broadcastApi = api.injectEndpoints({
         const doc = response?.result?.doc || {};
         return {
           campaign: doc.campaign || null,
+          // where everyone is now, counted from the people themselves (adds up to the audience)
+          breakdown: doc.breakdown || null,
           recipients: doc.recipients || [],
           total: doc.pagination?.total ?? 0,
         };
@@ -118,6 +120,20 @@ export const broadcastApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // several failed people at once: { hid, campaignId, recipientIds } or { hid, campaignId, all: true }
+    // -> { queued, skipped, overLimit }
+    resendCampaignRecipients: build.mutation({
+      query: ({ hid, campaignId, recipientIds, all }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/resend`,
+        method: "POST",
+        params: { hid },
+        body: all ? { all: true } : { recipientIds },
+      }),
+      transformResponse: (response) => response?.result?.doc || { queued: 0, skipped: 0, overLimit: 0 },
+      invalidatesTags: (result, error, { campaignId }) => [{ type: "WhatsAppCampaign", id: campaignId }],
+      extraOptions: NODE,
+    }),
+
     /* ── WhatsApp groups (gian whatsapp_groups): numbers imported from Excel / CSV, apart from Contacts ── */
 
     // hid -> [{ id, name, count, createdAt, updatedAt, lastImportAt }]
@@ -191,6 +207,7 @@ export const {
   useGetCampaignPreviewQuery,
   useGetCampaignContactsCountQuery,
   useResendCampaignRecipientMutation,
+  useResendCampaignRecipientsMutation,
   useTestCampaignMutation,
   useUndoCampaignMutation,
   useSendCampaignNowMutation,

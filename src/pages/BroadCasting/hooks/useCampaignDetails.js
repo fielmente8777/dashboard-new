@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import useDebounce from "../../../hooks/useDebounce";
 import { useGetCampaignDetailsQuery } from "../../../redux/api/broadcastApi";
-import { RECIPIENT_STATUS } from "../broadcastUtils";
 
 const PAGE_SIZE = 20;
 
@@ -29,31 +28,33 @@ export const useCampaignDetails = (id) => {
   const { campaign, recipients = [], total = 0 } = query.currentData || {};
   const lastCampaign = query.data?.campaign;
 
-  // tab counts come from the campaign totals, not the current page
+  // Tab counts are what each tab lists (gian filters the same way), counted from the people
+  // themselves: Sent = the message went out, Delivered = it arrived (read ones too), Read,
+  // Failed, Not sent = refused before it went out. An older gian without `breakdown`: the
+  // campaign's counters.
+  const lastBreakdown = query.data?.breakdown;
   const tabs = useMemo(() => {
     const c = lastCampaign || {};
-    const counts = {
-      sent: c.sentCount,
-      delivered: c.deliveredCount,
-      read: c.readCount,
-      failed: c.failedCount,
-    };
+    const b = lastBreakdown;
+    const count = (fromRows, counter) => (b ? b[fromRows] : c[counter]) || 0;
     return [
-      { value: "all", label: "All", count: c.totalRecipients },
-      ...["sent", "delivered", "read", "failed"].map((value) => ({
-          value,
-          label: RECIPIENT_STATUS[value].label,
-          count: counts[value],
-        })),
+      { value: "all", label: "All", count: b ? b.total : c.totalRecipients },
+      { value: "sent", label: "Sent", count: count("everSent", "sentCount") },
+      { value: "delivered", label: "Delivered", count: count("everDelivered", "deliveredCount") },
+      { value: "read", label: "Read", count: count("everRead", "readCount") },
+      ...(b?.sent ? [{ value: "waiting", label: "No report yet", count: b.sent }] : []),
+      { value: "failed", label: "Failed", count: count("failed", "failedCount") },
+      ...(b?.failedBeforeSend ? [{ value: "not_sent", label: "Not sent", count: b.failedBeforeSend }] : []),
       // what they did after it (gian filters on repliedAt / tappedAt / clickedAt)
-      { value: "replied", label: "Replied", count: c.repliedCount || 0 },
-      { value: "tapped", label: "Tapped", count: c.tappedCount || 0 },
-      ...(c.linkUrl ? [{ value: "clicked", label: "Opened link", count: c.clickedCount || 0 }] : []),
+      { value: "replied", label: "Replied", count: count("replied", "repliedCount") },
+      { value: "tapped", label: "Tapped", count: count("tapped", "tappedCount") },
+      ...(c.linkUrl ? [{ value: "clicked", label: "Opened link", count: count("clicked", "clickedCount") }] : []),
     ];
-  }, [lastCampaign]);
+  }, [lastCampaign, lastBreakdown]);
 
   return {
     campaign: campaign || lastCampaign,
+    breakdown: lastBreakdown || null,
     recipients,
     total,
     totalPages: Math.ceil(total / PAGE_SIZE),

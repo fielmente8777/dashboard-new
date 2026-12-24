@@ -1,4 +1,4 @@
-import { RotateCw, Search } from "lucide-react";
+import { ExternalLink, RotateCw, Search } from "lucide-react";
 import Button from "../../../../components/ui/Button";
 import TablePagination from "../../../../components/ui/TablePagination";
 import Badge from "../../../../components/ui/Badge";
@@ -9,12 +9,53 @@ import Icon from "../../../../components/ui/Icon";
 import Tabs from "../../../../components/ui/Tabs";
 import { timeAgo } from "../../../../utils/formateDate";
 import { formatNumber, recipientStatus } from "../../broadcastUtils";
-import { recipientFailure } from "../../recipientFailure";
+import { canResend, metaHelpLink, recipientFailure } from "../../recipientFailure";
 
 const when = (date) => (date ? timeAgo(date) : "—");
 
-// onResend(row) adds a Resend button to failed rows; resendingId is the one in progress
-const getColumns = ({ onResend, resendingId }) => [
+const stop = (event) => event.stopPropagation(); // the row itself opens the chat
+
+// onResend(row) adds a Resend button to failed rows; resendingId is the one in progress.
+// selected (Set of ids) + onToggle(row) + onTogglePage() add the tick boxes. firstNumber is
+// the number of the first row on this page (page 2 of 20 starts at 21).
+const getColumns = ({ onResend, resendingId, selected, onToggle, onTogglePage, pageState, firstNumber }) => [
+  ...(selected
+    ? [
+        {
+          key: "select",
+          header: (
+            <input
+              type="checkbox"
+              aria-label="Tick every failed person on this page"
+              className="size-4 accent-ternary"
+              checked={pageState === "all"}
+              ref={(el) => {
+                if (el) el.indeterminate = pageState === "some";
+              }}
+              disabled={pageState === "none-possible"}
+              onChange={onTogglePage}
+            />
+          ),
+          render: (row) =>
+            canResend(row) ? (
+              <input
+                type="checkbox"
+                aria-label={`Tick ${row.name || row.phone}`}
+                className="size-4 accent-ternary"
+                checked={selected.has(row._id)}
+                onClick={stop}
+                onChange={() => onToggle(row)}
+              />
+            ) : null,
+        },
+      ]
+    : []),
+  {
+    key: "number",
+    header: "#",
+    className: "w-10 text-right tabular-nums text-app-text-muted!",
+    render: (row, index) => firstNumber + index,
+  },
   {
     key: "name",
     header: "Contact",
@@ -71,15 +112,38 @@ const getColumns = ({ onResend, resendingId }) => [
     render: (row) => {
       if (row.status !== "failed") return <span className="text-app-text-faint">—</span>;
       const failure = recipientFailure(row);
+      const metaLink = metaHelpLink(row);
       return (
-        <div className="max-w-xs text-xs">
-          <p className="text-red-500">{when(row.failedAt)}</p>
+        <div className="max-w-sm text-xs">
+          <p className="text-red-500">
+            {when(row.failedAt)}
+            {row.errorCode && !/^bad_phone$/.test(row.errorCode) ? ` · Meta code ${row.errorCode}` : ""}
+          </p>
           <p className="line-clamp-2 text-app-text" title={row.error || failure.reason}>
             {failure.reason}
           </p>
+          {/* Meta's own words, when it sent more than the short reason */}
+          {(row.errorDetails || row.errorTitle) && (
+            <p className="line-clamp-3 text-app-text-muted" title={row.errorDetails || row.errorTitle}>
+              Meta: {row.errorDetails || row.errorTitle}
+            </p>
+          )}
           {failure.next && (
             <p className={failure.final ? "text-app-text-faint" : "text-blue-600 dark:text-blue-400"}>{failure.next}</p>
           )}
+          <p className="flex flex-wrap gap-x-3">
+            {failure.link && (
+              <a href={failure.link} target="_blank" rel="noreferrer" onClick={stop} className="inline-flex items-center gap-1 text-blue-600 underline dark:text-blue-400">
+                {failure.linkLabel || "Open"} <ExternalLink size={11} aria-hidden />
+              </a>
+            )}
+            {metaLink && (
+              <a href={metaLink} target="_blank" rel="noreferrer" onClick={stop} className="inline-flex items-center gap-1 text-blue-600 underline dark:text-blue-400">
+                Meta's explanation <ExternalLink size={11} aria-hidden />
+              </a>
+            )}
+          </p>
+          {row.fbtraceId && <p className="font-mono text-[10px] text-app-text-faint" title="Give this to Meta support">Meta trace id: {row.fbtraceId}</p>}
         </div>
       );
     },
@@ -91,7 +155,7 @@ const getColumns = ({ onResend, resendingId }) => [
           header: "",
           render: (row) =>
             // a genuine failure (no WhatsApp, opted out, blocked) is never sent again
-            row.status === "failed" && !recipientFailure(row).final && (
+            canResend(row) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -99,7 +163,7 @@ const getColumns = ({ onResend, resendingId }) => [
                 loading={resendingId === row._id}
                 disabled={Boolean(resendingId)}
                 onClick={(event) => {
-                  event.stopPropagation(); // the row itself opens the chat
+                  stop(event);
                   onResend(row);
                 }}
               >
@@ -114,6 +178,13 @@ const getColumns = ({ onResend, resendingId }) => [
 // Server-paged list of who the campaign went to. Clicking a row opens the
 // WhatsApp chat with that number.
 const RecipientsTable = ({
+  selected,
+  onToggle,
+  onTogglePage,
+  onClearSelection,
+  onResendSelected,
+  resendingSelected,
+  pageSize = 20,
   tabs,
   status,
   onStatusChange,
@@ -128,7 +199,13 @@ const RecipientsTable = ({
   onOpen,
   onResend,
   resendingId,
-}) => (
+}) => {
+  const possible = recipients.filter(canResend);
+  const ticked = possible.filter((row) => selected?.has(row._id)).length;
+  const pageState = !possible.length ? "none-possible" : ticked === possible.length ? "all" : ticked ? "some" : "none";
+  const firstNumber = (page - 1) * pageSize + 1;
+
+  return (
   <Card
     title="Recipients"
     description={`${formatNumber(total)} ${status === "all" ? "in total" : "match this filter"}`}
@@ -152,8 +229,20 @@ const RecipientsTable = ({
       </div>
     </div>
 
+    {selected?.size > 0 && (
+      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-blue-500/10 px-3 py-2 text-sm">
+        <span className="font-medium text-app-text">{formatNumber(selected.size)} ticked</span>
+        <Button size="sm" icon={RotateCw} loading={resendingSelected} onClick={onResendSelected}>
+          Resend {formatNumber(selected.size)}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClearSelection}>
+          Clear
+        </Button>
+      </div>
+    )}
+
     <DataTable
-      columns={getColumns({ onResend, resendingId })}
+      columns={getColumns({ onResend, resendingId, selected, onToggle, onTogglePage, pageState, firstNumber })}
       rows={recipients}
       rowKey={(row) => row._id}
       loading={loading}
@@ -171,6 +260,7 @@ const RecipientsTable = ({
       />
     </div>
   </Card>
-);
+  );
+};
 
 export default RecipientsTable;
