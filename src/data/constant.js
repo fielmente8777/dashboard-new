@@ -65,6 +65,8 @@ export const WEBSOCKET_EVENTS = {
   // { ndid, hid, requestId, visitor, expiresAt } / { ndid, requestId, status }
   EAZBOT_EXECUTIVE_REQUEST: "EAZBOT_EXECUTIVE_REQUEST",
   EAZBOT_EXECUTIVE_CLOSED: "EAZBOT_EXECUTIVE_CLOSED",
+  // something new in an accepted live chat: { ndid, hid, requestId }
+  EAZBOT_EXECUTIVE_CHAT: "EAZBOT_EXECUTIVE_CHAT",
 };
 
 export const countriesCode = [
