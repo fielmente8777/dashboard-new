@@ -13,9 +13,6 @@ import { staffRequest } from "../../../utils/staffRequest";
 // /admin/get-all-clients and /admin/switch-account, which let anyone in)
 const STAFF_DOMAINS = ["eazotel.com", "fielmente.com"];
 
-// owner's choice: these logins see only active clients (no Inactive / Test / All lists)
-const ACTIVE_ONLY_EMAILS = ["sachin@fielmente.com"];
-
 /** What the sign-in token says, read only to skip hotel logins and to explain a refusal. */
 const signedInClaims = () => {
   try {
@@ -25,10 +22,14 @@ const signedInClaims = () => {
   }
 };
 
-const signedInEmail = () => {
+/** The email of the person signed in (the staff member's own, also while switched into a client). */
+export const signedInEmail = () => {
   const claims = signedInClaims();
   return String(claims.Email || claims.email || "").toLowerCase();
 };
+
+/** An Eazotel / Fielmente login: may have the client list (gian-new decides). */
+export const isStaffLogin = () => STAFF_DOMAINS.includes(signedInEmail().split("@")[1]);
 
 /** gian-new's client summary in the shape the switcher shows (hotels keyed by hid). */
 const toClient = (item) => ({
@@ -61,7 +62,7 @@ export const clientSearchText = (client) => {
 export const useClientAccounts = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const maybeStaff = STAFF_DOMAINS.includes(signedInEmail().split("@")[1]);
+  const maybeStaff = isStaffLogin();
 
   // the account being shown: the staff member's own, or the client switched into
   const accountName = useSelector(
@@ -178,7 +179,6 @@ export const useClientAccounts = () => {
 
   return {
     isOwner,
-    activeOnly: ACTIVE_ONLY_EMAILS.includes(signedInEmail()),
     problem: maybeStaff ? problem : null,
     retry: () => {
       setProblem(null);

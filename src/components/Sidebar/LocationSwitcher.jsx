@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useToast } from "../../context/ToastContext";
 import { useLocationSwitcher } from "../../hooks/useLocationSwitcher";
-import { useClientAccounts } from "./hooks/useClientAccounts";
+import { signedInEmail, useClientAccounts } from "./hooks/useClientAccounts";
+import { useClientListPrefs } from "./clientListPrefs";
 import HotelAvatar from "../ui/HotelAvatar";
 
 const formatAddress = (location) =>
@@ -24,7 +25,6 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     useLocationSwitcher();
   const {
     isOwner,
-    activeOnly,
     problem,
     retry,
     clients,
@@ -45,8 +45,9 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const avatarName = currentLocation?.local || accountName || "?";
   const logoUrl = currentLocation?.logoUrl || null;
 
-  // some logins (useClientAccounts ACTIVE_ONLY_EMAILS) may only ever see active clients
-  const statusFilter = activeOnly ? "active" : chosenFilter;
+  // the lists this login shows (Settings > Client list); a list turned off can't be picked
+  const allowedLists = useClientListPrefs(signedInEmail());
+  const statusFilter = allowedLists.includes(chosenFilter) ? chosenFilter : allowedLists[0];
 
   const isActive = (client) => client?.active !== false;
   // Active / Inactive are real clients only; the team's own test dashboards have their own chip
@@ -64,15 +65,15 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     { value: "inactive", label: "Inactive", count: realClients.length - activeCount },
     ...(testCount > 0 ? [{ value: "test", label: "Test", count: testCount }] : []),
     { value: "all", label: "All", count: clients.length },
-  ];
+  ].filter(({ value }) => allowedLists.includes(value));
   // a search that only matches clients in another list: offer to show them
-  const elsewhere = !activeOnly && statusFilter !== "all" && search.trim() && shownClients.length === 0 ? clients.length : 0;
+  const elsewhere = allowedLists.includes("all") && statusFilter !== "all" && search.trim() && shownClients.length === 0 ? clients.length : 0;
 
   // close the list once the dashboard has moved to the other account
   const handleSwitch = async (client) => {
     if (await switchClient(client)) {
       setIsOpen(false);
-      setStatusFilter("active");
+      setStatusFilter(allowedLists[0]);
     }
   };
 
@@ -163,7 +164,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
             </div>
           )}
 
-          {isOwner && !activeOnly && clients.length > 0 && (
+          {isOwner && filters.length > 1 && clients.length > 0 && (
             <div className="mb-1 grid grid-cols-2 gap-1" role="group" aria-label="Show clients">
               {filters.map(({ value, label, count }) => (
                 <button
