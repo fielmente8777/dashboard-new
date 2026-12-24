@@ -417,6 +417,8 @@ export const useCreateCampaign = ({
     walletShort,
     // after staff add WhatsApp balance from the dialog
     refetchLimits: limitsQuery.refetch,
+    // Meta's 24-hour limit, used and left (shown at the top of the pop-up)
+    limits,
     overLimit,
     dailyLimit,
     duration,

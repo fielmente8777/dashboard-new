@@ -1,4 +1,4 @@
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft, Play, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Badge from "../../components/ui/Badge";
@@ -7,7 +7,12 @@ import PageShell from "../../components/ui/PageShell";
 import { ErrorState, Skeleton } from "../../components/ui/States";
 import { useApiAction } from "../../hooks/useApiAction";
 import { useTenant } from "../../hooks/useTenant";
-import { useResendCampaignRecipientMutation, useResendCampaignRecipientsMutation } from "../../redux/api/broadcastApi";
+import {
+  useCheckCampaignRestartMutation,
+  useResendCampaignRecipientMutation,
+  useResendCampaignRecipientsMutation,
+  useRestartCampaignMutation,
+} from "../../redux/api/broadcastApi";
 import { useToast } from "../../context/ToastContext";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { PAGES, dashboardPath } from "../../routes/paths";
@@ -15,6 +20,8 @@ import { formatDateTime } from "../../utils/formateDate";
 import { campaignStatus } from "./broadcastUtils";
 import CampaignStats from "./components/details/CampaignStats";
 import RecipientsTable from "./components/details/RecipientsTable";
+import RestartPanel from "./components/details/RestartPanel";
+import { WrongNumbers } from "./components/NumberCheck";
 import { canResend } from "./recipientFailure";
 import CampaignStartControl from "./components/CampaignStartControl";
 import { useCampaignDetails } from "./hooks/useCampaignDetails";
@@ -34,6 +41,43 @@ const BroadcastDetails = () => {
   // ticked failed people (ids), kept while moving between pages and tabs
   const [selected, setSelected] = useState(() => new Set());
   const [resendingMany, setResendingMany] = useState(null); // "selected" | "all" | null
+  // Restart of a stopped campaign: gian's check first; its problems are shown before anything is sent
+  const [checkRestart, { isLoading: checkingRestart }] = useCheckCampaignRestartMutation();
+  const [restartCampaign, { isLoading: restarting }] = useRestartCampaignMutation();
+  const [restartReview, setRestartReview] = useState(null);
+
+  const doRestart = async (acceptWarnings, notes = []) => {
+    const res = await restartCampaign({ hid, campaignId: id, acceptWarnings });
+    if (res.error) {
+      // something blocks it, or a warning came up since the check: show it instead
+      const review = res.error?.data?.result?.doc;
+      if (review) return setRestartReview(review);
+      return showToast({ message: getApiErrorMessage(res.error, "Could not restart the campaign."), type: "error" });
+    }
+    setRestartReview(null);
+    const { queued = 0, overLimit = 0 } = res.data || {};
+    // what the check only wanted said ("12 wrong numbers are skipped") goes with it
+    const said = notes.map((n) => n.message).join(" ");
+    showToast({
+      message: `${
+        queued
+          ? `Restarted: sending to ${queued.toLocaleString("en-IN")} people.${overLimit ? ` ${overLimit.toLocaleString("en-IN")} wait for tomorrow (Meta's daily limit): press Restart again then.` : ""}`
+          : "Nobody left to send to."
+      }${said ? ` ${said}` : ""}`,
+      type: queued ? "success" : "error",
+      duration: said ? 8000 : 4000,
+    });
+    details.refresh();
+  };
+
+  // press Restart: nothing in the way -> it restarts; anything to say -> the panel says it first
+  const askRestart = async () => {
+    const res = await checkRestart({ hid, campaignId: id });
+    if (res.error) return showToast({ message: getApiErrorMessage(res.error, "Could not check the campaign."), type: "error" });
+    const review = res.data;
+    if (review?.ok && !review.needsConfirm) return doRestart(false, review.problems || []);
+    setRestartReview(review);
+  };
 
   const toggle = (row) =>
     setSelected((prev) => {
@@ -62,6 +106,7 @@ const BroadcastDetails = () => {
     setResendingMany(null);
     if (!result) return;
     setSelected(new Set());
+    details.refresh();
     const notes = [
       result.skipped && `${result.skipped} skipped (already sending, or sending again can't fix it)`,
       result.overLimit && `${result.overLimit} left for later (Meta's daily limit)`,
@@ -80,6 +125,7 @@ const BroadcastDetails = () => {
       error: "Could not resend the message.",
     });
     setResendingId(null);
+    details.refresh();
   };
 
   const back = (
@@ -116,11 +162,16 @@ const BroadcastDetails = () => {
       actions={
         <>
           {back}
+          {campaign?.status === "stopped" && (
+            <Button icon={Play} loading={checkingRestart || restarting} onClick={askRestart}>
+              Restart campaign
+            </Button>
+          )}
           <Button
             variant="secondary"
             icon={RefreshCw}
             loading={details.tableLoading && !details.loading}
-            onClick={details.refetch}
+            onClick={details.refresh}
           >
             Refresh
           </Button>
@@ -130,7 +181,7 @@ const BroadcastDetails = () => {
       {details.error && !campaign ? (
         <ErrorState
           message={getApiErrorMessage(details.error, "Could not load this campaign.")}
-          onRetry={details.refetch}
+          onRetry={details.refresh}
         />
       ) : details.loading ? (
         <>
@@ -154,14 +205,25 @@ const BroadcastDetails = () => {
             >
               {campaign.status === "stopped" ? "Stopped: " : ""}
               {campaign.errorMessage}
+              {campaign.status === "stopped" && " Fix the cause, then press Restart campaign: it checks first and tells you if anything is still wrong."}
             </p>
           )}
+          <RestartPanel
+            review={restartReview}
+            checking={checkingRestart}
+            restarting={restarting}
+            onRestart={() => doRestart(true)}
+            onCheckAgain={askRestart}
+            onClose={() => setRestartReview(null)}
+          />
+          {/* numbers left out before sending (wrong) and numbers fixed (+91 added …) */}
+          {campaign && <WrongNumbers wrong={campaign.wrongCount} list={campaign.wrongNumbers} fixed={campaign.fixedCount} sent />}
           {/* waiting to start: Undo (back to the campaigns page with it open) or Start now */}
           {campaign?.status === "scheduled" && (
             <CampaignStartControl
               campaign={campaign}
               layout="banner"
-              onChanged={details.refetch}
+              onChanged={details.refresh}
               onUndone={() => navigate(dashboardPath(PAGES.MARKETING_WHATSAPP))}
             />
           )}
@@ -186,11 +248,11 @@ const BroadcastDetails = () => {
             search={details.search}
             onSearchChange={details.setSearch}
             recipients={details.recipients}
-            loading={details.tableLoading}
-            page={details.page}
-            totalPages={details.totalPages}
+            loading={details.listLoading}
+            loadingMore={details.loadingMore}
+            hasMore={details.hasMore}
+            onLoadMore={details.loadMore}
             total={details.total}
-            onPageChange={details.setPage}
             onOpen={(row) =>
               navigate(
                 dashboardPath(PAGES.CHAT_WHATSAPP, {

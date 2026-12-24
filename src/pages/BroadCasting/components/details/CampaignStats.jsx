@@ -1,32 +1,38 @@
-import { AlertTriangle, CheckCheck, ExternalLink, Eye, Link2, MessageSquareReply, MousePointerClick, RotateCw, Send, Users } from "lucide-react";
+import { AlertTriangle, Ban, CheckCheck, ExternalLink, Eye, Link2, MessageSquareReply, MousePointerClick, RotateCw, Send, Users } from "lucide-react";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import StatCard from "../../../../components/ui/StatCard";
 import { RECIPIENT_STATUS, formatNumber, percent } from "../../broadcastUtils";
 import { metaHelpLink, recipientFailure } from "../../recipientFailure";
+import MetaText from "./MetaText";
 
-// Where everyone is now. With gian's `breakdown` (counted from the people themselves) the parts
-// always add up to the audience. The campaign's counters can't be split like that: a message
-// Meta fails after sending is in both "sent" and "failed", which made "Not sent yet" show 311
-// people who had in fact failed (Corbett The Grand, 2026-12-23).
+// Where everyone is now, from WhatsApp's own reports (the owner's team, 2026-12-25): Sent =
+// WhatsApp said sent (or delivered / read), Failed = WhatsApp reported it failed, Not sent = it
+// never reached WhatsApp (the campaign stopped first, a wrong number). The parts of the bar add
+// up to everyone: read + delivered + sent + waiting + failed + not sent = people. Before, "Sent"
+// counted what our side handed to Meta, so 925 "sent" sat next to 1,174 "failed" (Corbett).
 const numbersOf = (campaign, b) =>
   b
     ? {
         total: b.total,
-        sent: b.everSent,
+        sent: b.waSent ?? b.everSent,
         delivered: b.everDelivered,
         read: b.everRead,
-        failed: b.failed,
+        failed: b.waFailed ?? b.failedAfterSend,
+        notSent: b.notSent ?? b.failedBeforeSend,
+        wrong: b.wrong || 0,
+        waiting: (b.waiting || 0) + (b.noReport ?? b.sent ?? 0),
         replied: b.replied,
         tapped: b.tapped,
         clicked: b.clicked,
         segments: [
           { ...RECIPIENT_STATUS.read, value: b.read },
           { ...RECIPIENT_STATUS.delivered, label: "Delivered, not read", value: b.delivered },
-          { ...RECIPIENT_STATUS.sent, label: "Sent, no report yet", value: b.sent },
-          { ...RECIPIENT_STATUS.failed, label: "Failed after sending", value: b.failedAfterSend },
-          { label: "Not sent (refused before sending)", value: b.failedBeforeSend, color: "var(--chart-5)" },
-          { label: "Waiting to send", value: b.waiting, color: "var(--chart-other)" },
+          ...(b.sentOnly != null ? [{ ...RECIPIENT_STATUS.sent, label: "Sent, not delivered yet", value: b.sentOnly }] : []),
+          { label: "Waiting for WhatsApp", value: (b.waiting || 0) + (b.noReport ?? b.sent ?? 0), color: "var(--chart-other)" },
+          { ...RECIPIENT_STATUS.failed, label: "Failed (WhatsApp)", value: b.waFailed ?? b.failedAfterSend },
+          { label: "Not sent", value: b.notSent ?? b.failedBeforeSend, color: "var(--chart-5)" },
+          { label: "Wrong number", value: b.wrong || 0, color: "var(--chart-2)" },
         ],
       }
     : {
@@ -35,6 +41,9 @@ const numbersOf = (campaign, b) =>
         delivered: campaign.deliveredCount || 0,
         read: campaign.readCount || 0,
         failed: campaign.failedCount || 0,
+        notSent: 0,
+        wrong: 0,
+        waiting: 0,
         replied: campaign.repliedCount || 0,
         tapped: campaign.tappedCount || 0,
         clicked: campaign.clickedCount || 0,
@@ -44,6 +53,18 @@ const numbersOf = (campaign, b) =>
           { ...RECIPIENT_STATUS.failed, value: campaign.failedCount || 0 },
         ],
       };
+
+// the same numbers as one sentence anyone can read
+const inWords = (n) =>
+  [
+    `Of ${formatNumber(n.total)} people, ${formatNumber(n.delivered)} got the message`,
+    n.read ? ` (${formatNumber(n.read)} read it)` : "",
+    n.failed ? `, WhatsApp could not deliver to ${formatNumber(n.failed)}` : "",
+    n.notSent ? `, ${formatNumber(n.notSent)} were never sent` : "",
+    n.wrong ? `, ${formatNumber(n.wrong)} had a wrong number` : "",
+    n.waiting ? `, ${formatNumber(n.waiting)} are waiting for WhatsApp's report` : "",
+    ".",
+  ].join("");
 
 // "11" with "19% of 59 delivered" underneath: the share is always said with what it is of
 const share = (part, whole, of) => (whole > 0 ? `${percent(part, whole)}% of ${formatNumber(whole)} ${of}` : undefined);
@@ -56,17 +77,28 @@ const CampaignStats = ({ campaign, breakdown, onResendAll, resendingAll }) => {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard label="Audience" value={formatNumber(n.total)} icon={Users} />
-        <StatCard label="Sent" value={formatNumber(n.sent)} caption={share(n.sent, n.total, "people")} icon={Send} />
-        <StatCard label="Delivered" value={formatNumber(n.delivered)} caption={share(n.delivered, n.sent, "sent")} icon={CheckCheck} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <StatCard label="People" value={formatNumber(n.total)} caption="In this campaign" icon={Users} />
+        <StatCard label="Sent" value={formatNumber(n.sent)} caption={share(n.sent, n.total, "people") || "WhatsApp said sent"} icon={Send} />
+        <StatCard label="Delivered" value={formatNumber(n.delivered)} caption={share(n.delivered, n.total, "people")} icon={CheckCheck} />
         <StatCard label="Read" value={formatNumber(n.read)} caption={share(n.read, n.delivered, "delivered")} icon={Eye} />
-        <StatCard label="Failed" value={formatNumber(n.failed)} caption={share(n.failed, n.total, "people")} icon={AlertTriangle} />
+        <StatCard label="Failed" value={formatNumber(n.failed)} caption="WhatsApp could not deliver" icon={AlertTriangle} />
+        <StatCard
+          label="Not sent"
+          value={formatNumber(n.notSent)}
+          caption={n.wrong ? `Never reached WhatsApp · plus ${formatNumber(n.wrong)} wrong numbers` : "Never reached WhatsApp"}
+          icon={Ban}
+        />
       </div>
+      {breakdown && (
+        <p className="rounded-lg bg-app-surface-secondary px-3 py-2 text-sm text-app-text">
+          {inWords(n)} <span className="text-app-text-muted">These numbers come from WhatsApp's own reports.</span>
+        </p>
+      )}
 
       {failures.length > 0 && (
         <Card
-          title="Why messages failed"
+          title="Why people didn't get it"
           description="Grouped by Meta's reason. Open Meta's link to see exactly what it means."
           actions={
             onResendAll && breakdown.resendable > 0 ? (
@@ -78,7 +110,7 @@ const CampaignStats = ({ campaign, breakdown, onResendAll, resendingAll }) => {
         >
           <ol className="space-y-2 text-sm">
             {failures.map((group, index) => {
-              const row = { errorCode: group.code, error: group.reason };
+              const row = { errorCode: group.code, error: group.reason, errorLink: group.link };
               const explained = recipientFailure(row);
               const metaLink = metaHelpLink(row);
               return (
@@ -88,13 +120,19 @@ const CampaignStats = ({ campaign, breakdown, onResendAll, resendingAll }) => {
                   <span className="min-w-0 flex-1">
                     <span className="block text-app-text">{explained.reason}</span>
                     <span className="block text-xs text-app-text-muted">
-                      Meta said: "{group.reason}"{group.code ? ` (code ${group.code})` : ""}
+                      {/^\d+$/.test(String(group.code || "")) ? `Meta said: "${group.reason}" (code ${group.code})` : `Reason saved: "${group.reason}"`}
                       {group.beforeSend === group.count
                         ? " · none of these went out"
                         : group.beforeSend > 0
                           ? ` · ${formatNumber(group.beforeSend)} of these never went out`
                           : " · sent, then failed by Meta"}
                     </span>
+                    {/* Meta's own words for this group, with its link ("currency is not configured. Visit …") */}
+                    {group.details && (
+                      <span className="block text-xs text-app-text-muted">
+                        Meta's details: <MetaText text={group.details} />
+                      </span>
+                    )}
                     {explained.next && <span className="block text-xs text-blue-600 dark:text-blue-400">{explained.next}</span>}
                     <span className="mt-1 flex flex-wrap gap-3 text-xs">
                       {explained.link && (
