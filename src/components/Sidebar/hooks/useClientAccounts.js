@@ -13,6 +13,9 @@ import { staffRequest } from "../../../utils/staffRequest";
 // /admin/get-all-clients and /admin/switch-account, which let anyone in)
 const STAFF_DOMAINS = ["eazotel.com", "fielmente.com"];
 
+// owner's choice: these logins see only active clients (no Inactive / Test / All lists)
+const ACTIVE_ONLY_EMAILS = ["sachin@fielmente.com"];
+
 /** What the sign-in token says, read only to skip hotel logins and to explain a refusal. */
 const signedInClaims = () => {
   try {
@@ -175,6 +178,7 @@ export const useClientAccounts = () => {
 
   return {
     isOwner,
+    activeOnly: ACTIVE_ONLY_EMAILS.includes(signedInEmail()),
     problem: maybeStaff ? problem : null,
     retry: () => {
       setProblem(null);
