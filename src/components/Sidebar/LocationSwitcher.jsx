@@ -16,8 +16,8 @@ const optionClassName =
 
 const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const [isOpen, setIsOpen] = useState(false);
-  // all | active | inactive
-  const [statusFilter, setStatusFilter] = useState("all");
+  // active | inactive | test | all. The owner wants only active clients listed by default.
+  const [statusFilter, setStatusFilter] = useState("active");
   const { showToast } = useToast();
   const { authUser, loading } = useSelector((state) => state.userProfile);
   const { hid, locations, currentLocation, switchLocation } =
@@ -56,17 +56,19 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     return statusFilter === "active" ? isActive(client) : !isActive(client);
   });
   const filters = [
-    { value: "all", label: "All", count: clients.length },
     { value: "active", label: "Active", count: activeCount },
     { value: "inactive", label: "Inactive", count: realClients.length - activeCount },
     ...(testCount > 0 ? [{ value: "test", label: "Test", count: testCount }] : []),
+    { value: "all", label: "All", count: clients.length },
   ];
+  // a search that only matches clients in another list: offer to show them
+  const elsewhere = statusFilter !== "all" && search.trim() && shownClients.length === 0 ? clients.length : 0;
 
   // close the list once the dashboard has moved to the other account
   const handleSwitch = async (client) => {
     if (await switchClient(client)) {
       setIsOpen(false);
-      setStatusFilter("all");
+      setStatusFilter("active");
     }
   };
 
@@ -158,14 +160,14 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
           )}
 
           {isOwner && clients.length > 0 && (
-            <div className="mb-1 flex gap-1" role="group" aria-label="Show clients">
+            <div className="mb-1 grid grid-cols-2 gap-1" role="group" aria-label="Show clients">
               {filters.map(({ value, label, count }) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={statusFilter === value}
                   onClick={() => setStatusFilter(value)}
-                  className={`flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
                     statusFilter === value ? "bg-white/15 text-white" : "text-white/55 hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -184,6 +186,11 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
                 {search.trim()
                   ? `No ${statusFilter === "all" ? "" : `${statusFilter} `}account matches "${search.trim()}"`
                   : `No ${statusFilter === "test" ? "test" : statusFilter} accounts`}
+                {elsewhere > 0 && (
+                  <button type="button" onClick={() => setStatusFilter("all")} className="ml-1 font-semibold text-white underline">
+                    Search all clients
+                  </button>
+                )}
               </p>
             )}
             {isOwner &&
