@@ -4,6 +4,9 @@ import Button from "../../../../components/ui/Button";
 import Badge from "../../../../components/ui/Badge";
 import Card from "../../../../components/ui/Card";
 import Detail from "../../../../components/ui/Detail";
+import { useTenant } from "../../../../hooks/useTenant";
+import { useGetCampaignLimitsQuery } from "../../../../redux/api/broadcastApi";
+import { MetaDailyLimit } from "../../../BroadCasting/components/NumberCheck";
 
 const QUALITY = {
   GREEN: { tone: "green", label: "High" },
@@ -27,6 +30,9 @@ const AccountCard = ({
   const isLive = phoneNumber?.accountMode === "LIVE";
   const canMessage = isCloudApi && isLive;
   const quality = QUALITY[phoneNumber?.qualityRating];
+  // Meta's 24-hour limit for campaigns from this number: how many people, used and left today
+  const { hid } = useTenant();
+  const { data: limits } = useGetCampaignLimitsQuery(hid, { skip: !hid || !canMessage });
 
   return (
     <Card
@@ -73,6 +79,13 @@ const AccountCard = ({
         <Detail label="WABA ID">{waba?.id}</Detail>
         <Detail label="Business ID">{business?.id}</Detail>
       </dl>
+
+      {limits && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-sm font-medium text-app-text">Campaign sending limit</p>
+          <MetaDailyLimit limits={limits} />
+        </div>
+      )}
 
       {isCoexistence && (
         <p className="mt-4 text-xs text-app-text-muted">

@@ -50,6 +50,7 @@ import { AudienceCheckList, AudienceRecap, LeadSourcePicker } from "./AudienceCh
 import { leadPickText } from "../utils/leadPick";
 import CreateTemplate from "../../Channels/Whatsapp/components/CreateTemplate";
 import TestSendDialog from "./TestSendDialog";
+import { MetaDailyLimit, WrongNumbers } from "./NumberCheck";
 import { StaffAddBalance } from "../../Channels/Whatsapp/components/WhatsAppCredits/StaffWalletPanel";
 import Switch from "../../../components/ui/Switch";
 import { formatMoney } from "../../../utils/currency/CurrencyConverter.js";
@@ -290,6 +291,13 @@ const CreateCampaignDialog = ({
       }
     >
       <div className="space-y-6">
+        {/* first thing seen: Meta's daily limit, and the numbers that can't get it (left out) */}
+        {(f.limits || f.preview?.wrong > 0 || f.preview?.fixed > 0) && (
+          <div className="space-y-2">
+            <MetaDailyLimit limits={f.limits} />
+            {f.preview && <WrongNumbers wrong={f.preview.wrong} list={f.preview.wrongNumbers} fixed={f.preview.fixed} />}
+          </div>
+        )}
         <Field label="Campaign name" hint="Only you see this.">
           <Input
             autoFocus
@@ -485,6 +493,12 @@ const CreateCampaignDialog = ({
                 ) : f.preview ? (
                   <p className="text-xs text-app-text-muted">
                     {formatNumber(f.preview.found)} different numbers
+                    {f.preview.wrong > 0 && (
+                      <>
+                        {" · "}
+                        <span className="font-medium text-amber-700 dark:text-amber-400">{formatNumber(f.preview.wrong)} wrong (left out)</span>
+                      </>
+                    )}
                     {f.preview.alreadySent > 0 && (
                       <>
                         {" · "}
@@ -562,11 +576,7 @@ const CreateCampaignDialog = ({
         {f.walletShort && <StaffAddBalance onChanged={() => f.refetchLimits?.()} />}
         {f.limitsKnown && (
           <p className="text-xs text-app-text-muted">
-            Meta lets your number message{" "}
-            <b className="text-app-text">
-              {f.dailyLimit === -1 ? "unlimited" : formatNumber(f.dailyLimit)}
-            </b>{" "}
-            different people in 24 hours. We send at a steady pace and stay
+            We send at a steady pace and stay
             under that limit, so nothing is blocked by Meta. A template, wallet
             or account problem stops the campaign straight away instead of
             failing everyone.

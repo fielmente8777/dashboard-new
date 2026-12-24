@@ -17,7 +17,9 @@ export const broadcastApi = api.injectEndpoints({
 
     // { id, page, limit, status?, search? } -> { campaign, recipients, total }
     getCampaignDetails: build.query({
-      query: ({ id, ...params }) => ({
+      // `fresh` only makes a new cache entry (Refresh): it is not sent
+      // eslint-disable-next-line no-unused-vars
+      query: ({ id, fresh, ...params }) => ({
         url: `/api/v1/whatsapp/campaign/broadcast/${id}`,
         params,
       }),
@@ -134,6 +136,32 @@ export const broadcastApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // A stopped campaign: what would go wrong if it restarted now, asked fresh at every press.
+    // -> { ok, needsConfirm, problems: [{ level: block | warn | info, code, message }], willSend, later, cost }
+    checkCampaignRestart: build.mutation({
+      query: ({ hid, campaignId }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/restart-check`,
+        method: "GET",
+        params: { hid },
+      }),
+      transformResponse: (response) => response?.result?.doc || null,
+      extraOptions: NODE,
+    }),
+
+    // Sends a stopped campaign again (everyone failed that sending again can help). gian answers
+    // 409 with the same review when something blocks it, or a warning wasn't accepted yet.
+    restartCampaign: build.mutation({
+      query: ({ hid, campaignId, acceptWarnings }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/restart`,
+        method: "POST",
+        params: { hid },
+        body: acceptWarnings ? { acceptWarnings: true } : {},
+      }),
+      transformResponse: (response) => response?.result?.doc || { queued: 0 },
+      invalidatesTags: (result, error, { campaignId }) => [{ type: "WhatsAppCampaign", id: campaignId }, "WhatsAppCampaign"],
+      extraOptions: NODE,
+    }),
+
     /* ── WhatsApp groups (gian whatsapp_groups): numbers imported from Excel / CSV, apart from Contacts ── */
 
     // hid -> [{ id, name, count, createdAt, updatedAt, lastImportAt }]
@@ -214,6 +242,8 @@ export const {
   useGetWhatsAppGroupsQuery,
   useCreateWhatsAppGroupMutation,
   useImportIntoWhatsAppGroupMutation,
+  useCheckCampaignRestartMutation,
+  useRestartCampaignMutation,
   useRenameWhatsAppGroupMutation,
   useDeleteWhatsAppGroupMutation,
   useGetWhatsAppGroupMembersQuery,

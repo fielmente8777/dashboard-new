@@ -8,16 +8,21 @@ const FINAL = [
   { codes: ["130403"], test: /blocked/i, reason: "This person blocked your number." },
   { codes: ["130472"], test: /part of an experiment/i, reason: "Meta is holding marketing messages back from this person as part of its own test." },
   { codes: ["131047"], test: /24.?hour|re-engagement/i, reason: "Outside the 24-hour reply window." },
-  { codes: ["bad_phone"], test: /not a valid phone number/i, reason: "Not a valid phone number. Fix it in Contacts (country code + number)." },
+  { codes: ["bad_phone"], test: /not a valid phone number|^wrong number/i, reason: "Wrong number: WhatsApp can't deliver to it." },
+  { codes: ["duplicate"], test: /^already sent to/i, reason: "This number already got it in this campaign." },
 ];
+
+// Never tried: the campaign stopped before reaching this number (gian errorCode "not_sent"; rows
+// saved before 2026-12-25 carried only the stop reason). Sending again works once the cause is fixed.
+const NOT_SENT = { codes: ["not_sent"], test: /^not sent: the campaign stopped/i };
 
 // Problems with the WhatsApp account or the send itself: Resend works once they are fixed.
 const ACCOUNT = [
   {
     codes: ["131042"],
     test: /payment|eligibility/i,
-    reason: "Meta could not charge your WhatsApp Business account (payment problem), so it did not deliver.",
-    fix: "Fix the payment method in WhatsApp Manager → Payment settings, then Resend.",
+    reason: "Meta could not charge your WhatsApp Business account (payment or billing setup), so it did not deliver.",
+    fix: "Fix it in Meta's billing settings (Meta's own words below say what exactly: a payment method, or the account's currency), then Resend.",
     link: "https://business.facebook.com/wa/manage/home/",
     linkLabel: "Open WhatsApp Manager",
   },
@@ -59,7 +64,21 @@ export const recipientFailure = (row = {}) => {
   const code = row.errorCode ? String(row.errorCode) : "";
   const text = String(row.error || "");
   const final = find(FINAL, code, text);
+  if (final?.codes.includes("bad_phone")) {
+    // gian says exactly what is wrong with it ("Wrong number: Indian numbers have 10 digits …")
+    return { reason: /^wrong number/i.test(text) ? text : final.reason, next: "Not sent again. Fix the number in Leads or Contacts.", final: true };
+  }
   if (final) return { reason: final.reason, next: "Not sent again.", final: true };
+
+  if (find([NOT_SENT], code, text)) {
+    const why = text.replace(/^not sent: the campaign stopped before this number\.?\s*/i, "").trim();
+    return {
+      reason: "Not sent: the campaign stopped before reaching this number, so it was never tried.",
+      next: `${why ? `The campaign stopped because: ${why} ` : ""}Restart the campaign or Resend to send it.`,
+      final: false,
+      notSent: true,
+    };
+  }
 
   const account = find(ACCOUNT, code, text);
   if (account) {
@@ -75,3 +94,20 @@ export const recipientFailure = (row = {}) => {
 
 // a failed row that sending again can still fix: it gets a tick box and a Resend button
 export const canResend = (row = {}) => row.status === "failed" && !recipientFailure(row).final;
+
+/**
+ * Where one person stands, in one word, the same as the tab they are listed under:
+ * Read, Delivered, Sent, Waiting, Failed (WhatsApp said so), Not sent (never went out), Wrong number.
+ */
+export const rowState = (row = {}) => {
+  if (row.status === "failed") {
+    if (row.errorCode === "bad_phone") return { key: "wrong", label: "Wrong number", tone: "amber" };
+    if (row.errorCode === "not_sent" || !row.sentAt) return { key: "not_sent", label: "Not sent", tone: "gray" };
+    return { key: "failed", label: "Failed", tone: "red" };
+  }
+  if (row.status === "read") return { key: "read", label: "Read", tone: "sky" };
+  if (row.status === "delivered") return { key: "delivered", label: "Delivered", tone: "green" };
+  if (row.status === "sent" && row.waSentAt) return { key: "sent", label: "Sent", tone: "amber" };
+  if (row.status === "sent") return { key: "waiting", label: "Waiting for WhatsApp", tone: "gray" };
+  return { key: "waiting", label: "In queue", tone: "gray" };
+};
