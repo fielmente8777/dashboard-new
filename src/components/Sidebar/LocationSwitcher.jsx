@@ -17,13 +17,14 @@ const optionClassName =
 const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const [isOpen, setIsOpen] = useState(false);
   // active | inactive | test | all. The owner wants only active clients listed by default.
-  const [statusFilter, setStatusFilter] = useState("active");
+  const [chosenFilter, setStatusFilter] = useState("active");
   const { showToast } = useToast();
   const { authUser, loading } = useSelector((state) => state.userProfile);
   const { hid, locations, currentLocation, switchLocation } =
     useLocationSwitcher();
   const {
     isOwner,
+    activeOnly,
     problem,
     retry,
     clients,
@@ -44,6 +45,9 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
   const avatarName = currentLocation?.local || accountName || "?";
   const logoUrl = currentLocation?.logoUrl || null;
 
+  // some logins (useClientAccounts ACTIVE_ONLY_EMAILS) may only ever see active clients
+  const statusFilter = activeOnly ? "active" : chosenFilter;
+
   const isActive = (client) => client?.active !== false;
   // Active / Inactive are real clients only; the team's own test dashboards have their own chip
   const realClients = clients.filter((client) => !client.test);
@@ -62,7 +66,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
     { value: "all", label: "All", count: clients.length },
   ];
   // a search that only matches clients in another list: offer to show them
-  const elsewhere = statusFilter !== "all" && search.trim() && shownClients.length === 0 ? clients.length : 0;
+  const elsewhere = !activeOnly && statusFilter !== "all" && search.trim() && shownClients.length === 0 ? clients.length : 0;
 
   // close the list once the dashboard has moved to the other account
   const handleSwitch = async (client) => {
@@ -159,7 +163,7 @@ const LocationSwitcher = ({ collapsed, onExpand, onAddLocation }) => {
             </div>
           )}
 
-          {isOwner && clients.length > 0 && (
+          {isOwner && !activeOnly && clients.length > 0 && (
             <div className="mb-1 grid grid-cols-2 gap-1" role="group" aria-label="Show clients">
               {filters.map(({ value, label, count }) => (
                 <button
