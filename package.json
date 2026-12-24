@@ -21,7 +21,8 @@
     "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\"",
     "test:currency": "node --test \"src/utils/currency/*.test.js\"",
     "test:email-resend": "node --test \"src/components/Email/resendCampaign.test.js\"",
-    "test:eazbot": "node --test \"src/pages/Eazobot/*.test.js\""
+    "test:eazbot": "node --test \"src/pages/Eazobot/*.test.js\"",
+    "test:eazbot-executive": "node --test \"src/components/EazbotExecutive/*.test.js\""
   },
   "dependencies": {
     "@daypilot/daypilot-lite-react": "^5.10.1",
