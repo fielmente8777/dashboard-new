@@ -67,6 +67,8 @@ const CampaignsCard = ({ ads }) => {
     { key: "spend", header: "Spend", className: "text-right tabular-nums", render: (c) => money(c.metrics.spend, currency) },
     { key: "result", header: "Result", render: (c) => <span className="text-sm">{resultText(c.result, currency)}</span> },
     { key: "reach", header: "Reach", className: "text-right tabular-nums", render: (c) => compact(c.metrics.reach) },
+    { key: "impressions", header: "Impressions", className: "text-right tabular-nums", render: (c) => compact(c.metrics.impressions) },
+    { key: "clicks", header: "Clicks", className: "text-right tabular-nums", render: (c) => compact(c.metrics.clicks) },
     { key: "ctr", header: "CTR", className: "text-right tabular-nums", render: (c) => `${(c.metrics.ctr || 0).toFixed(2)}%` },
     {
       key: "frequency",
