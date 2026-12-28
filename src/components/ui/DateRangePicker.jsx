@@ -20,6 +20,7 @@ const DateRangePicker = ({
   allowFuture = false,
   align = "right",
   className = "",
+  presets = DATE_PRESETS,
 }) => {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
@@ -64,7 +65,7 @@ const DateRangePicker = ({
           {(sheet) => (
             <DateRangePanel
               sheet={sheet}
-              presets={DATE_PRESETS}
+              presets={presets}
               initial={value}
               max={allowFuture ? undefined : toISODate(new Date())}
               onCancel={close}

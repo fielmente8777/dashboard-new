@@ -1,67 +1,77 @@
 import { lazy, Suspense, useMemo } from "react";
 import { useSelector } from "react-redux";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  ArrowRight,
-  BadgeCheck,
   BarChart3,
+  Mail,
+  Megaphone,
   MessageCircle,
   Phone,
-  PieChart as PieChartIcon,
-  UserPlus,
+  Search,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 import { CHART_COLORS } from "../../components/Charts/chartTheme";
-import DonutChart from "../../components/Charts/DonutChart";
-import UiCard from "../../components/ui/Card";
 import Icon from "../../components/ui/Icon";
-import ProgressList from "../../components/ui/ProgressList";
-import Tabs from "../../components/ui/Tabs";
-// import DateRangePicker from "../../components/ui/DateRangePicker";
-import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
+import DateRangePicker from "../../components/ui/DateRangePicker";
+import { ErrorState, Skeleton } from "../../components/ui/States";
+import { setAnalyticsRange, useAnalyticsRange } from "../../components/Analytics/analyticsRange";
 import { useGetLeadStatsQuery } from "../../redux/api/leadsApi";
 import { selectCurrentLocation } from "../../redux/slice/UserSlice";
 import { PAGES, dashboardPath } from "../../routes/paths";
+import { DATE_PRESETS, LONG_PRESETS, formatRange } from "../../utils/datePresets";
+import { isViewerSession } from "../../utils/session";
 import {
-  // setAnalyticsRange,
-  useAnalyticsRange,
-} from "../../components/Analytics/analyticsRange";
-import GoogleAnalyticsChart from "../../components/Analytics/GoogleAnalyticsChart";
-import TrafficSources from "../../components/Analytics/TrafficSources";
-import TopPagesTable from "../../components/Analytics/TopPagesTable";
-import ConversionEvents from "../../components/Analytics/ConversionEvents";
-import DeviceAnalytics from "../../components/Analytics/DeviceAnalytics";
-import GeoAnalytics from "../../components/Analytics/GeoAnalytics";
-import SearchConsoleQueries from "../../components/SearchConsoleQueries";
-import CallsAnalytics from "../Calls/CallsAnalytics";
+  CallsBlock,
+  EmailBlock,
+  GoogleAdsBlock,
+  HomeSection,
+  LeadsBlock,
+  MetaBlock,
+  SearchConsoleBlock,
+  WebsiteBlock,
+} from "./HomeBlocks";
+import HomeHeadline from "./HomeHeadline";
+import { showsRecentLeads, shownSections } from "./homeLayout";
 import RecentLeads from "./RecentLeads";
 import { showsOverview } from "../../config/homeOverview";
+import { useHomeLayout } from "./useHomeLayout";
 
 // loaded only for the hotels that have it
 const PerformanceOverview = lazy(() => import("./overview/PerformanceOverview"));
 
-// Only the open tab is mounted, so a tab's requests run when it is opened.
-// The tab lives in ?view= so it survives a reload and the back button.
-const VIEWS = [
-  { value: "leads", label: "Leads" },
-  { value: "calls", label: "Calls" },
-  { value: "website", label: "Website" },
-];
+// The home page. Which sections show, in which order, and whose four numbers sit at the top is
+// chosen per property in Settings › Home page; until then the sections of the apps the hotel
+// uses come first (pages/Home/homeLayout.js). The sections sit one under the other (no tabs),
+// each a short summary with a link to its full page. The dates picked here drive every section.
 
-const SHORTCUTS = [
-  { label: "All leads", icon: Users, page: PAGES.LEADS_ALL },
-  { label: "WhatsApp chat", icon: MessageCircle, page: PAGES.CHAT_WHATSAPP },
-  { label: "Calls", icon: Phone, page: PAGES.CALLS },
-  { label: "Website analytics", icon: BarChart3, page: PAGES.INSIGHTS_GOOGLE_ANALYTICS },
-];
-
-// icon chip colour per headline number
-const ACCENTS = {
-  blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  green: "bg-green-500/10 text-green-600 dark:text-green-400",
+// heading and full page of each section
+const SECTIONS = {
+  leads: { title: "Leads", page: PAGES.LEADS_ALL, link: "View all leads" },
+  google_ads: { title: "Google Ads", page: PAGES.GOOGLE_ADS_INSIGHTS, link: "Open Google Ads" },
+  meta: { title: "Meta (Facebook & Instagram)", page: PAGES.META_INSIGHTS, link: "Open Meta insights" },
+  website: { title: "Website", page: PAGES.INSIGHTS_GOOGLE_ANALYTICS, link: "Open Website analytics" },
+  search_console: { title: "Google Search Console", page: PAGES.INSIGHTS_GOOGLE_CONSOLE, link: "Open Search Console" },
+  email: { title: "Email marketing", page: PAGES.MARKETING_EMAIL, link: "Open Email marketing" },
+  calls: { title: "Calls", page: PAGES.CALLS, link: "Open Calls" },
 };
+
+// shortcut links, one per block shown (WhatsApp chat goes with leads)
+const SHORTCUTS = {
+  leads: [
+    { label: "All leads", icon: Users, page: PAGES.LEADS_ALL },
+    { label: "WhatsApp chat", icon: MessageCircle, page: PAGES.CHAT_WHATSAPP },
+  ],
+  google_ads: [{ label: "Google Ads", icon: Megaphone, page: PAGES.GOOGLE_ADS_INSIGHTS }],
+  meta: [{ label: "Meta insights", icon: Megaphone, page: PAGES.META_INSIGHTS }],
+  website: [{ label: "Website analytics", icon: BarChart3, page: PAGES.INSIGHTS_GOOGLE_ANALYTICS }],
+  search_console: [{ label: "Search Console", icon: Search, page: PAGES.INSIGHTS_GOOGLE_CONSOLE }],
+  email: [{ label: "Email marketing", icon: Mail, page: PAGES.MARKETING_EMAIL }],
+  calls: [{ label: "Calls", icon: Phone, page: PAGES.CALLS }],
+};
+
+// the home page also offers 6 and 12 months (every section accepts them; email shows its last 92 days)
+const HOME_PRESETS = [...DATE_PRESETS, ...LONG_PRESETS];
 
 const getGreeting = () => {
   const hour = new Date().getHours();
@@ -84,25 +94,6 @@ const toListItems = (rows) => {
       color: CHART_COLORS[names.indexOf(row.name) % CHART_COLORS.length],
     }));
 };
-
-const Kpi = ({ icon, label, value, caption, accent }) => (
-  <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-app-border! bg-app-surface p-3.5 sm:p-4">
-    <span className={`flex size-9 items-center justify-center rounded-lg ${ACCENTS[accent]}`}>
-      <Icon icon={icon} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-2xl font-semibold tabular-nums leading-tight text-app-text sm:text-[1.75rem]">
-        {value}
-      </p>
-      <p className="mt-0.5 truncate text-xs font-medium text-app-text-muted sm:text-sm">
-        {label}
-      </p>
-      {caption && (
-        <p className="mt-1 truncate text-xs text-app-text-faint">{caption}</p>
-      )}
-    </div>
-  </div>
-);
 
 const HomeSkeleton = () => (
   <div className="space-y-4 p-3 sm:space-y-6 sm:p-6">
@@ -128,91 +119,26 @@ const HomeSkeleton = () => (
   </div>
 );
 
-const LeadsView = ({ sourceItems, stageItems }) => (
-  <div className="anim-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <UiCard
-      title="Where leads come from"
-      description="All time, by source"
-      actions={
-        <Link
-          to={dashboardPath(PAGES.LEADS_ALL)}
-          className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-        >
-          View leads <Icon icon={ArrowRight} size="sm" />
-        </Link>
-      }
-    >
-      {sourceItems.length ? (
-        <div className="max-h-80 overflow-y-auto pr-1">
-          <ProgressList showShare items={sourceItems} />
-        </div>
-      ) : (
-        <EmptyState icon={PieChartIcon} title="No leads yet" />
-      )}
-    </UiCard>
-
-    <UiCard title="Pipeline stages" description="Leads in each stage">
-      {stageItems.length ? (
-        <div className="grid grid-cols-1 items-center gap-5 sm:grid-cols-2">
-          <DonutChart
-            data={stageItems.map(({ label, value, color }) => ({ name: label, value, color }))}
-            centerLabel="Leads"
-            unit="leads"
-          />
-          <div className="max-h-72 overflow-y-auto pr-1">
-            <ProgressList
-              showShare
-              total={stageItems.reduce((sum, item) => sum + item.value, 0)}
-              items={stageItems}
-            />
-          </div>
-        </div>
-      ) : (
-        <EmptyState icon={PieChartIcon} title="No leads yet" />
-      )}
-    </UiCard>
-  </div>
-);
-
-const WebsiteView = () => (
-  <div className="space-y-4">
-    <GoogleAnalyticsChart showDatePicker={false} />
-    <TrafficSources />
-    <TopPagesTable />
-    <SearchConsoleQueries />
-    <ConversionEvents />
-    <DeviceAnalytics />
-    <GeoAnalytics />
-  </div>
-);
-
 function Dashboard() {
   const { hid, user: hotel } = useSelector((state) => state.userProfile);
   const currentLocation = useSelector(selectCurrentLocation);
-  const analyticsRange = useAnalyticsRange();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const view = VIEWS.some((v) => v.value === searchParams.get("view"))
-    ? searchParams.get("view")
-    : VIEWS[0].value;
+  const range = useAnalyticsRange();
+  const rangeLabel = range.preset ? range.label : formatRange(range);
+  const home = useHomeLayout(hid);
+  const { layout } = home;
 
-  // refetched on every visit so the counts are never stale
-  const stats = useGetLeadStatsQuery(hid, {
-    skip: !hid,
-    refetchOnMountOrArgChange: true,
-  });
+  const shown = shownSections(layout);
+  const usesLeads = layout.headline === "leads" || shown.includes("leads");
+
+  // the lead numbers of the picked dates; refetched on every visit so they are never stale
+  const stats = useGetLeadStatsQuery(
+    { hid, from: range.start, to: range.end },
+    { skip: !hid || !usesLeads, refetchOnMountOrArgChange: true },
+  );
   const data = stats.data;
 
-  const total = data?.totalLeads?.[0]?.count || 0;
-  const converted = data?.convertedLeads?.[0]?.count || 0;
-  const whatsapp = data?.totalWhatsappConversations || 0;
-  const today = data?.todayLeads || 0;
-  const conversionRate = total ? ((converted / total) * 100).toFixed(1) : 0;
-
   const sourceItems = useMemo(
-    () =>
-      toListItems(
-        data?.sourceBreakdown?.map((item) => ({ name: item._id, count: item.count })) || [],
-      ),
+    () => toListItems(data?.sourceBreakdown?.map((item) => ({ name: item._id, count: item.count })) || []),
     [data],
   );
   const stageItems = useMemo(
@@ -225,23 +151,14 @@ function Dashboard() {
     [data],
   );
 
-  const setView = (value) =>
-    setSearchParams(
-      (params) => {
-        params.set("view", value);
-        return params;
-      },
-      { replace: true },
-    );
-
-  if (stats.isError && !data) {
+  if (!home.ready) return <HomeSkeleton />;
+  if (usesLeads && stats.isError && !data) {
     return (
       <div className="p-3 sm:p-6">
         <ErrorState message="Could not load your dashboard." onRetry={stats.refetch} />
       </div>
     );
   }
-  if (!data) return <HomeSkeleton />;
 
   const name = currentLocation?.local || hotel?.Profile?.hotelName || "";
   const todayLabel = new Date().toLocaleDateString(undefined, {
@@ -249,10 +166,12 @@ function Dashboard() {
     day: "numeric",
     month: "long",
   });
+  const shortcuts = shown.flatMap((key) => SHORTCUTS[key] || []);
+  const canCustomize = home.canChange && !isViewerSession();
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 p-3 transition-colors duration-200 sm:space-y-6 sm:p-6">
-      {/* Greeting */}
+      {/* Greeting, dates */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-app-text-muted">{todayLabel}</p>
@@ -261,27 +180,44 @@ function Dashboard() {
             {name && <span className="capitalize">, {name}</span>}
           </h1>
         </div>
-        {/* off until the lead, call and website APIs take a date range;
-            would drive every tab below */}
-        {/* <DateRangePicker value={analyticsRange} onChange={setAnalyticsRange} /> */}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <DateRangePicker
+            value={range}
+            onChange={setAnalyticsRange}
+            presets={HOME_PRESETS}
+            className="min-w-0 flex-1 sm:w-64 sm:flex-none"
+          />
+          {canCustomize && (
+            <Link
+              to={dashboardPath(PAGES.SETTINGS, { query: { tab: "Home page" } })}
+              title="Choose what the home page shows"
+              className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 text-sm font-medium text-app-text transition hover:bg-app-surface-secondary"
+            >
+              <Icon icon={SlidersHorizontal} size="sm" className="text-app-text-muted" />
+              <span className="max-sm:sr-only">Customize</span>
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* Shortcuts: one swipeable row on phones */}
-      <nav
-        aria-label="Shortcuts"
-        className="-mx-3 flex gap-2 overflow-x-auto px-3 scrollbar-hidden sm:mx-0 sm:flex-wrap sm:px-0"
-      >
-        {SHORTCUTS.map(({ label, icon, page }) => (
-          <Link
-            key={page}
-            to={dashboardPath(page)}
-            className="flex shrink-0 items-center gap-2 rounded-full border border-app-border! bg-app-surface px-3.5 py-2 text-sm font-medium text-app-text transition-colors hover:border-blue-500! hover:text-blue-600 dark:hover:text-blue-400"
-          >
-            <Icon icon={icon} size="sm" className="text-app-text-muted" />
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {shortcuts.length > 0 && (
+        <nav
+          aria-label="Shortcuts"
+          className="-mx-3 flex gap-2 overflow-x-auto px-3 scrollbar-hidden sm:mx-0 sm:flex-wrap sm:px-0"
+        >
+          {shortcuts.map(({ label, icon, page }) => (
+            <Link
+              key={page}
+              to={dashboardPath(page)}
+              className="flex shrink-0 items-center gap-2 rounded-full border border-app-border! bg-app-surface px-3.5 py-2 text-sm font-medium text-app-text transition-colors hover:border-blue-500! hover:text-blue-600 dark:hover:text-blue-400"
+            >
+              <Icon icon={icon} size="sm" className="text-app-text-muted" />
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* shop, ads, website and search for the dates picked */}
       {showsOverview(hid) && (
@@ -291,37 +227,31 @@ function Dashboard() {
       )}
 
       {/* Headline numbers */}
-      <section aria-label="Lead summary" className="anim-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Kpi icon={UserPlus} accent="blue" label="Today's leads" value={today.toLocaleString()} />
-        <Kpi icon={Users} accent="amber" label="Total leads" value={total.toLocaleString()} />
-        <Kpi
-          icon={BadgeCheck}
-          accent="emerald"
-          label="Converted"
-          value={converted.toLocaleString()}
-          caption={`${conversionRate}% conversion rate`}
-        />
-        <Kpi
-          icon={MessageCircle}
-          accent="green"
-          label="WhatsApp chats"
-          value={whatsapp.toLocaleString()}
-        />
-      </section>
+      <HomeHeadline kind={layout.headline} range={range} stats={stats} rangeLabel={rangeLabel} />
 
       {/* only shown when leads came in during the last 24 hours */}
-      <RecentLeads />
+      {showsRecentLeads(layout) && <RecentLeads />}
 
-      {/* Sections */}
-      <div className="-mx-3 overflow-x-auto border-b border-app-border! px-3 pb-3 scrollbar-hidden sm:mx-0 sm:px-0">
-        <Tabs tabs={VIEWS} value={view} onChange={setView} className="flex-nowrap!" />
-      </div>
-
-      <div key={view} className="anim-enter">
-        {view === "leads" && <LeadsView sourceItems={sourceItems} stageItems={stageItems} />}
-        {view === "calls" && <CallsAnalytics dateRange={analyticsRange} />}
-        {view === "website" && <WebsiteView />}
-      </div>
+      {/* Sections, one under the other */}
+      {shown.map((key) => (
+        <HomeSection
+          key={key}
+          title={SECTIONS[key].title}
+          description={rangeLabel}
+          page={SECTIONS[key].page}
+          linkLabel={SECTIONS[key].link}
+        >
+          {key === "leads" && (
+            <LeadsBlock sourceItems={sourceItems} stageItems={stageItems} rangeLabel={rangeLabel} />
+          )}
+          {key === "google_ads" && <GoogleAdsBlock range={range} isHeadline={layout.headline === "google_ads"} />}
+          {key === "meta" && <MetaBlock range={range} isHeadline={layout.headline === "meta"} />}
+          {key === "website" && <WebsiteBlock />}
+          {key === "search_console" && <SearchConsoleBlock />}
+          {key === "email" && <EmailBlock range={range} />}
+          {key === "calls" && <CallsBlock range={range} />}
+        </HomeSection>
+      ))}
     </div>
   );
 }

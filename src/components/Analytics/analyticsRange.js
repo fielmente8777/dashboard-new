@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { selectHid } from "../../redux/slice/UserSlice";
-import { presetRange } from "../../utils/datePresets";
+import { isPresetKey, presetRange } from "../../utils/datePresets";
 
 // Window events that other dashboard widgets (Search Console, the home
 // page) also listen to, so the names must stay as they are.
@@ -12,10 +12,33 @@ const PROPERTY_EVENT = "dashboard_property_changed";
 // outside React so a widget that mounts later starts on the range already
 // picked instead of its own default. Shape: { start, end, preset, label }
 // with "YYYY-MM-DD" dates (Google Analytics accepts them as they are).
-let currentRange = presetRange("last7");
+// The choice is remembered on this browser: a preset ("Last 30 days") moves with today,
+// picked dates stay as they are.
+const STORAGE_KEY = "dashboard_date_range";
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+const remembered = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (saved?.preset && isPresetKey(saved.preset)) return presetRange(saved.preset);
+    if (DAY_ONLY.test(saved?.start) && DAY_ONLY.test(saved?.end) && saved.start <= saved.end) {
+      return { start: saved.start, end: saved.end, preset: null, label: saved.label || "" };
+    }
+  } catch {
+    // nothing usable saved
+  }
+  return presetRange("last7");
+};
+
+let currentRange = remembered();
 
 export const setAnalyticsRange = (range) => {
   currentRange = range;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(range));
+  } catch {
+    // private mode: remembered for this visit only
+  }
   window.dispatchEvent(new CustomEvent(DATE_EVENT, { detail: range }));
 };
 

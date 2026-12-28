@@ -8,6 +8,8 @@ import Icon from "../../../../components/ui/Icon";
 import Segmented from "../../../../components/ui/Segmented";
 import { EmptyState } from "../../../../components/ui/States";
 import { useToast } from "../../../../context/ToastContext";
+import AdFilters from "../AdFilters";
+import { EMPTY_FILTERS, applyFilters } from "../metaAdFilters";
 import CreativesGrid from "../CreativesGrid";
 import BreakdownList from "./BreakdownList";
 import { compact, cost, count, money, RANKING, resultText, STATUS_TONE } from "./metaFormat";
@@ -110,6 +112,8 @@ const CampaignsCard = ({ ads }) => {
 
 const AdsCard = ({ ads }) => {
   const currency = ads.currency;
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const rows = useMemo(() => applyFilters(ads.ads, filters), [ads.ads, filters]);
   const columns = [
     { key: "name", header: "Ad", render: (a) => <ExternalName name={a.name} link={a.previewLink || a.link} sub={a.campaignName} /> },
     { key: "spend", header: "Spend", className: "text-right tabular-nums", render: (a) => money(a.metrics.spend, currency) },
@@ -122,9 +126,23 @@ const AdsCard = ({ ads }) => {
   return (
     <Card
       title="Ads"
-      description="Most spend first. Quality, engagement and conversion are Meta's own ratings against ads for the same people."
+      description="Quality, engagement and conversion are Meta's own ratings against ads for the same people."
     >
-      <DataTable columns={columns} rows={ads.ads} rowKey={(a) => a.id} emptyMessage="No ad spent money in these dates." />
+      {ads.ads.length > 1 && (
+        <AdFilters
+          rows={ads.ads}
+          value={filters}
+          onChange={setFilters}
+          show={["campaign", "result", "format", "rating", "sort"]}
+          shown={rows.length}
+        />
+      )}
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(a) => a.id}
+        emptyMessage={ads.ads.length ? "No ad matches these filters." : "No ad spent money in these dates."}
+      />
     </Card>
   );
 };

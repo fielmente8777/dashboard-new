@@ -25,6 +25,8 @@ export const PAGES = {
   PLANS: "plans",
   PROFILE: "profile",
   SETTINGS: "settings",
+  // each Settings tab is its own page, so a refresh stays on it: settings/whatsapp/credits
+  SETTINGS_TAB: "settings/:tab/:section?",
   INTEGRATION: "integration",
   INTEGRATION_DETAILS: "integration/:slug",
   QR_CODE: "qr-code",
@@ -207,6 +209,10 @@ export const callViewPath = (callId, options) =>
     generatePath(PAGES.CALL_VIEW, { slug: "all-calls", sid: callId }),
     options,
   );
+
+// one Settings tab, e.g. settingsPath("whatsapp", "credits") -> .../settings/whatsapp/credits
+export const settingsPath = (tab, section, options = {}) =>
+  dashboardPath([PAGES.SETTINGS, tab, section].filter(Boolean).join("/"), options);
 
 // the plans page (renew / upgrade), e.g. plansPath({ plan: "PRO", cycle: 12 })
 export const plansPath = (query, options) => dashboardPath(PAGES.PLANS, { ...options, query });

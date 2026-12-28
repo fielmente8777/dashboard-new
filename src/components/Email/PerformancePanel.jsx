@@ -6,6 +6,10 @@ import { formatNumber } from "../../pages/EmailMarketing/emailUtils.js";
 import { getEmailPerformance } from "../../redux/api/emailMarketingApi";
 import IconButton from "../ui/IconButton";
 import { Skeleton } from "../ui/States";
+import { formatRange, lastDaysOf, parseISODate } from "../../utils/datePresets";
+
+// gian answers at most 92 days at once (PerformanceService.MAX_DAYS)
+export const EMAIL_MAX_DAYS = 92;
 import SentBySenderPanel from "./SentBySenderPanel";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,17 +29,43 @@ const rangeOf = (period) => {
   const end = new Date(startOfToday().getTime() + DAY);
   return { from: new Date(end.getTime() - period.days * DAY), to: end };
 };
+// a { start, end } picked on a calendar ("YYYY-MM-DD", whole days in the user's time zone)
+const rangeOfDates = ({ start, end }) => {
+  const to = parseISODate(end);
+  to.setDate(to.getDate() + 1);
+  return { from: parseISODate(start), to };
+};
+
 // Email marketing → Sent: how emails are doing in a period, against the period
 // before it: six headline numbers, emails sent per day, and who sent them.
 //   reloadSignal       change it to count again (after sending)
 //   onOpenCampaign(id) a campaign picked in "Sent by"
-export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign }) {
+//   dates              { start, end } from the page's own date picker (the home page): the
+//                      period buttons and "Sent by" are then left out
+export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign, dates = null }) {
   const [periodValue, setPeriodValue] = useState("30d");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState("");
-  const period = PERIODS.find((p) => p.value === periodValue);
-  const range = useMemo(() => ({ ...rangeOf(period), label: period.value === "today" ? "today" : `in the last ${period.label}` }), [period]);
+  const datesKey = dates ? `${dates.start}|${dates.end}` : "";
+  const period = dates
+    ? { value: "dates", compare: "the same number of days before" }
+    : PERIODS.find((p) => p.value === periodValue);
+  const range = useMemo(
+    () => {
+      if (datesKey) {
+        const [start, end] = datesKey.split("|");
+        const shown = lastDaysOf({ start, end }, EMAIL_MAX_DAYS);
+        const label = shown.clipped
+          ? `in the last ${EMAIL_MAX_DAYS} days of these dates (${formatRange(shown)})`
+          : `in ${formatRange(shown)}`;
+        return { ...rangeOfDates(shown), label };
+      }
+      const chosen = PERIODS.find((p) => p.value === periodValue);
+      return { ...rangeOf(chosen), label: chosen.value === "today" ? "today" : `in the last ${chosen.label}` };
+    },
+    [datesKey, periodValue],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,6 +99,7 @@ export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign }) {
             Every email sent {range.label}, compared with {period.compare}. Opens and clicks count until now.
           </p>
         </div>
+        {!dates && (
         <div className="hide-scrollbar flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-app-surface-secondary p-0.5 ring-1 ring-app-border">
           {PERIODS.map((p) => (
             <button
@@ -84,6 +115,7 @@ export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign }) {
             </button>
           ))}
         </div>
+        )}
         <IconButton icon={RefreshCw} label="Refresh" onClick={load} className={loading && data ? "animate-spin" : ""} />
       </div>
 
@@ -151,7 +183,7 @@ export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign }) {
           )}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className={`mt-4 grid gap-4 ${dates ? "" : "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"}`}>
         <div className="min-w-0 rounded-xl border border-app-border! px-3 py-3 sm:px-4">
           <h3 className="text-sm font-semibold text-app-text">Sent and opened, per {data?.unit === "hour" ? "hour" : "day"}</h3>
           <p className="text-xs text-app-text-muted">
@@ -175,7 +207,7 @@ export default function PerformancePanel({ reloadSignal = 0, onOpenCampaign }) {
             <Skeleton className="mt-3 h-52 rounded-lg" />
           )}
         </div>
-        <SentBySenderPanel range={range} reloadSignal={reloadSignal} onOpenCampaign={onOpenCampaign} />
+        {!dates && <SentBySenderPanel range={range} reloadSignal={reloadSignal} onOpenCampaign={onOpenCampaign} />}
       </div>
     </section>
   );

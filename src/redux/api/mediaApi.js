@@ -4,8 +4,10 @@ import { baseApi } from "./baseApi";
 // Media library: paste links -> background import -> Claude analysis ->
 // collections + Knowledge Base. Backend: gian /api/v1/media.
 const MEDIA = "/api/v1/media";
-const DRIVE = "/api/v1/knowledgebase/media/google";
+// connecting Google Drive runs on gian-new; the imports themselves stay on gian and read the same connection
+const DRIVE = "/api/v1/google-drive";
 const NODE = { service: "node" };
+const APP = { service: "app" };
 
 /** Import files use signed backend paths. Source thumbnails may already be absolute URLs. */
 export const mediaFileUrl = (path) => (typeof path === "string" && /^https?:\/\//i.test(path) ? path : typeof path === "string" && path.startsWith("/api/") ? `${API_URLS.node}${path}` : null);
@@ -233,21 +235,25 @@ export const mediaApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // -> { configured, publicAccess, connected, email, connectedAt, reconnectRequired }
     getDriveStatus: build.query({
       query: () => `${DRIVE}/status`,
+      transformResponse: (response) => response?.data,
       providesTags: ["MediaConnections"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
 
+    // -> { authUrl } for the popup; it posts { type: "google-drive-oauth", status, message } back
     connectDrive: build.mutation({
-      query: () => `${DRIVE}/connect`,
-      extraOptions: NODE,
+      query: () => ({ url: `${DRIVE}/connect`, method: "POST" }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
     disconnectDrive: build.mutation({
-      query: () => ({ url: `${DRIVE}/disconnect`, method: "DELETE" }),
+      query: () => ({ url: `${DRIVE}/connection`, method: "DELETE" }),
       invalidatesTags: ["MediaConnections"],
-      extraOptions: NODE,
+      extraOptions: APP,
     }),
   }),
 });

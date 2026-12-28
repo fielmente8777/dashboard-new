@@ -162,6 +162,33 @@ export const broadcastApi = api.injectEndpoints({
       extraOptions: NODE,
     }),
 
+    // The numbers a campaign left out (wrong numbers), each with what can be done:
+    // -> [{ phone, name, reason, kind: "country" | "edit", suggestions: [{ code, country, phone }] }]
+    getCampaignWrongNumbers: build.query({
+      query: ({ hid, campaignId }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/wrong-numbers`,
+        params: { hid },
+      }),
+      transformResponse: (response) => response?.result?.items || [],
+      providesTags: (result, error, { campaignId }) => [{ type: "WhatsAppCampaign", id: campaignId }],
+      extraOptions: NODE,
+    }),
+
+    // Saves the right numbers in Leads, Contacts and groups and adds them to the campaign as
+    // "Not sent" (Resend sends them). { hid, campaignId, fixes: [{ from, to }] }
+    // -> { fixed, added, alreadyIn, updated: { leads, contacts, groupMembers }, refused: [{ from, to, reason }] }
+    fixCampaignWrongNumbers: build.mutation({
+      query: ({ hid, campaignId, fixes }) => ({
+        url: `/api/v1/whatsapp/campaign/broadcast/${campaignId}/wrong-numbers/fix`,
+        method: "POST",
+        params: { hid },
+        body: { fixes },
+      }),
+      transformResponse: (response) => response?.result || null,
+      invalidatesTags: (result, error, { campaignId }) => [{ type: "WhatsAppCampaign", id: campaignId }, "Lead"],
+      extraOptions: NODE,
+    }),
+
     /* ── WhatsApp groups (gian whatsapp_groups): numbers imported from Excel / CSV, apart from Contacts ── */
 
     // hid -> [{ id, name, count, createdAt, updatedAt, lastImportAt }]
@@ -244,6 +271,8 @@ export const {
   useImportIntoWhatsAppGroupMutation,
   useCheckCampaignRestartMutation,
   useRestartCampaignMutation,
+  useGetCampaignWrongNumbersQuery,
+  useFixCampaignWrongNumbersMutation,
   useRenameWhatsAppGroupMutation,
   useDeleteWhatsAppGroupMutation,
   useGetWhatsAppGroupMembersQuery,

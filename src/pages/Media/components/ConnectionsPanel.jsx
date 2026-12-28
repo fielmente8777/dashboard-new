@@ -46,7 +46,11 @@ const DriveCard = () => {
       window.open(authUrl, "google-drive-connect", "width=520,height=680");
       setWaiting(true);
     } catch (error) {
-      showToast({ message: error?.data?.error || "Unable to start the Google Drive connection.", type: "error" });
+      const reason = error?.data?.error;
+      showToast({
+        message: (typeof reason === "string" ? reason : reason?.message) || "Unable to start the Google Drive connection.",
+        type: "error",
+      });
     }
   };
 

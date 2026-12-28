@@ -246,7 +246,7 @@ export const useCreateCampaign = ({
   const audience = preview
     ? preview.willSend
     : (crm ? crmCount : 0) + importedCount + tradeCount + groupCount + (contacts ? contactsCount : 0);
-  // ₹ from the property's WhatsApp wallet, at Meta's rate for the template category
+  // ₹ from the property's WhatsApp wallet, at Eazotel's price for the template category
   const rates = limits?.rates || PRICE_PER_MESSAGE;
   const perMessage = rates[category] ?? PRICE_PER_MESSAGE[category] ?? 0;
   const cost = Math.round(audience * perMessage * 100) / 100;

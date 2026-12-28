@@ -41,6 +41,7 @@ import {
   useAnalyticsReport,
 } from "./analyticsRange";
 import Icon from "../ui/Icon";
+import { formatRange } from "../../utils/datePresets";
 
 // Only this account manages more than one Google Analytics property.
 const PROPERTY_SWITCHER_EMAIL = "abhijeet@eazotel.com";
@@ -76,7 +77,8 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
   const [metricKey, setMetricKey] = useState(METRICS[0].key);
 
   const overview = useAnalyticsReport(useGetAnalyticsOverviewQuery);
-  const { chartData = [], activePropertyId } = overview.data || {};
+  // website: the short address of the site this property measures ("villaantilla.com")
+  const { chartData = [], activePropertyId, website } = overview.data || {};
   const range = useAnalyticsRange();
 
   const canSwitchProperty = hotelEmail === PROPERTY_SWITCHER_EMAIL;
@@ -132,8 +134,8 @@ const GoogleAnalyticsChart = ({ showDatePicker = true }) => {
 
   return (
     <Card
-      title="Eaz Analytics"
-      description={`Website traffic · ${range.label}`}
+      title={website || "Website analytics"}
+      description={`Website traffic · ${range.label || formatRange(range)}`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {properties.data?.properties.length > 0 && (

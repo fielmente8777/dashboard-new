@@ -65,11 +65,12 @@ export const integrationsApi = api.injectEndpoints({
 
     // Google Ads connects through gian-new now: googleAdsApi.startGoogleAdsConnect
 
-    // hid -> { url } - Google's consent page; afterwards gian sends the user
-    // back to /integrations?gmail=connected|cancelled
+    // hid -> { url } - Google's consent page; afterwards gian-new sends the user back to the
+    // property's Gmail page with ?gmail=connected|cancelled|error
     startGmailAuth: build.mutation({
-      query: (hid) => ({ url: "/api/v1/gmail-leads/connect", params: { hid } }),
-      extraOptions: NODE,
+      query: (hid) => ({ url: "/api/v1/gmail/connect", method: "POST", body: { hid } }),
+      transformResponse: (response) => response?.data,
+      extraOptions: APP,
     }),
 
     // { hid, id } - id is the app's status key -> { success, responseMessage }

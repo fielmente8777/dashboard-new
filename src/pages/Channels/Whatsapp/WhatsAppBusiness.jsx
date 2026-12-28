@@ -95,12 +95,21 @@ const toSection = (section, template) => {
   return template ? "create-template" : "overview";
 };
 
-const WhatsAppBusiness = ({ template = false, section = null }) => {
+// `section` comes from the address (settings/whatsapp/<section>); `onSectionChange` puts the
+// chosen section there, so a refresh opens the same one.
+const WhatsAppBusiness = ({ template = false, section = null, onSectionChange }) => {
   const { showToast } = useToast();
   const { integrationStatus, checkIntegrationStatus, isLoadingIntegrationStatus } =
     useIntegrationStatus();
 
-  const [active, setActive] = useState(() => toSection(section, template));
+  const [active, setShown] = useState(() => toSection(section, template));
+  const setActive = useCallback(
+    (id) => {
+      setShown(id);
+      onSectionChange?.(id);
+    },
+    [onSectionChange],
+  );
   const [statusChecked, setStatusChecked] = useState(false);
   const [account, setAccount] = useState({ data: null, loading: false, failed: false });
   const [templates, setTemplates] = useState([]);
@@ -127,7 +136,7 @@ const WhatsAppBusiness = ({ template = false, section = null }) => {
 
   // follow links that change the section while the page is open
   useEffect(() => {
-    setActive(toSection(section, template));
+    setShown(toSection(section, template));
   }, [section, template]);
 
   const recheckStatus = useCallback(async () => {

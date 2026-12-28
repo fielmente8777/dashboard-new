@@ -66,8 +66,12 @@ export const leadsApi = api.injectEndpoints({
     // Home page lead stats: totals, today, converted, WhatsApp conversations,
     // and the source / status breakdowns.
     // gian-new GET /api/v1/analytics/leads, in the shape gian's /analytics gave (utils/leadView.js)
+    // Pass hid alone for all time, or { hid, from, to } ("YYYY-MM-DD", whole days) for a range.
     getLeadStats: build.query({
-      query: (hid) => ({ url: "/api/v1/analytics/leads", params: { hid } }),
+      query: (arg) => {
+        const { hid, from, to } = typeof arg === "object" && arg ? arg : { hid: arg };
+        return { url: "/api/v1/analytics/leads", params: from && to ? { hid, from, to } : { hid } };
+      },
       transformResponse: (response) => toLegacyLeadStats(response?.data),
       providesTags: ["Lead"],
       extraOptions: APP,

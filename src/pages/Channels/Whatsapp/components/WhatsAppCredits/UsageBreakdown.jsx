@@ -81,7 +81,7 @@ const UsageBreakdown = ({
               {formatCount(row.count)}
             </span>
             <span className="hidden text-right text-app-text-muted sm:block">
-              {formatMoney(rates[c.key], currency, 4)}
+              {formatMoney(rates[c.key], currency, 2)}
             </span>
             <span className="text-right font-medium text-app-text">
               {formatMoney(row.cost, currency)}

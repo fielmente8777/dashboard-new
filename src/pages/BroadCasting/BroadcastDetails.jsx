@@ -1,4 +1,4 @@
-import { ArrowLeft, Play, RefreshCw } from "lucide-react";
+import { ArrowLeft, ExternalLink, Play, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Badge from "../../components/ui/Badge";
@@ -21,8 +21,8 @@ import { campaignStatus } from "./broadcastUtils";
 import CampaignStats from "./components/details/CampaignStats";
 import RecipientsTable from "./components/details/RecipientsTable";
 import RestartPanel from "./components/details/RestartPanel";
-import { WrongNumbers } from "./components/NumberCheck";
-import { canResend } from "./recipientFailure";
+import WrongNumbersFix from "./components/details/WrongNumbersFix";
+import { canResend, recipientFailure } from "./recipientFailure";
 import CampaignStartControl from "./components/CampaignStartControl";
 import { useCampaignDetails } from "./hooks/useCampaignDetails";
 
@@ -196,17 +196,7 @@ const BroadcastDetails = () => {
       ) : (
         <>
           {campaign?.errorMessage && (
-            <p
-              className={`rounded-lg px-3 py-2.5 text-sm ${
-                campaign.status === "stopped"
-                  ? "bg-red-500/10 text-red-700 dark:text-red-400"
-                  : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-              }`}
-            >
-              {campaign.status === "stopped" ? "Stopped: " : ""}
-              {campaign.errorMessage}
-              {campaign.status === "stopped" && " Fix the cause, then press Restart campaign: it checks first and tells you if anything is still wrong."}
-            </p>
+            <StopNotice campaign={campaign} failures={details.breakdown?.failures} />
           )}
           <RestartPanel
             review={restartReview}
@@ -217,7 +207,7 @@ const BroadcastDetails = () => {
             onClose={() => setRestartReview(null)}
           />
           {/* numbers left out before sending (wrong) and numbers fixed (+91 added …) */}
-          {campaign && <WrongNumbers wrong={campaign.wrongCount} list={campaign.wrongNumbers} fixed={campaign.fixedCount} sent />}
+          {campaign && <WrongNumbersFix hid={hid} campaignId={id} wrong={campaign.wrongCount} fixed={campaign.fixedCount} />}
           {/* waiting to start: Undo (back to the campaigns page with it open) or Start now */}
           {campaign?.status === "scheduled" && (
             <CampaignStartControl
@@ -266,6 +256,64 @@ const BroadcastDetails = () => {
         </>
       )}
     </PageShell>
+  );
+};
+
+// The account problem that stopped the campaign, as Meta reported it: the failed group with
+// Meta's own words and link ("currency is not configured. Visit https://business.facebook.com/…").
+const stopCause = (failures = []) =>
+  failures.find((g) => !g.final && g.link && (g.code === "131042" || /payment|eligibility|billing/i.test(g.reason || ""))) ||
+  failures.find((g) => !g.final && g.link) ||
+  null;
+
+const StopNotice = ({ campaign, failures }) => {
+  const stopped = campaign.status === "stopped";
+  const cause = stopped ? stopCause(failures) : null;
+  const help = cause ? recipientFailure({ errorCode: cause.code, error: cause.reason, errorLink: cause.link }) : null;
+  // Meta's sentence without its "Visit <link> to resolve this issue." (the button opens it)
+  const metaWords = cause?.details?.replace(/\s*Visit\s+https:\/\/\S+.*$/i, "").trim();
+  return (
+    <div
+      role={stopped ? "alert" : undefined}
+      className={`rounded-lg px-3 py-2.5 text-sm ${
+        stopped ? "bg-red-500/10 text-red-700 dark:text-red-400" : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+      }`}
+    >
+      <p>
+        {stopped ? "Stopped: " : ""}
+        {campaign.errorMessage}
+      </p>
+      {metaWords && (
+        <p className="mt-1">
+          <b>Meta says:</b> {metaWords}
+        </p>
+      )}
+      {stopped && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {cause?.link && (
+            <a
+              href={cause.link}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
+            >
+              Fix it in Meta <ExternalLink size={13} aria-hidden />
+            </a>
+          )}
+          {help?.link && help.link !== cause?.link && (
+            <a
+              href={help.link}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-medium underline"
+            >
+              {help.linkLabel || "Open WhatsApp Manager"} <ExternalLink size={12} aria-hidden />
+            </a>
+          )}
+          <span className="text-xs">Then press Restart campaign: it checks first and tells you if anything is still wrong.</span>
+        </div>
+      )}
+    </div>
   );
 };
 

@@ -164,6 +164,17 @@ export const whatsappBusinessApi = baseApi
       extraOptions: NODE,
     }),
 
+    // { hid, month: "2026-12" } -> { result: { docs: statement } }: the month's bill per day,
+    // per type and per month, with refunds for failed messages (gian whatsappStatement.ts)
+    getWhatsAppStatement: build.query({
+      query: ({ hid, month }) => ({
+        url: "/api/v1/whatsapp/billing/statement",
+        params: { hid, ...(month && { month }) },
+      }),
+      transformResponse: (response) => response?.result?.docs ?? null,
+      extraOptions: NODE,
+    }),
+
     // { hid, amount } -> the Razorpay order
     createWhatsAppCreditOrder: build.mutation({
       query: ({ hid, amount }) => ({
@@ -215,5 +226,6 @@ export const {
   useGetWhatsAppDisplayNameQuery,
   useUpdateWhatsAppDisplayNameMutation,
   useGetWhatsAppBillingQuery,
+  useGetWhatsAppStatementQuery,
   useGenerateWhatsAppTemplateMutation,
 } = whatsappBusinessApi;

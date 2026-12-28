@@ -4,9 +4,10 @@ import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
 // Meta's tier-1 sending limit: unique contacts per 24 hours
 export const DAILY_SEND_LIMIT = 1000;
 
-// ₹ the WhatsApp wallet is charged per message, by template category (Meta's India rates, as in
-// gian Whatsappbilling RATES). Only a fallback: the real rates come from /campaign/limits.
-export const PRICE_PER_MESSAGE = { utility: 0.115, marketing: 0.7846 };
+// ₹ the WhatsApp wallet is charged per message, by template category: Eazotel's price, set by staff
+// in the admin console (gian services/whatsappPrices). Only a fallback: the real prices come from
+// /campaign/limits. Meta's own price is never shown to hotels.
+export const PRICE_PER_MESSAGE = { utility: 0.17, marketing: 1 };
 
 export const TEMPLATE_CATEGORIES = [
   { value: "utility", label: "Utility" },

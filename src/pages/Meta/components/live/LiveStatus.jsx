@@ -1,4 +1,4 @@
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import Button from "../../../../components/ui/Button";
 import Icon from "../../../../components/ui/Icon";
 import { useToast } from "../../../../context/ToastContext";
@@ -26,8 +26,13 @@ const LiveStatus = ({ live }) => {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-app-text-muted">
-        <span>
+        <span className="flex items-center gap-1.5">
           {data.snapshot?.period?.label} · numbers from Meta, updated {ago(data.builtAt)}
+          {live.updating && (
+            <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+              <Icon icon={Loader2} size="xs" className="animate-spin" /> getting the newest numbers…
+            </span>
+          )}
         </span>
         <Button size="sm" variant="ghost" icon={RefreshCw} loading={live.isRefreshing} onClick={refresh}>
           Refresh

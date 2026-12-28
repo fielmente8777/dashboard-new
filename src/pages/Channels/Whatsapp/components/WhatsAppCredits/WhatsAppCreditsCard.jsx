@@ -1,5 +1,6 @@
 import { AlertCircle, Info, Plus, RefreshCw, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Button from "../../../../../components/ui/Button";
 import Card from "../../../../../components/ui/Card";
 import IconButton from "../../../../../components/ui/IconButton";
@@ -17,12 +18,15 @@ import ProgressBar from "./ProgressBar";
 import StaffWalletPanel from "./StaffWalletPanel";
 import UsageBreakdown from "./UsageBreakdown";
 import { formatCount, formatDate, formatMoney, percent } from "./utils";
+import WhatsAppStatement from "./WhatsAppStatement";
 import WhatsAppTransactions from "./WhatsAppTransactions";
 
 const TABS = [
   { value: "overview", label: "Overview" },
+  { value: "statement", label: "Statement" },
   { value: "transactions", label: "Transactions" },
 ];
+const TAB_IDS = TABS.map((t) => t.value);
 
 const Stat = ({ label, value }) => (
   <div className="rounded-xl border border-app-border! bg-app-surface px-4 py-3">
@@ -49,7 +53,33 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
   const [loading, setLoading] = useState(!billingProp);
   const [error, setError] = useState(null);
   const { showToast } = useToast();
-  const [tab, setTab] = useState("overview");
+  // the tab and the statement's month live in the address (?view=statement&month=2026-11),
+  // so a refresh or a shared link opens the same view
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get("view");
+  const tab = TAB_IDS.includes(view) ? view : "overview";
+  const statementMonth = searchParams.get("month") || undefined;
+  const setTab = (next) =>
+    setSearchParams(
+      (params) => {
+        const out = new URLSearchParams(params);
+        if (next === "overview") out.delete("view");
+        else out.set("view", next);
+        if (next !== "statement") out.delete("month");
+        return out;
+      },
+      { replace: true },
+    );
+  const setStatementMonth = (month) =>
+    setSearchParams(
+      (params) => {
+        const out = new URLSearchParams(params);
+        out.set("view", "statement");
+        out.set("month", month);
+        return out;
+      },
+      { replace: true },
+    );
   const [txRefreshKey, setTxRefreshKey] = useState(0);
 
   const fetchBilling = useCallback(async () => {
@@ -196,7 +226,7 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
             Credits &amp; usage
           </h2>
           <p className="text-xs text-app-text-muted">
-            Your WhatsApp wallet pays for the messages Meta charges for.
+            Your WhatsApp wallet pays for the messages you send.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -258,7 +288,7 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
                 <p className="text-xs text-app-text-faint">
                   {freeLeft > 0
                     ? `${formatCount(freeLeft)} free left this month`
-                    : `Free limit reached: ${formatMoney(rates.service, currency, 4)} per service message`}
+                    : `Free limit reached: ${formatMoney(rates.service, currency, 2)} per service message`}
                 </p>
               </div>
             </div>
@@ -303,6 +333,10 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
             </Card>
           )}
         </>
+      )}
+
+      {tab === "statement" && (
+        <WhatsAppStatement month={statementMonth} onMonthChange={setStatementMonth} />
       )}
 
       {tab === "transactions" && (

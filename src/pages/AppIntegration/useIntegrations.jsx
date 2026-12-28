@@ -32,6 +32,7 @@ import { deleteSenderMailbox, deleteSesSender, emailMarketingApi } from "../../r
 import SenderMailboxDialog from "../../components/Email/SenderMailboxDialog";
 import {
   useDisconnectGbpMutation,
+  useGetGbpConnectionsQuery,
   useGetGbpLocationsQuery,
   useStartGbpAuthMutation,
   useSyncGbpLocationsMutation,
@@ -130,9 +131,10 @@ export const useIntegrations = () => {
   const [syncGbpLocations] = useSyncGbpLocationsMutation();
   const [disconnectGbp] = useDisconnectGbpMutation();
   // Google Business Profile has no flag per hotel: it is connected when the
-  // account has listings synced
+  // account signed in with Google (gian-new) or has listings synced
   const gbp = useGetGbpLocationsQuery();
   const gbpLocations = gbp.data || [];
+  const gbpConnections = useGetGbpConnectionsQuery().data || [];
 
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -209,13 +211,13 @@ export const useIntegrations = () => {
       app.id === "google_analytics"
         ? (apps?.apps?.google_analytics ? apps.apps.google_analytics.connected : isGaConnected)
         : app.id === "gmb"
-          ? gbpLocations.length > 0
+          ? gbpLocations.length > 0 || gbpConnections.length > 0
           : app.id === "senderMailbox"
             ? Boolean(senderMailbox || senderSes)
             : app.id === "woocommerce"
               ? Boolean(shop)
               : Boolean(app.statusKey && readPath(integrationStatus, app.statusKey)),
-    [integrationStatus, apps, isGaConnected, gbpLocations.length, senderMailbox, senderSes, shop],
+    [integrationStatus, apps, isGaConnected, gbpLocations.length, gbpConnections.length, senderMailbox, senderSes, shop],
   );
   const isLocked = (app) =>
     Boolean(app.access && subscription?.appAccess && !subscription.appAccess[app.access]);
@@ -286,7 +288,7 @@ export const useIntegrations = () => {
 
   useEffect(() => () => stopGaRef.current?.(), []);
 
-  // gian sends the user back from Google with ?gmail=connected|cancelled|error
+  // gian-new sends the user back from Google with ?gmail=connected|cancelled|error
   const gmailResult = searchParams.get("gmail");
   useEffect(() => {
     if (!gmailResult) return;
@@ -486,8 +488,10 @@ export const useIntegrations = () => {
       } else if (app.id === "woocommerce") {
         await disconnectShop(tenant().hid).unwrap();
       } else if (app.id === "gmb") {
-        // every Google account this login connected
-        const accounts = [...new Set(gbpLocations.map((l) => l.googleAccountId).filter(Boolean))];
+        // every Google account this client connected
+        const accounts = [
+          ...new Set([...gbpConnections.map((c) => c.googleAccountId), ...gbpLocations.map((l) => l.googleAccountId)].filter(Boolean)),
+        ];
         await Promise.all(accounts.map((id) => disconnectGbp(id).unwrap()));
       } else if (app.id === "googleadsinsights") {
         // the hotel's own Google sign-ins; accounts Eazotel linked stay until Eazotel removes them

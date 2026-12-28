@@ -59,10 +59,29 @@ export const DATE_PRESETS = [
   { key: "last90", label: "Last 90 days", get: () => range(addDays(today(), -89), today()) },
 ];
 
+// Longer periods, for pages whose numbers all accept them (the home page)
+export const LONG_PRESETS = [
+  { key: "last180", label: "Last 6 months", get: () => range(addDays(today(), -179), today()) },
+  { key: "last365", label: "Last 12 months", get: () => range(addDays(today(), -364), today()) },
+];
+const ALL_PRESETS = [...DATE_PRESETS, ...LONG_PRESETS];
+
 // A preset as a picker value: { start, end, preset, label }
 export const presetRange = (key) => {
-  const preset = DATE_PRESETS.find((p) => p.key === key);
+  const preset = ALL_PRESETS.find((p) => p.key === key);
   return { ...preset.get(), preset: key, label: preset.label };
+};
+
+export const isPresetKey = (key) => ALL_PRESETS.some((p) => p.key === key);
+
+// The last `maxDays` of a range when it is longer (an API that allows no more):
+//   { start, end, clipped }
+export const lastDaysOf = ({ start, end }, maxDays) => {
+  const from = parseISODate(start);
+  const to = parseISODate(end);
+  const days = Math.round((to - from) / 86_400_000) + 1;
+  if (days <= maxDays) return { start, end, clipped: false };
+  return { start: toISODate(addDays(to, -(maxDays - 1))), end, clipped: true };
 };
 
 // "1 Apr – 30 Sept 2026", "1 Apr 2025 – 2 Jan 2026", "5 Oct 2026"

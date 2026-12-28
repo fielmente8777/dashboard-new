@@ -85,33 +85,43 @@ const Change = ({ value, lowerIsBetter, points }) => {
   );
 };
 
-const KpiGrid = ({ totals, derived = {}, previous }) => {
+// The four numbers people look at first (also the home page's top row when Google Ads leads it).
+export const AdsHeadlineCards = ({ totals = {}, derived = {}, previous, className = "" }) => {
+  const all = merged(totals, derived);
+  const before = previous ? merged(previous.totals, previous.derived) : undefined;
+  return (
+    <div className={`anim-stagger grid grid-cols-2 gap-3 xl:grid-cols-4 ${className}`}>
+      {HEADLINE.map((card) => {
+        const raw = percentChange(all[card.key], before?.[card.key]);
+        const change = raw != null && Math.abs(raw) >= 100 ? Math.round(raw) : raw;
+        return (
+          <StatCard
+            key={card.key}
+            label={card.label}
+            icon={card.icon}
+            value={card.key === "costPerConversion" && !totals.conversions ? "—" : card.format(all[card.key])}
+            {...(change != null && {
+              growth: change,
+              trend: change > 0 ? "up" : change < 0 ? "down" : "flat",
+              caption: "vs previous period",
+              lowerIsBetter: card.lowerIsBetter,
+            })}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+// showHeadline={false}: only the efficiency row (the four numbers are already shown above it)
+const KpiGrid = ({ totals, derived = {}, previous, showHeadline = true }) => {
   const all = merged(totals, derived);
   const before = previous ? merged(previous.totals, previous.derived) : undefined;
   const hasValue = totals.cost > 0 && totals.conversionsValue > 0;
 
   return (
     <div className="space-y-3">
-      <div className="anim-stagger grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {HEADLINE.map((card) => {
-          const raw = percentChange(all[card.key], before?.[card.key]);
-          const change = raw != null && Math.abs(raw) >= 100 ? Math.round(raw) : raw;
-          return (
-            <StatCard
-              key={card.key}
-              label={card.label}
-              icon={card.icon}
-              value={card.key === "costPerConversion" && !totals.conversions ? "—" : card.format(all[card.key])}
-              {...(change != null && {
-                growth: change,
-                trend: change > 0 ? "up" : change < 0 ? "down" : "flat",
-                caption: "vs previous period",
-                lowerIsBetter: card.lowerIsBetter,
-              })}
-            />
-          );
-        })}
-      </div>
+      {showHeadline && <AdsHeadlineCards totals={totals} derived={derived} previous={previous} />}
 
       <dl className="grid grid-cols-2 divide-app-border! overflow-hidden rounded-xl border border-app-border! bg-app-surface sm:grid-cols-4 2xl:grid-cols-8 2xl:divide-x">
         {EFFICIENCY.map((item) => {

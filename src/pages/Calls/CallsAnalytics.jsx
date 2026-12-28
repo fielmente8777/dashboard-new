@@ -141,7 +141,8 @@ const Distribution = ({ title, slices }) => (
 
 // Pass `dateRange` ({ start, end } as "YYYY-MM-DD") when the page has its own
 // date picker (the home page); the period dropdown is then hidden.
-const CallsAnalytics = ({ dateRange }) => {
+// `compact` (the home page): no heading, four numbers and the trend only.
+const CallsAnalytics = ({ dateRange, compact = false }) => {
   const hid = useSelector(selectHid);
   const [rangeType, setRangeType] = useState("7days");
   // worked out once per choice, so the request is not repeated on every render
@@ -159,6 +160,7 @@ const CallsAnalytics = ({ dateRange }) => {
 
   return (
     <div className="space-y-5">
+      {!compact && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-app-text">
@@ -179,6 +181,7 @@ const CallsAnalytics = ({ dateRange }) => {
           </div>
         )}
       </div>
+      )}
 
       {analytics.isError && (
         <ErrorState
@@ -200,7 +203,7 @@ const CallsAnalytics = ({ dateRange }) => {
           className={`space-y-5 transition-opacity ${analytics.isFetching ? "opacity-60" : ""}`}
         >
           <div className="anim-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {SUMMARY_CARDS.map(
+            {(compact ? SUMMARY_CARDS.slice(0, 4) : SUMMARY_CARDS).map(
               ({ key, label, icon, format, lowerIsBetter }) => {
                 const metric = toMetric(data.summary?.[key]);
                 const value = metric.value ?? 0;
@@ -270,6 +273,7 @@ const CallsAnalytics = ({ dateRange }) => {
             </div>
           </Card>
 
+          {!compact && (
           <div className="anim-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Distribution
               title="Calls by status"
@@ -280,6 +284,7 @@ const CallsAnalytics = ({ dateRange }) => {
               slices={toSlices(data.directionDistribution, "direction")}
             />
           </div>
+          )}
         </div>
       )}
     </div>
