@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -35,6 +35,10 @@ import GeoAnalytics from "../../components/Analytics/GeoAnalytics";
 import SearchConsoleQueries from "../../components/SearchConsoleQueries";
 import CallsAnalytics from "../Calls/CallsAnalytics";
 import RecentLeads from "./RecentLeads";
+import { showsOverview } from "../../config/homeOverview";
+
+// loaded only for the hotels that have it
+const PerformanceOverview = lazy(() => import("./overview/PerformanceOverview"));
 
 // Only the open tab is mounted, so a tab's requests run when it is opened.
 // The tab lives in ?view= so it survives a reload and the back button.
@@ -278,6 +282,13 @@ function Dashboard() {
           </Link>
         ))}
       </nav>
+
+      {/* shop, ads, website and search for the dates picked */}
+      {showsOverview(hid) && (
+        <Suspense fallback={<Skeleton className="h-96" />}>
+          <PerformanceOverview key={hid} hid={hid} />
+        </Suspense>
+      )}
 
       {/* Headline numbers */}
       <section aria-label="Lead summary" className="anim-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

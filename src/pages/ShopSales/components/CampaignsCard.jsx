@@ -9,7 +9,6 @@ import Segmented from "../../../components/ui/Segmented";
 import { count, money } from "../shopFormat";
 import { times } from "../shopMath";
 
-const SHOW = 12;
 const PLATFORMS = [
   { value: "all", label: "All" },
   { value: "google", label: "Google" },
@@ -19,7 +18,7 @@ const TONE = { Active: "green", Paused: "gray", Removed: "gray" };
 const right = "text-right tabular-nums";
 
 // Every campaign of both platforms: what it cost and what the shop sold from it.
-const CampaignsCard = ({ campaigns, shopCurrency, waitingForMeta, importing }) => {
+const CampaignsCard = ({ campaigns, shopCurrency, waitingForMeta, importing, show = 12 }) => {
   const [platform, setPlatform] = useState("all");
   const [all, setAll] = useState(false);
   const rows = platform === "all" ? campaigns : campaigns.filter((c) => c.platform === platform);
@@ -55,11 +54,11 @@ const CampaignsCard = ({ campaigns, shopCurrency, waitingForMeta, importing }) =
     >
       <DataTable
         columns={columns}
-        rows={all ? rows : rows.slice(0, SHOW)}
+        rows={all ? rows : rows.slice(0, show)}
         rowKey={(c) => `${c.platform}:${c.id || c.name}`}
         emptyMessage="No campaign spent or sold anything in these dates."
       />
-      {rows.length > SHOW && (
+      {rows.length > show && (
         <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll(!all)}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </Button>
