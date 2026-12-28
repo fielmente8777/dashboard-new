@@ -53,12 +53,14 @@ export const dashboardRoutes = [
   { path: PAGES.LEGACY_CHAT_WHATSAPP, lazy: moved(PAGES.CHAT_WHATSAPP) },
   { path: PAGES.LEGACY_CHAT_INSTAGRAM, lazy: moved(PAGES.CHAT_INSTAGRAM) },
   { path: PAGES.LEGACY_CHAT_EAZBOT, lazy: moved(PAGES.CHAT_EAZBOT) },
+  { path: PAGES.LEGACY_CHAT_FACEBOOK, lazy: moved(PAGES.CHAT_MESSENGER) },
   { path: PAGES.CHAT_WHATSAPP, lazy: page(() => import("../pages/ConversationalTool/WhatsApp/WhatsApp")) },
   // WhatsApp chats whose 24-hour reply window is closing
   { path: PAGES.CHAT_WHATSAPP_WINDOWS, lazy: page(() => import("../pages/ConversationalTool/WhatsApp/ReplyWindows")) },
   // Instagram DMs (the old placeholder, with the WhatsApp call test, is still in Instagram/Instagram.jsx)
   { path: PAGES.CHAT_INSTAGRAM, lazy: page(() => import("../pages/ConversationalTool/InstagramDM/InstagramDM")) },
-  { path: PAGES.CHAT_FACEBOOK, lazy: page(() => import("../pages/ConversationalTool/Facebook/Facebook")) },
+  // Facebook Messenger (the Instagram screens with Messenger's settings)
+  { path: PAGES.CHAT_MESSENGER, lazy: page(() => import("../pages/ConversationalTool/Messenger/Messenger")) },
   { path: PAGES.CHAT_EAZBOT, lazy: page(() => import("../pages/ConversationalTool/Eazbot/EazbotChat")) },
   { path: PAGES.CONVERSATIONAL_TOOL, lazy: page(() => import("../pages/ConversationalTool/ConversationalTool")) },
 

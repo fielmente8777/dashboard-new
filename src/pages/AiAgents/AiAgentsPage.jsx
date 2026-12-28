@@ -22,7 +22,7 @@ const ChannelAgent = ({ channel, hid }) => {
   );
 };
 
-// ?channel=whatsapp|instagram opens that agent; ?view=channels (or nothing)
+// ?channel=whatsapp|instagram|messenger opens that agent; ?view=channels (or nothing)
 // shows every channel. Older links with only ?tab= open the Instagram agent.
 const AiAgentsPage = () => {
   const { ndid, hid } = useTenant();

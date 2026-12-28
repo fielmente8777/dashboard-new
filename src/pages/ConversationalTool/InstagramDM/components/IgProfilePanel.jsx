@@ -3,6 +3,7 @@ import {
   AtSign,
   Clock,
   ExternalLink,
+  Flag,
   Plus,
   Timer,
   Trash2,
@@ -10,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useState } from "react";
-import { FaInstagram } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
@@ -23,15 +23,12 @@ import { useToast } from "../../../../context/ToastContext";
 import { Stages } from "../../../../data/constant";
 import { useApiAction } from "../../../../hooks/useApiAction";
 import { useGetTeamUsersQuery } from "../../../../redux/api/callsApi";
-import {
-  useCreateInstagramLeadMutation,
-  useUpdateInstagramLeadMutation,
-} from "../../../../redux/api/instagramApi";
 import { leadViewPath } from "../../../../routes/paths";
 import { getStageTone } from "../../../Leads/leadUtils";
 import ActivityModal from "../../WhatsApp/components/ActivityModal";
 import Timeline from "../../WhatsApp/components/Timeline";
-import { useInstagramCache } from "../hooks/useInstagramCache";
+import { useDmChannel } from "../dmChannelContext";
+import { useDmCache } from "../hooks/useDmCache";
 import {
   canReply,
   formatDayLabel,
@@ -46,7 +43,7 @@ const formatLastActive = (date) =>
     ? `${formatDayLabel(date)}, ${formatTime(date)}`
     : "—";
 
-// The guest behind the open Instagram conversation: their profile, the lead's
+// The guest behind the open conversation: their profile, the lead's
 // stage, who works it and the team's notes. Same as the WhatsApp side panel.
 //   onBack()  onDelete() - deletes the whole conversation (messages and lead too)
 const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
@@ -54,10 +51,11 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const run = useApiAction();
-  const cache = useInstagramCache(hid);
+  const channel = useDmChannel();
+  const cache = useDmCache(hid);
   const users = useGetTeamUsersQuery();
-  const [createLead, { isLoading: creatingLead }] = useCreateInstagramLeadMutation();
-  const [updateLead] = useUpdateInstagramLeadMutation();
+  const [createLead, { isLoading: creatingLead }] = channel.useCreateLead();
+  const [updateLead] = channel.useUpdateLead();
 
   // the note being written: null = closed, { index: null } = a new one
   const [noteEditor, setNoteEditor] = useState(null);
@@ -153,13 +151,15 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
 
       {/* only this part scrolls; the header above stays put */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col items-center gap-1 border-b border-app-border! bg-gradient-to-b from-pink-500/10 to-transparent px-4 pb-5 pt-6 text-center">
+        <div
+          className={`flex flex-col items-center gap-1 border-b border-app-border! bg-gradient-to-b to-transparent px-4 pb-5 pt-6 text-center ${channel.theme.fade}`}
+        >
           <button
             type="button"
             onClick={openLead}
             disabled={creatingLead}
             title="Open this guest's lead"
-            className="mb-1 rounded-full ring-4 ring-app-surface transition hover:ring-pink-500/40"
+            className={`mb-1 rounded-full ring-4 ring-app-surface transition ${channel.theme.avatarRing}`}
           >
             <IgAvatar conversation={conversation} size="lg" />
           </button>
@@ -193,7 +193,7 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
                 title="Open profile on Instagram"
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-app-border! px-3 text-sm font-medium text-app-text transition hover:bg-app-surface-secondary"
               >
-                <Icon icon={FaInstagram} size="sm" /> Profile
+                <Icon icon={channel.icon} size="sm" /> Profile
               </a>
             )}
           </div>
@@ -222,9 +222,9 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
               ),
             },
             {
-              icon: AtSign,
+              icon: channel.id === "messenger" ? Flag : AtSign,
               label: "Messaged",
-              value: conversation.igUsername ? `@${conversation.igUsername}` : "—",
+              value: channel.accountName(conversation.igUsername) || "—",
             },
             { icon: UserRound, label: "Assigned to", value: conversation.assignee || "No one" },
           ].map((row) => (

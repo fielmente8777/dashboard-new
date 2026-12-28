@@ -11,6 +11,7 @@ import { memo } from "react";
 import MessageActions from "../../../../components/chat/MessageActions";
 import useMessageActions from "../../../../components/chat/useMessageActions";
 import Icon from "../../../../components/ui/Icon";
+import { useDmChannel } from "../dmChannelContext";
 import { formatTime, getMessageTime, isOutgoing } from "../igUtils";
 
 const STATUS = {
@@ -30,6 +31,7 @@ const LINK_LABELS = {
 };
 
 const Attachment = ({ attachment, fileName, onImageClick }) => {
+  const { theme } = useDmChannel();
   const { type, url } = attachment;
 
   if (type === "like_heart") return null; // drawn as the big heart
@@ -51,15 +53,15 @@ const Attachment = ({ attachment, fileName, onImageClick }) => {
     return <audio controls src={url} className="mb-1.5 w-60 max-w-full" />;
   }
 
-  // posts, reels, story mentions, files: Instagram gives a link only
+  // posts, reels, story mentions, files: Meta gives a link only
   return (
     <a
       href={url || undefined}
       target="_blank"
       rel="noreferrer"
-      className="mb-1.5 flex w-60 max-w-full items-center gap-3 rounded-lg border border-app-border! bg-app-surface-secondary p-3 text-sm text-app-text transition-colors hover:border-pink-500!"
+      className={`mb-1.5 flex w-60 max-w-full items-center gap-3 rounded-lg border border-app-border! bg-app-surface-secondary p-3 text-sm text-app-text transition-colors ${theme.hoverBorder}`}
     >
-      <Icon icon={type === "file" ? FileText : ExternalLink} size="lg" className="text-pink-500" />
+      <Icon icon={type === "file" ? FileText : ExternalLink} size="lg" className={theme.icon} />
       <span className="min-w-0 flex-1 truncate">
         {type === "file"
           ? fileName || "File"
@@ -80,6 +82,7 @@ const IgMessageBubble = ({
   onResend,
   onReact,
 }) => {
+  const { hearts, text, theme } = useDmChannel();
   const mine = isOutgoing(message);
   const isHeart =
     message.messageType === "like_heart" ||
@@ -88,21 +91,21 @@ const IgMessageBubble = ({
   const deleted = message.status === "deleted";
   const toggleSelect = () => onToggleSelect(message);
   const actions = useMessageActions({ disabled: selecting });
-  // the hotel can ❤️ what the guest sent (once Instagram knows the message)
-  const canReact = message.sender === "user" && message.mid && !deleted;
+  // the hotel can ❤️ what the guest sent (Instagram, once it knows the message)
+  const canReact = hearts && message.sender === "user" && message.mid && !deleted;
 
   return (
     <div
       onClick={selecting ? toggleSelect : undefined}
       className={`flex items-center gap-2 rounded-lg px-1 py-0.5 ${
-        selected ? "bg-pink-500/10" : ""
+        selected ? theme.tint : ""
       } ${selecting ? "cursor-pointer" : ""}`}
     >
       {selecting && (
         <input
           type="checkbox"
           aria-label="Select message"
-          className="size-4 shrink-0 cursor-pointer accent-pink-500"
+          className={`size-4 shrink-0 cursor-pointer ${theme.checkbox}`}
           checked={selected}
           onChange={toggleSelect}
           onClick={(e) => e.stopPropagation()}
@@ -115,7 +118,7 @@ const IgMessageBubble = ({
           actions.mode === "sheet" ? "scale-[0.98] brightness-95" : ""
         } ${
           mine
-            ? "rounded-br-md border-purple-200! bg-purple-50 dark:border-purple-800! dark:bg-[#2d1f3d]"
+            ? `rounded-br-md ${theme.bubble}`
             : "rounded-bl-md border-app-border! bg-app-surface dark:border-white/10! dark:bg-[#1f2633]"
         } ${message.status === "failed" ? "border-red-500/50!" : ""}`}
       >
@@ -124,7 +127,7 @@ const IgMessageBubble = ({
             href={message.reply_to.story.url}
             target="_blank"
             rel="noreferrer"
-            className="mb-1.5 block truncate rounded border-l-4 border-pink-500! bg-app-surface-secondary px-2 py-1 text-xs text-app-text-muted"
+            className={`mb-1.5 block truncate rounded border-l-4 bg-app-surface-secondary px-2 py-1 text-xs text-app-text-muted ${theme.quote}`}
           >
             Replied to your story
           </a>
@@ -152,7 +155,7 @@ const IgMessageBubble = ({
           >
             {deleted
               ? "This message was deleted"
-              : message.text || "This message type isn't supported yet. Open it in Instagram."}
+              : message.text || `This message type isn't supported yet. ${text.openThere}`}
           </p>
         )}
 

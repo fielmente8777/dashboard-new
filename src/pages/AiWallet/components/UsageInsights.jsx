@@ -9,6 +9,7 @@ import {
   formatTokens,
   usageAppOf,
 } from "../../../components/AiCredits/aiCredits";
+import { useChatApps } from "../../../components/AiCredits/useChatApps";
 import { axisProps, formatCompact, gridProps, tooltipProps } from "../../../components/Charts/chartTheme";
 import Card from "../../../components/ui/Card";
 import Icon from "../../../components/ui/Icon";
@@ -27,8 +28,6 @@ const PERIODS = [
   { value: 90, label: "90 days" },
   { value: "all", label: "All time" },
 ];
-
-const APP_FILTERS = [{ value: "all", label: "All apps" }, ...USAGE_APPS.filter((a) => a.id !== "other").map((a) => ({ value: a.id, label: a.label }))];
 
 const FAILED_COLOR = "var(--color-red-500, #e34948)";
 const ANSWERED_COLOR = "var(--chart-1)";
@@ -50,7 +49,7 @@ const withQuietDays = (buckets, days) => {
   });
 };
 
-// ₹ per app in one bucket, the apps outside WhatsApp/Instagram/website folded into "other"
+// ₹ per app in one bucket, the apps that are not guest chats folded into "other"
 const spendByApp = (byApp = {}) => {
   const row = Object.fromEntries(USAGE_APPS.map((a) => [a.id, 0]));
   for (const [app, credits] of Object.entries(byApp)) row[usageAppOf(app)] += credits;
@@ -101,6 +100,8 @@ const BAR = { maxBarSize: 28, stroke: "var(--app-surface)", strokeWidth: 1 };
 const UsageInsights = () => {
   const [period, setPeriod] = useState(30);
   const [app, setApp] = useState("all");
+  const chatApps = useChatApps();
+  const appFilters = [{ value: "all", label: "All apps" }, ...chatApps.map((a) => ({ value: a.id, label: a.label }))];
 
   const from = period === "all" ? undefined : new Date(`${toISODate(addDays(new Date(), -(period - 1)))}T00:00:00`).toISOString();
   const interval = period === "all" || period === 90 ? "week" : "day";
@@ -126,7 +127,7 @@ const UsageInsights = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-          <Segmented label="App" options={APP_FILTERS} value={app} onChange={setApp} />
+          <Segmented label="App" options={appFilters} value={app} onChange={setApp} />
         </div>
       </div>
 

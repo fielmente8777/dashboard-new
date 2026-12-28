@@ -1,6 +1,7 @@
 import { BellRing, Play, Send, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApiAction } from "../../hooks/useApiAction";
+import { useMessengerEnabled } from "../../hooks/useMessengerEnabled";
 import { useTenant } from "../../hooks/useTenant";
 import { useToast } from "../../context/ToastContext";
 import {
@@ -171,6 +172,7 @@ const SoundCard = () => {
 const NotificationSettings = () => {
   const { hid } = useTenant();
   const prefs = useGetNotificationPreferencesQuery(hid, { skip: !hid });
+  const messengerOn = useMessengerEnabled();
   const [update] = useUpdateNotificationPreferencesMutation();
   const run = useApiAction();
 
@@ -189,7 +191,9 @@ const NotificationSettings = () => {
   const inAppMuted = preferences?.inApp?.mutedTypes || [];
   const pushMuted = preferences?.push?.mutedTypes || [];
   const pushOn = preferences?.push?.enabled !== false;
-  const types = availableTypes.filter((type) => type !== "system.test");
+  const types = availableTypes.filter(
+    (type) => type !== "system.test" && (messengerOn || !type.startsWith("messenger.")),
+  );
 
   const toggle = (channel, type, on) => {
     const current = channel === "inApp" ? inAppMuted : pushMuted;

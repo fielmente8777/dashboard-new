@@ -1,6 +1,6 @@
 import { Bot, FileText, Globe, Phone, Upload, UserRound } from "lucide-react";
 import { createElement } from "react";
-import { FaInstagram, FaMeta, FaWhatsapp } from "react-icons/fa6";
+import { FaFacebookMessenger, FaInstagram, FaMeta, FaWhatsapp } from "react-icons/fa6";
 import { SiGoogleads } from "react-icons/si";
 import { getLeadInitials, getSourceStyle } from "../leadUtils";
 
@@ -10,6 +10,7 @@ const SOURCE_BADGES = {
   meta: { icon: FaMeta, className: "bg-blue-600 text-white" },
   whatsapp: { icon: FaWhatsapp, className: "bg-emerald-500 text-white" },
   instagram: { icon: FaInstagram, className: "bg-gradient-to-br from-amber-400 via-pink-500 to-purple-600 text-white" },
+  messenger: { icon: FaFacebookMessenger, className: "bg-blue-600 text-white" },
   insta_ad_dm: { icon: FaInstagram, className: "bg-gradient-to-br from-amber-400 via-pink-500 to-purple-600 text-white" },
   google_ads: { icon: SiGoogleads, className: "bg-amber-500 text-white" },
   google: { icon: SiGoogleads, className: "bg-amber-500 text-white" },

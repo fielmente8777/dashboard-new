@@ -17,6 +17,7 @@ import IconButton from "../../../../components/ui/IconButton";
 import { EmptyState } from "../../../../components/ui/States";
 import { getStageTone } from "../../../Leads/leadUtils";
 import ChannelTabs from "../../Inbox/ChannelTabs";
+import { useDmChannel } from "../dmChannelContext";
 import {
   IG_TABS,
   byLatestActivity,
@@ -37,6 +38,7 @@ const ConversationRow = ({
   onOpen,
   onToggleCheck,
 }) => {
+  const { accountName, theme } = useDmChannel();
   const unread = conversation.unread_count || 0;
   const highlighted = selecting ? checked : open;
 
@@ -48,7 +50,7 @@ const ConversationRow = ({
       aria-checked={selecting ? checked : undefined}
       className={`group relative mx-2 my-0.5 flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors ${
         highlighted
-          ? "bg-pink-500/10 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-pink-500"
+          ? `${theme.tint} ${theme.rowMark} before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full`
           : "hover:bg-app-surface-secondary"
       }`}
     >
@@ -62,7 +64,7 @@ const ConversationRow = ({
             {getDisplayName(conversation)}
           </p>
           <span
-            className={`shrink-0 text-[11px] ${unread ? "font-semibold text-pink-600 dark:text-pink-400" : "text-app-text-muted"}`}
+            className={`shrink-0 text-[11px] ${unread ? `font-semibold ${theme.text}` : "text-app-text-muted"}`}
           >
             {formatListTime(getLastActivity(conversation))}
           </span>
@@ -80,7 +82,9 @@ const ConversationRow = ({
             </span>
           </p>
           {unread > 0 && (
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-pink-500 px-1.5 text-[11px] font-semibold text-white">
+            <span
+              className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white ${theme.solid}`}
+            >
               {unread > 99 ? "99+" : unread}
             </span>
           )}
@@ -102,7 +106,7 @@ const ConversationRow = ({
           )}
           {showAccount && conversation.igUsername && (
             <span className="truncate rounded bg-app-surface-secondary px-1.5 text-[10px] text-app-text-muted">
-              to @{conversation.igUsername}
+              to {accountName(conversation.igUsername)}
             </span>
           )}
         </div>
@@ -113,7 +117,7 @@ const ConversationRow = ({
           aria-hidden="true"
           className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
             checked
-              ? "border-pink-500! bg-pink-500 text-white"
+              ? theme.checked
               : "border-app-text-faint/50! bg-app-surface"
           }`}
         >
@@ -124,7 +128,7 @@ const ConversationRow = ({
   );
 };
 
-// The list of Instagram conversations: search, the tabs, and select-to-delete.
+// The list of conversations: search, the tabs, and select-to-delete.
 //   onOpen(conversation)  onTabChange(tab)  onDebug()
 //   onDelete(ids) -> true when deleted
 const IgConversationList = ({
@@ -137,6 +141,7 @@ const IgConversationList = ({
   onDebug,
   onDelete,
 }) => {
+  const { name, text, theme } = useDmChannel();
   const [search, setSearch] = useState("");
   const [checkedIds, setCheckedIds] = useState([]);
   const [selecting, setSelecting] = useState(false);
@@ -187,19 +192,19 @@ const IgConversationList = ({
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-app-text">Inbox</h2>
             <p className="text-xs text-app-text-muted">
-              {conversations.length.toLocaleString()} Instagram conversations
+              {conversations.length.toLocaleString()} {name} conversations
             </p>
           </div>
           <div className="flex items-center gap-1">
             <IconButton
               icon={ListChecks}
               label={selecting ? "Stop selecting" : "Select chats"}
-              className={`size-9! ${selecting ? "bg-pink-500/15 text-pink-600! dark:text-pink-300!" : ""}`}
+              className={`size-9! ${selecting ? theme.pressed : ""}`}
               onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
             />
             <IconButton
               icon={Wrench}
-              label="Instagram setup & debug"
+              label={`${name} setup & debug`}
               className="size-9!"
               onClick={onDebug}
             />
@@ -217,7 +222,7 @@ const IgConversationList = ({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, @username or message"
+            placeholder={text.search}
             aria-label="Search conversations"
             className="rounded-full! bg-app-surface-secondary! pl-9!"
           />
@@ -248,7 +253,7 @@ const IgConversationList = ({
                 <span
                   className={`rounded-full px-1.5 text-[10px] tabular-nums ${
                     active
-                      ? "bg-pink-500/15 text-pink-700 dark:text-pink-300"
+                      ? theme.count
                       : "bg-app-surface/60 text-app-text-faint"
                   }`}
                 >
@@ -261,10 +266,12 @@ const IgConversationList = ({
       </div>
 
       {selecting && (
-        <div className="anim-enter flex shrink-0 items-center gap-2 border-b border-app-border! bg-pink-500/10 px-3 py-2">
+        <div
+          className={`anim-enter flex shrink-0 items-center gap-2 border-b border-app-border! px-3 py-2 ${theme.tint}`}
+        >
           <button
             type="button"
-            className="text-sm font-medium text-pink-600 hover:underline dark:text-pink-300"
+            className={`text-sm font-medium hover:underline ${theme.link}`}
             onClick={() => setCheckedIds(allChecked ? [] : visible.map((item) => item._id))}
           >
             {allChecked ? "Clear all" : "Select all"}
@@ -292,8 +299,8 @@ const IgConversationList = ({
             title={search ? "No conversations match" : "No conversations here"}
             description={
               search
-                ? "Try a different name or username."
-                : "Instagram DMs to your connected account will appear here."
+                ? text.searchEmpty
+                : text.guests
             }
           />
         </div>

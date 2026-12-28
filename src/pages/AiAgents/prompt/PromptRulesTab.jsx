@@ -13,7 +13,7 @@ import { BLOCK_INFO, MAX_RULE_TEXT, MAX_RULE_TITLE, MAX_RULES, blankRule, dropBl
 import MediaRepliesCard from "./MediaRepliesCard";
 import PromptPreviewDrawer from "./PromptPreviewDrawer";
 
-const CHANNEL_NAMES = { instagram: "Instagram", whatsapp: "WhatsApp" };
+const CHANNEL_NAMES = { instagram: "Instagram", messenger: "Messenger", whatsapp: "WhatsApp" };
 
 // The Prompt & Rules tab: every part of the system prompt as a block, in the
 // order the assistant reads it. The hotel moves blocks, switches them off and
