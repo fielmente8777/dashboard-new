@@ -91,6 +91,8 @@ export const PAGES = {
   INSIGHTS_LEADS: "insights-analytics/leads-analytics",
   ANALYTICS_REPORTING: "analytics-and-reporting",
   META_INSIGHTS: "meta-insights",
+  // a WooCommerce shop's sales next to Google and Meta ad spend
+  SHOP_SALES: "shop-sales",
   // the dashboard report: PDF, email, monthly
   REPORTS: "reports",
   META_LEADS: "meta/leads",

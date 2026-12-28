@@ -17,6 +17,7 @@ import {
   WhatsAppPanel,
 } from "./IntegrationPanels";
 import { findIntegration } from "./integrationsData";
+import { WooCommercePanel } from "./WooCommerce";
 import { useIntegrations } from "./useIntegrations";
 import ContactSupportButton from "../../components/SubscriptionLock/ContactSupportButton";
 
@@ -29,6 +30,7 @@ const PANELS = {
   google_analytics: AnalyticsPanel,
   gmb: GbpPanel,
   senderMailbox: SenderMailboxPanel,
+  woocommerce: WooCommercePanel,
 };
 
 const BackLink = () => (
@@ -85,7 +87,7 @@ function IntegrationDetails() {
 
   const state = appState(app, integrations);
   const connected = isConnectedState(state);
-  const canDisconnect = connected && (app.statusKey || ["google_analytics", "gmb", "senderMailbox"].includes(app.id));
+  const canDisconnect = connected && (app.statusKey || ["google_analytics", "gmb", "senderMailbox", "woocommerce"].includes(app.id));
   const Panel = PANELS[app.id] || BasicPanel;
   const busy = integrations.busyId === app.id;
 

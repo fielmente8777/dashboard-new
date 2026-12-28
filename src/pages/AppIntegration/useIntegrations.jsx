@@ -37,7 +37,7 @@ import {
   useSyncGbpLocationsMutation,
 } from "../../redux/api/gbpApi";
 import { integrationPath } from "../../routes/paths";
-import { exotelChecks, senderMailboxChecks, whatsappChecks } from "./integrationHealth";
+import { exotelChecks, senderMailboxChecks, whatsappChecks, wooCommerceChecks } from "./integrationHealth";
 import {
   ExotelDialog,
   GaPropertyDialog,
@@ -45,6 +45,8 @@ import {
   WebsiteTrackingDialog,
 } from "./IntegrationDialogs";
 import { INTEGRATIONS, readPath } from "./integrationsData";
+import { useDisconnectShopMutation, useGetShopConnectionQuery } from "../../redux/api/shopSalesApi";
+import { WooCommerceDialog } from "./WooCommerce";
 
 // a thrown Error keeps its message; an API error shows what the server said
 const errorText = (error, fallback) => getApiErrorMessage(error, error?.message || fallback);
@@ -134,7 +136,7 @@ export const useIntegrations = () => {
 
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState(null);
-  const [dialog, setDialog] = useState(null); // "exotel" | "otp-less" | "tracking" | "mailbox"
+  const [dialog, setDialog] = useState(null); // "exotel" | "otp-less" | "tracking" | "mailbox" | "woocommerce"
   const [isGaConnected, setIsGaConnected] = useState(false);
   const [ga, setGa] = useState(GA_CLOSED);
   // stops listening for the Google Analytics sign-in popup
@@ -197,6 +199,11 @@ export const useIntegrations = () => {
   const senderSes = mailboxQuery.data?.result?.ses || null;
   const mailboxPresets = mailboxQuery.data?.result?.presets || [];
 
+  // the property's WooCommerce shop (gian: services/shopSales)
+  const shopQuery = useGetShopConnectionQuery(mailboxHid, { skip: !mailboxHid, refetchOnMountOrArgChange: true });
+  const shop = shopQuery.currentData?.shop ?? null;
+  const [disconnectShop] = useDisconnectShopMutation();
+
   const isConnected = useCallback(
     (app) =>
       app.id === "google_analytics"
@@ -205,8 +212,10 @@ export const useIntegrations = () => {
           ? gbpLocations.length > 0
           : app.id === "senderMailbox"
             ? Boolean(senderMailbox || senderSes)
-            : Boolean(app.statusKey && readPath(integrationStatus, app.statusKey)),
-    [integrationStatus, apps, isGaConnected, gbpLocations.length, senderMailbox, senderSes],
+            : app.id === "woocommerce"
+              ? Boolean(shop)
+              : Boolean(app.statusKey && readPath(integrationStatus, app.statusKey)),
+    [integrationStatus, apps, isGaConnected, gbpLocations.length, senderMailbox, senderSes, shop],
   );
   const isLocked = (app) =>
     Boolean(app.access && subscription?.appAccess && !subscription.appAccess[app.access]);
@@ -222,6 +231,7 @@ export const useIntegrations = () => {
     exotel: { query: exotel, checks: exotelOn ? exotelChecks(exotel.data) : [] },
     metaWhatsapp: { query: whatsapp, checks: whatsappOn ? whatsappChecks(whatsapp.data) : [] },
     senderMailbox: { query: mailboxQuery, checks: senderMailboxChecks(senderMailbox, senderSes) },
+    woocommerce: { query: shopQuery, checks: wooCommerceChecks(shop) },
     // e.g. pages of the hotel's own Facebook sign-in that nobody linked: their leads are not saved
     meta: {
       query: null,
@@ -323,6 +333,21 @@ export const useIntegrations = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [googleAdsResult]);
 
+  // back from the shop's own Approve page: ?woocommerce=back&success=1|0
+  const shopResult = searchParams.get("woocommerce");
+  useEffect(() => {
+    if (!shopResult) return;
+    if (searchParams.get("success") === "1") {
+      showToast({ message: "Shop connected. Its orders are arriving now." });
+      shopQuery.refetch();
+      navigate(integrationPath("woocommerce"), { replace: true });
+      return;
+    }
+    showToast({ message: "The shop was not connected: the approval was cancelled.", type: "error" });
+    navigate({ search: "" }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopResult]);
+
   const metaResult = searchParams.get("meta");
   useEffect(() => {
     if (!metaResult) return;
@@ -408,6 +433,12 @@ export const useIntegrations = () => {
           return setDialog("tracking");
         case "senderMailbox":
           return setDialog("mailbox");
+        case "woocommerce":
+          if (shopQuery.currentData?.canManage === false) {
+            showToast({ message: "Only the account owner or an admin can connect the shop.", type: "error" });
+            return;
+          }
+          return setDialog("woocommerce");
         default:
           return;
       }
@@ -429,6 +460,9 @@ export const useIntegrations = () => {
     if (app.id === "exotel") {
       return "Calls from the dashboard stop for this property. Your Exotel keys are removed unless another of your properties still uses them.";
     }
+    if (app.id === "woocommerce") {
+      return "The key and the orders saved here are deleted, and Shop sales closes. Your shop itself is not touched. You can connect it again any time.";
+    }
     if (app.id === "gmail") return "Your mailbox stops syncing with the dashboard. Emails already synced stay.";
     return `${app.name} will stop syncing with your dashboard. You can connect it again any time.`;
   };
@@ -449,6 +483,8 @@ export const useIntegrations = () => {
         if (senderSes) await deleteSesSender();
         if (senderMailbox) await deleteSenderMailbox();
         await mailboxQuery.refetch();
+      } else if (app.id === "woocommerce") {
+        await disconnectShop(tenant().hid).unwrap();
       } else if (app.id === "gmb") {
         // every Google account this login connected
         const accounts = [...new Set(gbpLocations.map((l) => l.googleAccountId).filter(Boolean))];
@@ -523,6 +559,16 @@ export const useIntegrations = () => {
         presets={mailboxPresets}
         onChange={() => mailboxQuery.refetch()}
       />
+      <WooCommerceDialog
+        open={dialog === "woocommerce"}
+        shop={shop}
+        oneClick={Boolean(shopQuery.currentData?.oneClick)}
+        onClose={() => setDialog(null)}
+        onConnected={() => {
+          setDialog(null);
+          navigate(integrationPath("woocommerce"));
+        }}
+      />
       <GaPropertyDialog
         open={ga.open}
         email={ga.email}
@@ -541,8 +587,8 @@ export const useIntegrations = () => {
   );
 
   return {
-    // wait for the mailbox too, or it flashes "Connect" before it is known
-    loaded: loaded && !mailboxQuery.isLoading,
+    // wait for the mailbox and the shop too, or they flash "Connect" before they are known
+    loaded: loaded && !mailboxQuery.isLoading && !shopQuery.isLoading,
     refresh,
     integrationStatus,
     // gian-new's answer per app (summary, warnings, details), null when it did not answer
@@ -556,6 +602,8 @@ export const useIntegrations = () => {
     health,
     // opens the Exotel keys form, also to replace keys that are already saved
     editExotelKeys: () => setDialog("exotel"),
+    // the shop's key form, also to replace a saved key
+    editShopKey: () => setDialog("woocommerce"),
     senderMailbox,
     senderSes,
     // the mailbox dialog: status, Send test, edit the password, disconnect
