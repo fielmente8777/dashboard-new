@@ -96,7 +96,11 @@ const StarterQuestionsDialog = ({ accounts, hid, onClose }) => {
   const channel = useDmChannel();
   const [chosen, setChosen] = useState(accountId(accounts[0]));
   const account = accounts.find((item) => accountId(item) === chosen) || accounts[0];
-  const saved = channel.useStarterQuestions({ accountId: accountId(account), hid }, { skip: !hid });
+  // always the newest: saving replaces them all, so an old copy would undo a colleague's change
+  const saved = channel.useStarterQuestions(
+    { accountId: accountId(account), hid },
+    { skip: !hid, refetchOnMountOrArgChange: true },
+  );
 
   return (
     <Dialog
@@ -125,7 +129,7 @@ const StarterQuestionsDialog = ({ accounts, hid, onClose }) => {
           message={getApiErrorMessage(saved.error, "Could not load the questions.")}
           onRetry={saved.refetch}
         />
-      ) : saved.currentData ? (
+      ) : saved.currentData && !saved.isFetching ? (
         <QuestionsForm
           key={accountId(account)}
           saved={saved.currentData}
