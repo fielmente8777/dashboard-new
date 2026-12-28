@@ -7,6 +7,7 @@ import {
   formatPerUse,
   formatTokens,
 } from "../../../components/AiCredits/aiCredits";
+import { useChatApps } from "../../../components/AiCredits/useChatApps";
 import Card from "../../../components/ui/Card";
 import DataTable from "../../../components/ui/DataTable";
 import Icon from "../../../components/ui/Icon";
@@ -18,7 +19,6 @@ import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useGetAiUsageChatsQuery } from "../../../redux/api/aiCreditsApi";
 import ChatUsageDrawer from "./ChatUsageDrawer";
 
-const APP_TABS = [{ value: "all", label: "All" }, ...CHAT_APPS.map((a) => ({ value: a.id, label: a.label }))];
 const appOf = (id) => CHAT_APPS.find((a) => a.id === id);
 const answered = (chat) => chat.requests - (chat.failed ?? 0);
 
@@ -33,6 +33,8 @@ const shareText = (part, whole) => {
 // first. Opening a row shows every reply in that chat, each with its own cost.
 const ChatUsageTable = ({ from, app }) => {
   const [picked, setPicked] = useState("all");
+  const chatApps = useChatApps();
+  const appTabs = [{ value: "all", label: "All" }, ...chatApps.map((a) => ({ value: a.id, label: a.label }))];
   const pageApp = app !== "all" && app !== "other" ? app : null;
   const group = pageApp ?? (picked === "all" ? undefined : picked);
   const [text, setText] = useState("");
@@ -110,7 +112,7 @@ const ChatUsageTable = ({ from, app }) => {
         data?.totals ? ` All leads in this period: ${formatPerUse(spent)}.` : ""
       } Open a lead to see every reply.`}
       actions={
-        pageApp ? null : <Segmented label="Leads from" options={APP_TABS} value={picked} onChange={setPicked} />
+        pageApp ? null : <Segmented label="Leads from" options={appTabs} value={picked} onChange={setPicked} />
       }
     >
       {error ? (

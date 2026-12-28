@@ -4,7 +4,7 @@ import { getDisplayName } from "../igUtils";
 
 const SIZES = { md: "size-10", lg: "size-16" };
 
-// The guest's Instagram picture; their initial when there is none (Instagram
+// The guest's Instagram / Facebook picture; their initial when there is none (Meta's
 // picture links expire after a while, so a broken one falls back too).
 const IgAvatar = ({ conversation, size = "md", className = "" }) => {
   const [broken, setBroken] = useState(false);

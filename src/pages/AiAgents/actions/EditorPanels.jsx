@@ -8,6 +8,7 @@ import IconButton from "../../../components/ui/IconButton";
 import Segmented from "../../../components/ui/Segmented";
 import Switch from "../../../components/ui/Switch";
 import TagInput from "../../../components/ui/TagInput";
+import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
 import {
   CATEGORIES, CHANNELS, CONDITION_FIELDS, CONDITION_OPS, CONTEXT_VARS, EXECUTOR_TYPES, INPUT_TYPES, MASK, METHODS, PRIORITY_HINT, RISK_LEVELS, SCHEDULE_MODES,
 } from "./actionModel";
@@ -392,44 +393,49 @@ export const ConditionsPanel = ({ form, set, errors, meta }) => {
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-export const AdvancedPanel = ({ form, set, errors, meta }) => (
-  <div className="space-y-4">
-    <Field label="Key (the tool name the AI calls)" hint={meta.isNew ? "Fixed once saved." : "Can't be changed after creation."} error={err(errors, "key")}>
-      <Input className={mono} value={form.key} readOnly={!meta.isNew} disabled={!meta.isNew} onChange={(e) => set("key", e.target.value)} placeholder="book_spa_slot" />
-    </Field>
-    {!meta.isBuiltIn && (
-      <>
-        <Field label="Risk level" as="div" hint={RISK_LEVELS.find((r) => r.value === form.riskLevel)?.hint}>
-          <Segmented label="Risk level" options={RISK_LEVELS} value={form.riskLevel} onChange={(v) => set("riskLevel", v)} />
-        </Field>
-        <Field label="Limit per conversation (per 24 hours)" hint="0 = no limit.">
-          <Input type="number" min={0} max={50} value={form.rateLimitPerConversation} onChange={(e) => set("rateLimitPerConversation", Math.min(50, Math.max(0, Number(e.target.value) || 0)))} />
-        </Field>
-        <Field label="Channels" as="div" hint="None selected = every channel.">
-          <div className="flex flex-wrap gap-3">
-            {CHANNELS.map((c) => (
-              <div key={c.value} className="flex items-center gap-2 text-sm text-app-text">
-                <Switch label={`Allow in ${c.label}`} checked={form.channels.includes(c.value)} onChange={(on) => set("channels", on ? [...form.channels, c.value] : form.channels.filter((v) => v !== c.value))} />
-                <span aria-hidden="true">{c.label}</span>
-              </div>
-            ))}
+export const AdvancedPanel = ({ form, set, errors, meta }) => {
+  const messengerOn = useMessengerEnabled();
+  const channels = CHANNELS.filter((c) => c.value !== "messenger" || messengerOn);
+
+  return (
+    <div className="space-y-4">
+      <Field label="Key (the tool name the AI calls)" hint={meta.isNew ? "Fixed once saved." : "Can't be changed after creation."} error={err(errors, "key")}>
+        <Input className={mono} value={form.key} readOnly={!meta.isNew} disabled={!meta.isNew} onChange={(e) => set("key", e.target.value)} placeholder="book_spa_slot" />
+      </Field>
+      {!meta.isBuiltIn && (
+        <>
+          <Field label="Risk level" as="div" hint={RISK_LEVELS.find((r) => r.value === form.riskLevel)?.hint}>
+            <Segmented label="Risk level" options={RISK_LEVELS} value={form.riskLevel} onChange={(v) => set("riskLevel", v)} />
+          </Field>
+          <Field label="Limit per conversation (per 24 hours)" hint="0 = no limit.">
+            <Input type="number" min={0} max={50} value={form.rateLimitPerConversation} onChange={(e) => set("rateLimitPerConversation", Math.min(50, Math.max(0, Number(e.target.value) || 0)))} />
+          </Field>
+          <Field label="Channels" as="div" hint="None selected = every channel.">
+            <div className="flex flex-wrap gap-3">
+              {channels.map((c) => (
+                <div key={c.value} className="flex items-center gap-2 text-sm text-app-text">
+                  <Switch label={`Allow in ${c.label}`} checked={form.channels.includes(c.value)} onChange={(on) => set("channels", on ? [...form.channels, c.value] : form.channels.filter((v) => v !== c.value))} />
+                  <span aria-hidden="true">{c.label}</span>
+                </div>
+              ))}
+            </div>
+          </Field>
+        </>
+      )}
+      <dl className="grid gap-x-4 gap-y-2 rounded-lg bg-app-surface-secondary p-3 text-xs sm:grid-cols-2">
+        {[
+          ["Published version", meta.view?.version ? `v${meta.view.version}` : "Not published yet"],
+          ["Status", meta.view ? (meta.view.status === "draft" ? "Changes not published" : "Published") : "New"],
+          ["Created", `${when(meta.view?.createdAt)}${meta.view?.createdBy ? ` by ${meta.view.createdBy}` : ""}`],
+          ["Updated", `${when(meta.view?.updatedAt)}${meta.view?.updatedBy ? ` by ${meta.view.updatedBy}` : ""}`],
+          ["Published", `${when(meta.view?.publishedAt)}${meta.view?.publishedBy ? ` by ${meta.view.publishedBy}` : ""}`],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-app-text-muted">{label}</dt>
+            <dd className="text-app-text">{value}</dd>
           </div>
-        </Field>
-      </>
-    )}
-    <dl className="grid gap-x-4 gap-y-2 rounded-lg bg-app-surface-secondary p-3 text-xs sm:grid-cols-2">
-      {[
-        ["Published version", meta.view?.version ? `v${meta.view.version}` : "Not published yet"],
-        ["Status", meta.view ? (meta.view.status === "draft" ? "Changes not published" : "Published") : "New"],
-        ["Created", `${when(meta.view?.createdAt)}${meta.view?.createdBy ? ` by ${meta.view.createdBy}` : ""}`],
-        ["Updated", `${when(meta.view?.updatedAt)}${meta.view?.updatedBy ? ` by ${meta.view.updatedBy}` : ""}`],
-        ["Published", `${when(meta.view?.publishedAt)}${meta.view?.publishedBy ? ` by ${meta.view.publishedBy}` : ""}`],
-      ].map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-app-text-muted">{label}</dt>
-          <dd className="text-app-text">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  </div>
-);
+        ))}
+      </dl>
+    </div>
+  );
+};

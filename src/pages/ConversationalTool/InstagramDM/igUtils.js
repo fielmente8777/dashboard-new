@@ -1,4 +1,4 @@
-// Helpers for the Instagram DM live chat. Date helpers are shared with the
+// Helpers for the Instagram and Messenger live chats. Date helpers are shared with the
 // WhatsApp chat so both look the same.
 export {
   formatDayLabel,
@@ -9,14 +9,6 @@ export {
 } from "../WhatsApp/chatUtils";
 
 const DAY = 24 * 60 * 60 * 1000;
-
-// pushed by gian (src/constants/websocket.ts -> INSTAGRAM)
-export const IG_EVENTS = {
-  NEW_MESSAGE: "INSTAGRAM_NEW_MESSAGE",
-  NEW_CONVERSATION: "INSTAGRAM_NEW_CONVERSATION",
-  MESSAGE_STATUS: "INSTAGRAM_MESSAGE_STATUS",
-  CONVERSATION_UPDATED: "INSTAGRAM_CONVERSATION_UPDATED",
-};
 
 // who replies in a chat: the AI agent (default) or the team
 export const isAiHandling = (conversation) => conversation?.handling?.mode !== "HUMAN";
@@ -31,14 +23,14 @@ export const IG_TABS = [
 export const getDisplayName = (conversation) =>
   conversation?.name ||
   (conversation?.username ? `@${conversation.username}` : "") ||
-  `Instagram user ${String(conversation?.igsid || "").slice(-4)}`;
+  `${conversation?.platform === "messenger" ? "Facebook" : "Instagram"} user ${String(conversation?.igsid || "").slice(-4)}`;
 
 export const getLastActivity = (conversation) =>
   conversation.last_message?.created_at ||
   conversation.updatedAt ||
   conversation.createdAt;
 
-// Instagram allows free replies only for 24h after the guest's last message
+// Meta allows free replies only for 24h after the guest's last message
 export const canReply = (conversation) => {
   const time = new Date(conversation?.last_user_message_at).getTime();
   return !Number.isNaN(time) && Date.now() - time < DAY;
@@ -89,7 +81,7 @@ export const buildOutgoingMessage = (conversation, fields) => {
   };
 };
 
-// --- media Instagram accepts (same rules as gian: instagram.service MEDIA_RULES) ---
+// --- media both inboxes accept (same rules as gian: instagram.service MEDIA_RULES) ---
 const MB = 1024 * 1024;
 export const IG_MEDIA = {
   image: { mimes: ["image/png", "image/jpeg", "image/jpg", "image/gif"], max: 8 * MB, label: "photos up to 8 MB" },
@@ -121,14 +113,14 @@ export const getIgMediaType = (mimeType = "") => {
   return found ? found[0] : null;
 };
 
-// null when Instagram takes the file, otherwise why not
-export const checkIgFile = (file) => {
+// null when the inbox (`name`: Instagram, Messenger) takes the file, otherwise why not
+export const checkIgFile = (file, name) => {
   const type = getIgMediaType(file.type);
   if (!type) {
-    return "Instagram can send photos (PNG, JPEG, GIF), videos (MP4, MOV, WEBM…), audio (M4A, AAC, WAV) and PDFs.";
+    return `${name} can send photos (PNG, JPEG, GIF), videos (MP4, MOV, WEBM…), audio (M4A, AAC, WAV) and PDFs.`;
   }
   if (file.size > IG_MEDIA[type].max) {
-    return `That file is too large. Instagram allows ${IG_MEDIA[type].label}.`;
+    return `That file is too large. ${name} allows ${IG_MEDIA[type].label}.`;
   }
   return null;
 };

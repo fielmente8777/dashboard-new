@@ -2,36 +2,37 @@ import { useEffect, useRef } from "react";
 import WebSocketClient from "../../../../config/websocketClient";
 import { WS_BASE_URL } from "../../../../data/constant";
 import useNotificationSound from "../../../../hooks/useNotificationSound";
-import { useMarkInstagramConversationReadMutation } from "../../../../redux/api/instagramApi";
-import { IG_EVENTS, sameMessage } from "../igUtils";
-import { useInstagramCache } from "./useInstagramCache";
+import { useDmChannel } from "../dmChannelContext";
+import { sameMessage } from "../igUtils";
+import { useDmCache } from "./useDmCache";
 
-// Keeps the Instagram chat live: new conversations, incoming DMs (and DMs the
-// hotel sent from the Instagram app), seen receipts and reactions.
+// Keeps the open inbox live: new conversations, incoming messages (and the ones the
+// hotel sent from the Instagram app / its Page inbox), seen receipts and reactions.
 // One socket for the life of the page; the handler reads the latest props
 // through a ref so the socket is never reopened.
-export const useInstagramSocket = ({ hid, ndid, openConversation }) => {
-  const cache = useInstagramCache(hid);
+export const useDmSocket = ({ hid, ndid, openConversation }) => {
+  const channel = useDmChannel();
+  const cache = useDmCache(hid);
   const playSound = useNotificationSound("/notification-sound/Sound1.mp3");
-  const [markRead] = useMarkInstagramConversationReadMutation();
+  const [markRead] = channel.useMarkRead();
 
   const latest = useRef();
-  latest.current = { hid, ndid, openConversation, cache, playSound, markRead };
+  latest.current = { hid, ndid, openConversation, cache, playSound, markRead, events: channel.events };
 
   useEffect(() => {
     const client = new WebSocketClient(WS_BASE_URL);
 
     client.connect(({ event, data }) => {
-      const { hid, ndid, openConversation, cache, playSound, markRead } =
+      const { hid, ndid, openConversation, cache, playSound, markRead, events } =
         latest.current;
-      if (!data || !Object.values(IG_EVENTS).includes(event)) return;
+      if (!data || !Object.values(events).includes(event)) return;
       // every client gets every event: keep only this hotel location's
       // (status events carry no hid; the mid / conversation id is enough)
       if (data.ndid !== ndid) return;
       if (data.hid && String(data.hid) !== String(hid)) return;
 
       switch (event) {
-        case IG_EVENTS.NEW_CONVERSATION: {
+        case events.newConversation: {
           cache.patchConversations((conversations) => {
             if (conversations.some((item) => item._id === data._id)) return;
             conversations.unshift({ ...data, unread_count: 0 });
@@ -39,7 +40,7 @@ export const useInstagramSocket = ({ hid, ndid, openConversation }) => {
           return;
         }
 
-        case IG_EVENTS.NEW_MESSAGE: {
+        case events.newMessage: {
           const { conversation: fresh, ...message } = data;
           const conversationId = String(message.conversationId);
           const isOpen = openConversation?._id === conversationId;
@@ -81,7 +82,7 @@ export const useInstagramSocket = ({ hid, ndid, openConversation }) => {
         }
 
         // AI / team handling changed (handover, team reply, resumed)
-        case IG_EVENTS.CONVERSATION_UPDATED: {
+        case events.conversationUpdated: {
           cache.patchConversation(data.conversationId, {
             handling: data.handling,
             aiReplyCount: data.aiReplyCount,
@@ -89,7 +90,7 @@ export const useInstagramSocket = ({ hid, ndid, openConversation }) => {
           return;
         }
 
-        case IG_EVENTS.MESSAGE_STATUS: {
+        case events.messageStatus: {
           if (!openConversation) return;
           cache.patchMessages(openConversation._id, (messages) => {
             if (data.allOutbound) {

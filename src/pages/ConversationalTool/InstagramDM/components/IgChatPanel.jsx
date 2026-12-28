@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useTenant } from "../../../../hooks/useTenant";
 import { useGetAiAgentQuery } from "../../../../redux/api/aiAgentsApi";
-import { useUpdateInstagramHandlingMutation } from "../../../../redux/api/instagramApi";
 import { useGetQuickRepliesQuery } from "../../../../redux/api/whatsappApi";
 import { useIgSend } from "../hooks/useIgSend";
 import IgComposer from "./IgComposer";
@@ -29,10 +28,7 @@ import { createPortal } from "react-dom";
 import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { ErrorState, Skeleton } from "../../../../components/ui/States";
-import {
-  useDeleteInstagramMessagesMutation,
-  useGetInstagramMessagesQuery,
-} from "../../../../redux/api/instagramApi";
+import { useDmChannel } from "../dmChannelContext";
 import {
   canReply,
   isAiHandling,
@@ -42,7 +38,7 @@ import {
   isOutgoing,
   isSameDay,
 } from "../igUtils";
-import { useInstagramCache } from "../hooks/useInstagramCache";
+import { useDmCache } from "../hooks/useDmCache";
 import IgAvatar from "./IgAvatar";
 import IgMessageBubble from "./IgMessageBubble";
 
@@ -79,13 +75,14 @@ const ImageViewer = ({ url, onClose }) => {
 };
 
 // Who answers this chat: the AI agent or your team, with a button to switch.
-// Shown only while the Instagram AI agent is turned on.
+// Shown only while this channel's AI agent is turned on.
 const AiHandlingControl = ({ conversation }) => {
   const { hid } = useTenant();
   const run = useApiAction();
-  const cache = useInstagramCache(hid);
-  const agent = useGetAiAgentQuery({ channel: "instagram", hid }, { skip: !hid });
-  const [updateHandling, { isLoading }] = useUpdateInstagramHandlingMutation();
+  const channel = useDmChannel();
+  const cache = useDmCache(hid);
+  const agent = useGetAiAgentQuery({ channel: channel.id, hid }, { skip: !hid });
+  const [updateHandling, { isLoading }] = channel.useHandling();
 
   if (!agent.data?.config?.enabled) return null;
   const aiOn = isAiHandling(conversation);
@@ -132,12 +129,15 @@ const ChatHeader = ({
   onDeleteSelected,
   onClearSelection,
 }) => {
+  const { name, theme } = useDmChannel();
   const open = canReply(conversation);
 
   // while messages are selected the header is the bar for deleting them
   if (selectedCount > 0) {
     return (
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-app-border! bg-pink-500/10 px-3 sm:px-5">
+      <header
+        className={`flex h-16 shrink-0 items-center gap-2 border-b border-app-border! px-3 sm:px-5 ${theme.tint}`}
+      >
         <IconButton icon={X} label="Cancel" onClick={onClearSelection} />
         <p className="flex-1 text-sm font-medium text-app-text">
           {selectedCount} {selectedCount === 1 ? "message" : "messages"} selected
@@ -169,7 +169,7 @@ const ChatHeader = ({
           {getDisplayName(conversation)}
         </p>
         <p className="truncate text-xs text-app-text-muted">
-          {conversation.username ? `@${conversation.username}` : "Instagram"}
+          {conversation.username ? `@${conversation.username}` : name}
           <span className="mx-1.5 text-app-text-faint">·</span>
           {open ? "Can reply" : "Reply window closed (24h passed)"}
         </p>
@@ -314,17 +314,18 @@ const MessageList = ({
   );
 };
 
-// The open Instagram conversation. Give it `key={conversation._id}`.
+// The open conversation. Give it `key={conversation._id}`.
 //   onBack()  onShowProfile()
 const IgChatPanel = ({ conversation, hid, onBack, onShowProfile }) => {
   const { confirm } = useConfirm();
   const run = useApiAction();
-  const cache = useInstagramCache(hid);
-  const messages = useGetInstagramMessagesQuery(conversation._id, {
+  const channel = useDmChannel();
+  const cache = useDmCache(hid);
+  const messages = channel.useMessages(conversation._id, {
     refetchOnMountOrArgChange: true,
   });
   const quickReplies = useGetQuickRepliesQuery(hid, { skip: !hid });
-  const [deleteMessages] = useDeleteInstagramMessagesMutation();
+  const [deleteMessages] = channel.useDeleteMessages();
   const messageList = messages.data || NO_MESSAGES;
   const [selectedKeys, setSelectedKeys] = useState([]);
 
@@ -339,7 +340,7 @@ const IgChatPanel = ({ conversation, hid, onBack, onShowProfile }) => {
   const handleDeleteSelected = async () => {
     const count = selectedKeys.length;
     const confirmed = await confirm(
-      `Delete ${count} ${count === 1 ? "message" : "messages"} from the dashboard? They stay in Instagram (Meta does not allow unsending from here).`,
+      `Delete ${count} ${count === 1 ? "message" : "messages"} from the dashboard? They stay in ${channel.name} (Meta does not allow unsending from here).`,
       { title: "Delete messages" },
     );
     if (!confirmed) return;

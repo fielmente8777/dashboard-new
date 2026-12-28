@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { appForPath, hasApp } from "../../../config/entitlements";
 import { SidebarData } from "../../../data/SideBarData";
+import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
 import { accessScopeMap, canUse } from "../../../pages/UserMgmt/userAccess";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import { isHiddenForViewer } from "../../ViewOnly/viewOnlyPages";
@@ -16,6 +17,7 @@ export const useSidebarItems = () => {
   const authUser = useSelector((state) => state.userProfile.authUser);
   const subscription = useSelector((state) => state.subscription?.subscription);
   const hid = useSelector(selectHid);
+  const messengerOn = useMessengerEnabled();
 
   return useMemo(() => {
     const isAdmin = Boolean(authUser?.isAdmin);
@@ -31,6 +33,8 @@ export const useSidebarItems = () => {
     };
 
     const canSeeSubLink = (subLink) => {
+      // the Messenger inbox is switched on per hotel (gian)
+      if (subLink.needsMessenger && !messengerOn) return false;
       // pages grouped from the top level keep their top-level check
       if (subLink.access && !canSeeItem({ key: subLink.access })) return false;
       if (!subLink.key) return true;
@@ -54,5 +58,5 @@ export const useSidebarItems = () => {
           : item,
       )
       .filter((item) => !item.subLinks || item.subLinks.length > 0);
-  }, [authUser, subscription, hid]);
+  }, [authUser, subscription, hid, messengerOn]);
 };

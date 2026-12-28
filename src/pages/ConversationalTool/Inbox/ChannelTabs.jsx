@@ -1,7 +1,8 @@
 // import { Bot } from "lucide-react"; // for the Chatbot tab (hidden for now)
-import { FaInstagram, FaWhatsapp } from "react-icons/fa6";
+import { FaFacebookMessenger, FaInstagram, FaWhatsapp } from "react-icons/fa6";
 import { NavLink, useLocation } from "react-router-dom";
 import Icon from "../../../components/ui/Icon";
+import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
 
 // The channels of the live chat inbox. Each one is its own page under
 // channel/inbox/ (see PAGES.CHAT_*); add a channel here and in the routes.
@@ -21,9 +22,16 @@ const INBOX_CHANNELS = [
     badge: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white",
     ring: "ring-pink-500/40",
   },
+  // only for hotels gian has it switched on for (useMessengerEnabled)
+  {
+    value: "messenger",
+    label: "Messenger",
+    icon: FaFacebookMessenger,
+    badge: "bg-blue-600 text-white",
+    ring: "ring-blue-500/40",
+  },
   // Chatbot is an upcoming feature: hidden from the inbox until it launches.
-  // To bring it back, uncomment this entry, the Bot import above, and set the
-  // grid below back to grid-cols-3.
+  // To bring it back, uncomment this entry and the Bot import above.
   // {
   //   value: "chatbot",
   //   label: "Chatbot",
@@ -45,10 +53,12 @@ const inboxBase = (pathname) => {
 const ChannelTabs = () => {
   const { pathname } = useLocation();
   const base = inboxBase(pathname);
+  const messengerOn = useMessengerEnabled();
+  const channels = INBOX_CHANNELS.filter((channel) => channel.value !== "messenger" || messengerOn);
 
   return (
-    <nav aria-label="Inbox channels" className="grid grid-cols-2 gap-1.5">
-      {INBOX_CHANNELS.map((channel) => (
+    <nav aria-label="Inbox channels" className="grid auto-cols-fr grid-flow-col gap-1.5">
+      {channels.map((channel) => (
         <NavLink
           key={channel.value}
           to={`${base}/${channel.value}`}

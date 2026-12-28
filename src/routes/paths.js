@@ -38,13 +38,14 @@ export const PAGES = {
   CHAT_INBOX: "channel/inbox",
   CHAT_WHATSAPP: "channel/inbox/whatsapp",
   CHAT_INSTAGRAM: "channel/inbox/instagram",
+  CHAT_MESSENGER: "channel/inbox/messenger",
   CHAT_EAZBOT: "channel/inbox/chatbot",
   CHAT_WHATSAPP_WINDOWS: "channel/wa/reply-windows",
-  CHAT_FACEBOOK: "channel/fb/chat",
   // old addresses (bookmarks), sent on to the inbox
   LEGACY_CHAT_WHATSAPP: "channel/wa/chat",
   LEGACY_CHAT_INSTAGRAM: "channel/ig/chat",
   LEGACY_CHAT_EAZBOT: "channel/eb/chat",
+  LEGACY_CHAT_FACEBOOK: "channel/fb/chat",
   CONVERSATIONAL_TOOL: "conversational-tool",
 
   // Leads management

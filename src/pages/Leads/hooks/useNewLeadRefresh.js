@@ -18,6 +18,7 @@ export const useNewLeadRefresh = ({ hid, ndid }, enabled) => {
       if (
         (event === WEBSOCKET_EVENTS.META_NEW_LEAD ||
           event === WEBSOCKET_EVENTS.INSTAGRAM_NEW_LEAD ||
+          event === WEBSOCKET_EVENTS.MESSENGER_NEW_LEAD ||
           event === WEBSOCKET_EVENTS.EXOTEL_NEW_LEAD) &&
         data?.ndid === ndid &&
         String(data?.hId) === hid

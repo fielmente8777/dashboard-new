@@ -13,9 +13,9 @@ import Button from "../../../../components/ui/Button";
 import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { useToast } from "../../../../context/ToastContext";
+import { useDmChannel } from "../dmChannelContext";
 import { IG_ACCEPT, checkIgFile, getIgMediaType } from "../igUtils";
 
-const MAX_LENGTH = 1000;
 const MAX_INPUT_HEIGHT = 160;
 const FILE_ICONS = { video: Video, audio: Music, file: FileIcon };
 
@@ -49,7 +49,7 @@ const FilePreview = ({ file, onRemove }) => {
 };
 
 // Saved quick replies (Settings), the same ones the WhatsApp chat uses.
-const QuickReplyPanel = ({ quickReplies, onPick, onClose }) => (
+const QuickReplyPanel = ({ quickReplies, theme, onPick, onClose }) => (
   <div className="anim-enter mb-3 rounded-xl border border-app-border! bg-app-surface">
     <div className="flex items-center justify-between gap-2 border-b border-app-border! px-3 py-1.5">
       <p className="text-xs font-medium text-app-text-muted">Send a quick reply</p>
@@ -69,7 +69,7 @@ const QuickReplyPanel = ({ quickReplies, onPick, onClose }) => (
             key={reply._id}
             type="button"
             onClick={() => onPick(reply)}
-            className="h-full min-w-0 rounded-lg border border-app-border! bg-app-surface-secondary p-2.5 text-left transition-colors hover:border-pink-500!"
+            className={`h-full min-w-0 rounded-lg border border-app-border! bg-app-surface-secondary p-2.5 text-left transition-colors ${theme.hoverBorder}`}
           >
             <p className="truncate text-xs font-semibold text-app-text">{reply.title}</p>
             {text && (
@@ -87,12 +87,13 @@ const QuickReplyPanel = ({ quickReplies, onPick, onClose }) => (
   </div>
 );
 
-// Where an Instagram reply is written: text, a photo / video / audio / PDF,
-// the ❤️ sticker, or a saved quick reply.
-//   windowOpen - within 24h of the guest's last message (Instagram's rule)
+// Where a reply is written: text, a photo / video / audio / PDF, the ❤️ sticker
+// (Instagram), or a saved quick reply.
+//   windowOpen - within 24h of the guest's last message (Meta's rule)
 //   send       - from useIgSend
 const IgComposer = ({ windowOpen, quickReplies, send }) => {
   const { showToast } = useToast();
+  const { name, theme, hearts, maxLength } = useDmChannel();
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
   const [text, setText] = useState("");
@@ -100,7 +101,7 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
   const [showQuickReplies, setShowQuickReplies] = useState(false);
 
   const trimmed = text.trim();
-  const canSend = windowOpen && (Boolean(file) || trimmed.length > 0) && trimmed.length <= MAX_LENGTH;
+  const canSend = windowOpen && (Boolean(file) || trimmed.length > 0) && trimmed.length <= maxLength;
 
   useLayoutEffect(() => {
     const element = inputRef.current;
@@ -111,7 +112,7 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
 
   const handleFile = (picked) => {
     if (!picked) return;
-    const problem = checkIgFile(picked);
+    const problem = checkIgFile(picked, name);
     if (problem) {
       showToast({ message: problem, type: "error" });
       return;
@@ -132,7 +133,7 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
     return (
       <div className="shrink-0 border-t border-app-border! bg-app-surface px-3 py-3 sm:px-4">
         <p className="rounded-lg border border-amber-500/30! bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Instagram only allows replies within 24 hours of the guest's last
+          {name} only allows replies within 24 hours of the guest's last
           message. You can reply again once they message you.
         </p>
       </div>
@@ -147,6 +148,7 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
       {showQuickReplies && (
         <QuickReplyPanel
           quickReplies={quickReplies}
+          theme={theme}
           onClose={() => setShowQuickReplies(false)}
           onPick={(reply) => {
             send.sendQuickReply(reply);
@@ -202,17 +204,18 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
               handleFile(pasted);
             }
           }}
-          maxLength={MAX_LENGTH}
+          maxLength={maxLength}
           placeholder={file ? "Add a message (sent after the file)…" : "Message..."}
           aria-label="Message"
-          className="min-w-0 flex-1 resize-none rounded-2xl border border-app-border! bg-app-surface px-4 py-2 text-sm text-app-text outline-none transition placeholder:text-app-text-faint focus:border-pink-500! focus:ring-1 focus:ring-pink-500"
+          className={`min-w-0 flex-1 resize-none rounded-2xl border border-app-border! bg-app-surface px-4 py-2 text-sm text-app-text outline-none transition placeholder:text-app-text-faint focus:ring-1 ${theme.focus}`}
         />
-        {canSend ? (
+        {canSend || !hearts ? (
           <button
             type="submit"
+            disabled={!canSend}
             aria-label="Send"
             title="Send"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white transition hover:opacity-90 active:scale-95"
+            className={`flex size-10 shrink-0 items-center justify-center rounded-full text-white transition hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${theme.send}`}
           >
             <Icon icon={SendHorizontal} size="lg" />
           </button>
@@ -229,9 +232,9 @@ const IgComposer = ({ windowOpen, quickReplies, send }) => {
           </button>
         )}
       </div>
-      {trimmed.length > MAX_LENGTH * 0.9 && (
+      {trimmed.length > maxLength * 0.9 && (
         <p className="mt-1 text-right text-[11px] text-app-text-muted">
-          {trimmed.length}/{MAX_LENGTH}
+          {trimmed.length}/{maxLength}
         </p>
       )}
     </form>

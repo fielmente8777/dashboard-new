@@ -78,6 +78,8 @@ export const SERVICE_LABELS = {
   whatsapp_ai_test: "WhatsApp AI agent (test chats)",
   instagram_ai: "Instagram AI agent",
   instagram_ai_test: "Instagram AI agent (test chats)",
+  messenger_ai: "Messenger AI agent",
+  messenger_ai_test: "Messenger AI agent (test chats)",
   ai_agent_action_generate: "AI agent: create action",
   ai_agent_skill_generate: "AI agent: create skill",
   ai_agent_website_setup: "AI agent: website training",
@@ -93,12 +95,14 @@ export const SERVICE_LABELS = {
 export const serviceLabel = (id) => SERVICE_LABELS[id] ?? id ?? "—";
 
 // The apps the wallet page charts, each with its own fixed colour (chartTheme slots, checked
-// with the dataviz validator: slots 1-3 pass in light and dark). Every other AI feature is
-// folded into "other". A colour follows the app, never its rank.
+// with the dataviz validator: slots 1-3 pass in light and dark; Messenger takes slot 4, the next
+// one in the fixed order of index.css). Every other AI feature is folded into "other". A colour
+// follows the app, never its rank.
 export const USAGE_APPS = [
   { id: "whatsapp", label: "WhatsApp", color: "var(--chart-1)" },
   { id: "instagram", label: "Instagram", color: "var(--chart-2)" },
   { id: "website_chatbot", label: "Website chatbot", color: "var(--chart-3)" },
+  { id: "messenger", label: "Messenger", color: "var(--chart-4)" },
   { id: "other", label: "Other AI tools", color: "var(--chart-other)" },
 ];
 // the apps whose usage is per guest chat (gian CHAT_GROUPS)
@@ -124,7 +128,7 @@ export const failureText = (error) => (error ? FAILURES[error] ?? "Failed" : "Fa
 
 // the usage breakdown's rows: an app that combines several services (gian:
 // services/aiCredits/usageBreakdown.service.ts), otherwise one service
-const USAGE_GROUP_LABELS = { whatsapp: "WhatsApp", instagram: "Instagram", website_chatbot: "Website chatbot" };
+const USAGE_GROUP_LABELS = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger", website_chatbot: "Website chatbot" };
 export const usageGroupLabel = (id) => USAGE_GROUP_LABELS[id] ?? serviceLabel(id);
 
 export const PROVIDER_LABELS = {

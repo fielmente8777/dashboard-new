@@ -1,12 +1,9 @@
 import { useMemo, useRef } from "react";
 import { useApiAction } from "../../../../hooks/useApiAction";
 import { getApiErrorMessage } from "../../../../redux/api/baseApi";
-import {
-  useReactInstagramMessageMutation,
-  useSendInstagramMessageMutation,
-} from "../../../../redux/api/instagramApi";
+import { useDmChannel } from "../dmChannelContext";
 import { buildOutgoingMessage, getIgMediaType, sameMessage } from "../igUtils";
-import { useInstagramCache } from "./useInstagramCache";
+import { useDmCache } from "./useDmCache";
 
 const PREVIEW = {
   image: "📷 Photo",
@@ -16,16 +13,17 @@ const PREVIEW = {
   like_heart: "❤️",
 };
 
-// Everything the Instagram composer can send. Each message is shown at once
+// Everything the message box can send. Each message is shown at once
 // (status "sending"), then replaced by the saved one, or marked "failed" with
 // Meta's reason and a Retry. One request per message, so each has its own status.
 //   sendCompose({ text, file })  sendHeart()  sendQuickReply(reply)
 //   resend(message)  react(message, true | false)
 export const useIgSend = (hid, conversation) => {
   const run = useApiAction();
-  const cache = useInstagramCache(hid);
-  const [sendMessage] = useSendInstagramMessageMutation();
-  const [reactMessage] = useReactInstagramMessageMutation();
+  const channel = useDmChannel();
+  const cache = useDmCache(hid);
+  const [sendMessage] = channel.useSend();
+  const [reactMessage] = channel.useReact();
 
   // what each pending message was sent with, for Retry (Files can't live in the store)
   const payloads = useRef(new Map());
@@ -112,7 +110,7 @@ export const useIgSend = (hid, conversation) => {
     });
 
     return {
-      // the message box: the file first (Instagram has no captions), then the text
+      // the message box: the file first (Meta has no captions), then the text
       sendCompose: async ({ text, file }) => {
         if (file) {
           const { temp, payload } = fileMessage(file);

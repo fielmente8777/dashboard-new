@@ -1,17 +1,18 @@
 import { useMemo } from "react";
 import { useDispatch } from "react-redux";
-import { instagramApi } from "../../../../redux/api/instagramApi";
+import { useDmChannel } from "../dmChannelContext";
 
-// Changes the loaded Instagram conversations / messages in place, without a
+// Changes the loaded conversations / messages of the open inbox in place, without a
 // request (websocket events and messages being sent). Each `recipe` gets the
 // current list as an immer draft.
-export const useInstagramCache = (hid) => {
+export const useDmCache = (hid) => {
   const dispatch = useDispatch();
+  const { api, lists } = useDmChannel();
 
   return useMemo(() => {
     const patchConversations = (recipe) =>
       dispatch(
-        instagramApi.util.updateQueryData("getInstagramConversations", hid, recipe),
+        api.util.updateQueryData(lists.conversations, hid, recipe),
       );
 
     return {
@@ -27,12 +28,8 @@ export const useInstagramCache = (hid) => {
 
       patchMessages: (conversationId, recipe) =>
         dispatch(
-          instagramApi.util.updateQueryData(
-            "getInstagramMessages",
-            conversationId,
-            recipe,
-          ),
+          api.util.updateQueryData(lists.messages, conversationId, recipe),
         ),
     };
-  }, [dispatch, hid]);
+  }, [api, dispatch, hid, lists]);
 };
