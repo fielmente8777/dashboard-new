@@ -2,7 +2,7 @@ import { KeyRound, MailCheck } from "lucide-react";
 import { FaMeta } from "react-icons/fa6";
 import { IoLogoWhatsapp } from "react-icons/io";
 import { MdOutlineStorefront, MdOutlineTrackChanges } from "react-icons/md";
-import { SiGoogleads, SiGoogleanalytics } from "react-icons/si";
+import { SiGoogleads, SiGoogleanalytics, SiWoo } from "react-icons/si";
 import { PAGES } from "../../routes/paths";
 import GmailIcon from "./GmailIcon";
 
@@ -213,6 +213,27 @@ export const INTEGRATIONS = [
       "Click Connect and sign in with the Google account that owns your website's Analytics.",
       "Pick the Analytics 4 property of your website.",
       "Optionally choose the Search Console site below.",
+    ],
+  },
+  {
+    id: "woocommerce",
+    slug: "woocommerce",
+    name: "WooCommerce shop",
+    description: "See your online shop's sales next to your Google and Meta ad spend.",
+    icon: <SiWoo className="size-6 text-[#7F54B3]" />,
+    category: "Analytics",
+    openPage: PAGES.SHOP_SALES,
+    openLabel: "Open Shop sales",
+    features: [
+      "Sales, orders and best sellers for any dates",
+      "Which Google and Meta campaigns brought orders, and their return",
+      "New orders every 30 minutes",
+      "Buyers' names and contacts are never copied",
+    ],
+    steps: [
+      "Click Connect and type your website's address.",
+      "Your own website opens. Sign in as its administrator and click Approve: Eazotel may only read.",
+      "You come back here and your orders start arriving.",
     ],
   },
   {

@@ -15,6 +15,7 @@ export const MENU_ACCESS = {
   "Google Analytics": ["analyticsandreporting"],
   "Meta Insights": ["analyticsandreporting"],
   Reports: ["analyticsandreporting"],
+  "Shop Sales": ["analyticsandreporting"],
   "Google Ads Insights": ["googleadsinsights"],
   SEO: ["seoManager"],
   "Booking Engine": ["bookingEngine"],

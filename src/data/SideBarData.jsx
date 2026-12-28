@@ -40,6 +40,7 @@ import {
   Search,
   Settings,
   Share2,
+  ShoppingBag,
   ShieldCheck,
   Tags,
   Users,
@@ -63,6 +64,7 @@ const brand = (icon) => createElement(icon, { size: 14 });
 //   section - heading the entry is listed under (consecutive entries share it)
 //   access - on a sub-link: the same check as a top-level `key`, for pages
 //            that were top-level before being grouped
+//   connected - on a sub-link: shown only when the property has connected this app
 //   ownerOnly - shown only to Eazotel owner accounts (platform admin pages)
 // A group with no visible sub-link is hidden.
 export const SidebarData = [
@@ -190,6 +192,13 @@ export const SidebarData = [
         link: `meta-insights`,
         access: "Meta Insights",
         icon: brand(FaMeta),
+      },
+      {
+        name: "Shop sales",
+        link: `shop-sales`,
+        access: "Shop Sales",
+        connected: "woocommerce",
+        icon: sub(ShoppingBag),
       },
     ],
   },

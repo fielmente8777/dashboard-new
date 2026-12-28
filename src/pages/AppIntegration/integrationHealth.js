@@ -219,6 +219,29 @@ export const senderMailboxChecks = (mailbox, ses = null) => {
   return checks;
 };
 
+const nf = new Intl.NumberFormat("en-IN");
+const shopTime = (value) => new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+// the property's WooCommerce shop (gian shop-sales): is it read, and how far the import is
+export const wooCommerceChecks = (shop) => {
+  if (!shop) return [];
+  const key = shop.needsKey
+    ? { id: "key", label: "Shop key", status: "error", detail: shop.lastError || "The shop refuses the saved key. Add a new one." }
+    : shop.lastError
+      ? { id: "key", label: "Reading the shop", status: "warn", detail: `${shop.lastError}${shop.nextTryAt ? ` Next try ${shopTime(shop.nextTryAt)}.` : ""}` }
+      : { id: "key", label: "Shop key", status: "ok", detail: "The shop accepts the key." };
+  const { history } = shop;
+  const orders = history.done
+    ? { id: "orders", label: "Orders", status: "ok", detail: `${nf.format(shop.orders)} saved. New ones are read every 30 minutes${shop.lastSyncAt ? `, last ${shopTime(shop.lastSyncAt)}` : ""}.` }
+    : {
+        id: "orders",
+        label: "Orders",
+        status: "info",
+        detail: `Older orders are arriving${history.totalPages ? ` (page ${Math.min(history.page, history.totalPages)} of ${history.totalPages})` : ""}. ${nf.format(shop.orders)} saved so far.`,
+      };
+  return [key, orders];
+};
+
 // Where an app stands, from best to worst news:
 //   connected | warn | error   - connected (warn/error: a health check failed)
 //   available | locked | soon  - not connected

@@ -4,6 +4,7 @@ import { appForPath, hasApp } from "../../../config/entitlements";
 import { SidebarData } from "../../../data/SideBarData";
 import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
 import { accessScopeMap, canUse } from "../../../pages/UserMgmt/userAccess";
+import { useGetShopConnectionQuery } from "../../../redux/api/shopSalesApi";
 import { selectHid } from "../../../redux/slice/UserSlice";
 import { isHiddenForViewer } from "../../ViewOnly/viewOnlyPages";
 import { isViewerSession } from "../../../utils/session";
@@ -18,6 +19,9 @@ export const useSidebarItems = () => {
   const subscription = useSelector((state) => state.subscription?.subscription);
   const hid = useSelector(selectHid);
   const messengerOn = useMessengerEnabled();
+  // one small request per property; "Shop sales" stays hidden until it says a shop is connected
+  const shop = useGetShopConnectionQuery(hid, { skip: !hid }).currentData?.shop;
+  const hasShop = Boolean(shop);
 
   return useMemo(() => {
     const isAdmin = Boolean(authUser?.isAdmin);
@@ -35,6 +39,7 @@ export const useSidebarItems = () => {
     const canSeeSubLink = (subLink) => {
       // the Messenger inbox is switched on per hotel (gian)
       if (subLink.needsMessenger && !messengerOn) return false;
+      if (subLink.connected === "woocommerce" && !hasShop) return false;
       // pages grouped from the top level keep their top-level check
       if (subLink.access && !canSeeItem({ key: subLink.access })) return false;
       if (!subLink.key) return true;
@@ -58,5 +63,5 @@ export const useSidebarItems = () => {
           : item,
       )
       .filter((item) => !item.subLinks || item.subLinks.length > 0);
-  }, [authUser, subscription, hid, messengerOn]);
+  }, [authUser, subscription, hid, messengerOn, hasShop]);
 };

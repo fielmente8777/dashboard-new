@@ -109,6 +109,7 @@ export const dashboardRoutes = [
   { path: PAGES.INSIGHTS_LEADS, lazy: page(() => import("../pages/Feedback/Feedback")) },
   { path: PAGES.ANALYTICS_REPORTING, lazy: page(() => import("../pages/Analytics/AnalyticsReporting")) },
   { path: PAGES.META_INSIGHTS, lazy: page(() => import("../pages/Meta/MetaPageInsights")) },
+  { path: PAGES.SHOP_SALES, lazy: page(() => import("../pages/ShopSales/ShopSales")) },
   { path: PAGES.REPORTS, lazy: page(() => import("../pages/Reports/Reports")) },
   { path: PAGES.META_LEADS, lazy: leadsList(LEAD_SOURCES.meta) },
   { path: PAGES.GMB_OVERVIEW, lazy: page(() => import("../pages/Gmb/Overview")) },
