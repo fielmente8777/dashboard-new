@@ -27,7 +27,7 @@ const InstagramSteps = () => (
 const MessengerSteps = () => (
   <>
     <li>
-      Meta App Dashboard → Webhooks → <b>Page</b>: callback URL <CallbackUrl path="/webhook" />,
+      Meta App Dashboard → Webhooks → <b>Page</b>: callback URL <CallbackUrl path="/api/v1/webhook" />,
       subscribe to <b>messages</b>, <b>message_echoes</b>, <b>messaging_postbacks</b>,{" "}
       <b>message_reads</b>, <b>message_reactions</b>.
     </li>
