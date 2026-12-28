@@ -12,8 +12,9 @@ export const createDmApi = ({ name, path }) => {
   const CONVERSATION = `${name}Conversation`;
   const MESSAGE = `${name}Message`;
   const ACCOUNT = `${name}Account`;
+  const STARTER = `${name}StarterQuestions`;
 
-  return baseApi.enhanceEndpoints({ addTagTypes: [CONVERSATION, MESSAGE, ACCOUNT] }).injectEndpoints({
+  return baseApi.enhanceEndpoints({ addTagTypes: [CONVERSATION, MESSAGE, ACCOUNT, STARTER] }).injectEndpoints({
     endpoints: (build) => ({
       // -> { enabled, accounts }: the Instagram accounts / Facebook Pages connected
       // for this location (saved by the Facebook / Meta connect flow). `enabled` is
@@ -139,6 +140,31 @@ export const createDmApi = ({ name, path }) => {
           body: changes,
         }),
         transformResponse: (response) => response?.result?.conversation || null,
+        extraOptions: NODE,
+      }),
+
+      // { accountId, hid } -> the questions guests can tap before writing (up to 4), as Meta has them now
+      [`get${name}StarterQuestions`]: build.query({
+        query: ({ accountId, hid }) => ({
+          url: `${path}/accounts/${accountId}/starter-questions`,
+          params: { hid },
+        }),
+        transformResponse: (response) => response?.result?.questions || [],
+        providesTags: (result, error, { accountId }) => [{ type: STARTER, id: accountId }],
+        extraOptions: NODE,
+      }),
+
+      // { accountId, hid, questions } -> the saved questions; [] takes them away
+      [`save${name}StarterQuestions`]: build.mutation({
+        query: ({ accountId, hid, questions }) => ({
+          url: `${path}/accounts/${accountId}/starter-questions`,
+          method: "PUT",
+          params: { hid },
+          body: { questions },
+        }),
+        transformResponse: (response) => response?.result?.questions || [],
+        invalidatesTags: (result, error, { accountId }) =>
+          error ? [] : [{ type: STARTER, id: accountId }],
         extraOptions: NODE,
       }),
 

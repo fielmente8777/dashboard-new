@@ -1,4 +1,4 @@
-import { BookOpen, Clock3, ListOrdered, Route, ShieldCheck, Smartphone, Target, UserRound, Zap } from "lucide-react";
+import { BookOpen, Clock3, ListOrdered, MousePointerClick, Route, ShieldCheck, Smartphone, Target, UserRound, Zap } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import ActionsHome from "../actions/ActionsHome";
@@ -6,6 +6,7 @@ import IntentsTab from "../intents/IntentsTab";
 import WorkingHoursTab from "../actions/WorkingHoursTab";
 import PromptRulesTab from "../prompt/PromptRulesTab";
 import SkillsTab from "../skills/SkillsTab";
+import DmSection from "./sections/DmSection";
 import HandoffSection from "./sections/HandoffSection";
 import KnowledgeSection from "./sections/KnowledgeSection";
 import PersonaSection from "./sections/PersonaSection";
@@ -15,7 +16,8 @@ import WhatsAppSection from "./sections/WhatsAppSection";
 // right one. "Skills" replaced "Goals & instructions"; its channel
 // instructions moved to "Prompt & Rules", the welcome message to Personality
 // and the fallback reply to Handover & Safety.
-// WhatsApp agents get one more tab (test numbers, reply buttons).
+// WhatsApp agents get one more tab (test numbers, reply buttons), Instagram and
+// Messenger agents another one (tap buttons).
 const BASE_TABS = [
   { value: "personality", label: "Personality", icon: UserRound },
   { value: "skills", label: "Skills", icon: Target },
@@ -27,7 +29,9 @@ const BASE_TABS = [
   { value: "handover-safety", label: "Handover & Safety", icon: ShieldCheck },
 ];
 const WHATSAPP_TAB = { value: "whatsapp", label: "WhatsApp", icon: Smartphone };
-const tabsFor = (channel) => (channel === "whatsapp" ? [...BASE_TABS, WHATSAPP_TAB] : BASE_TABS);
+const DM_TAB = { value: "tap-buttons", label: "Tap buttons", icon: MousePointerClick };
+const CHANNEL_TAB = { whatsapp: WHATSAPP_TAB, instagram: DM_TAB, messenger: DM_TAB };
+const tabsFor = (channel) => (CHANNEL_TAB[channel] ? [...BASE_TABS, CHANNEL_TAB[channel]] : BASE_TABS);
 
 // old links -> new tabs
 const REDIRECTS = {
@@ -81,6 +85,7 @@ const AgentSetup = ({ agent, hid, channel }) => {
       case "prompt-rules": return <PromptRulesTab agent={agent} channel={channel} hid={hid} />;
       case "knowledge": return <KnowledgeSection {...props} channel={channel} hid={hid} />;
       case "whatsapp": return <WhatsAppSection {...props} />;
+      case "tap-buttons": return <DmSection {...props} channel={channel} />;
       case "actions": return <ActionsHome channel={channel} hid={hid} agentHours={agent.draft.workingHours} />;
       case "working-hours": return <WorkingHoursTab agent={agent} channel={channel} hid={hid} />;
       case "handover-safety": return <HandoffSection {...props} />;

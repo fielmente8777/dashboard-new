@@ -13,6 +13,7 @@ import { useGetAiAgentQuery } from "../../../../redux/api/aiAgentsApi";
 import { useGetQuickRepliesQuery } from "../../../../redux/api/whatsappApi";
 import { useIgSend } from "../hooks/useIgSend";
 import IgComposer from "./IgComposer";
+import AdCard from "../../../../components/chat/AdCard";
 import Button from "../../../../components/ui/Button";
 import { useConfirm } from "../../../../context/ConfirmContext";
 import { useApiAction } from "../../../../hooks/useApiAction";
@@ -264,6 +265,8 @@ const MessageList = ({
           </div>
         ) : (
           <>
+            {conversation.adAttribution && <AdCard ad={conversation.adAttribution} />}
+
             {messages.length === 0 && (
               <p className="py-10 text-center text-sm text-app-text-muted">
                 No messages yet.

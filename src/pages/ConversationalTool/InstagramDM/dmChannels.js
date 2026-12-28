@@ -77,6 +77,8 @@ export const INSTAGRAM = {
   useDeleteMessages: instagram.useDeleteInstagramMessagesMutation,
   useCreateLead: instagram.useCreateInstagramLeadMutation,
   useUpdateLead: instagram.useUpdateInstagramLeadMutation,
+  useStarterQuestions: instagram.useGetInstagramStarterQuestionsQuery,
+  useSaveStarterQuestions: instagram.useSaveInstagramStarterQuestionsMutation,
   useSubscribe: instagram.useSubscribeInstagramMutation,
   useLazyDebug: instagram.useLazyGetInstagramDebugQuery,
 };
@@ -146,6 +148,8 @@ export const MESSENGER = {
   useDeleteMessages: messenger.useDeleteMessengerMessagesMutation,
   useCreateLead: messenger.useCreateMessengerLeadMutation,
   useUpdateLead: messenger.useUpdateMessengerLeadMutation,
+  useStarterQuestions: messenger.useGetMessengerStarterQuestionsQuery,
+  useSaveStarterQuestions: messenger.useSaveMessengerStarterQuestionsMutation,
   useSubscribe: messenger.useSubscribeMessengerMutation,
   useLazyDebug: messenger.useLazyGetMessengerDebugQuery,
 };
