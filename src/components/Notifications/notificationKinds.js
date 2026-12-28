@@ -7,7 +7,7 @@ import {
   Phone,
   Users,
 } from "lucide-react";
-import { FaInstagram } from "react-icons/fa6";
+import { FaFacebookMessenger, FaInstagram } from "react-icons/fa6";
 import { IoLogoWhatsapp } from "react-icons/io";
 
 // How each kind of notification is drawn: the server's categories plus
@@ -28,6 +28,11 @@ export const NOTIFICATION_KINDS = {
     label: "Instagram",
     icon: FaInstagram,
     tile: "bg-pink-500/12 text-pink-600 dark:text-pink-400",
+  },
+  messenger: {
+    label: "Messenger",
+    icon: FaFacebookMessenger,
+    tile: "bg-blue-500/12 text-blue-600 dark:text-blue-400",
   },
   visitor: {
     label: "Website visitors",
@@ -65,7 +70,7 @@ export const getNotificationKind = (kind) =>
   NOTIFICATION_KINDS[kind] || NOTIFICATION_KINDS.general;
 
 // Filters on the Notifications page, in this order.
-export const NOTIFICATION_FILTERS = ["lead", "whatsapp", "instagram", "visitor", "call", "booking", "system"];
+export const NOTIFICATION_FILTERS = ["lead", "whatsapp", "instagram", "messenger", "visitor", "call", "booking", "system"];
 
 // What each server notification type is, for the settings toggles.
 export const NOTIFICATION_TYPE_LABELS = {
@@ -76,6 +81,9 @@ export const NOTIFICATION_TYPE_LABELS = {
   "instagram.conversation.new": { label: "New Instagram chats", hint: "A guest DMs your Instagram for the first time." },
   "instagram.message.new": { label: "Instagram messages", hint: "Every new DM in an existing Instagram chat." },
   "instagram.handoff": { label: "Instagram AI handovers", hint: "The Instagram AI agent hands a chat to your team." },
+  "messenger.conversation.new": { label: "New Messenger chats", hint: "A guest messages your Facebook Page for the first time." },
+  "messenger.message.new": { label: "Messenger messages", hint: "Every new message in an existing Messenger chat." },
+  "messenger.handoff": { label: "Messenger AI handovers", hint: "The Messenger AI agent hands a chat to your team." },
   "whatsapp.handoff": { label: "WhatsApp AI handovers", hint: "The WhatsApp AI agent hands a chat to your team." },
   "call.balance.low": { label: "Calling balance running low", hint: "About 2 days before the Exotel balance runs out (admins and people who make calls)." },
   "call.balance.empty": { label: "Calling balance used up", hint: "Calls stop until the Exotel account is recharged." },

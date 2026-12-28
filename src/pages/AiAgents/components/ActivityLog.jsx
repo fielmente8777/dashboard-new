@@ -10,8 +10,9 @@ import { Select } from "../../../components/ui/Field";
 import { ErrorState, Skeleton } from "../../../components/ui/States";
 import { useGetAiAgentActivityQuery, useGetAiAgentIntentsQuery } from "../../../redux/api/aiAgentsApi";
 import { intentLabel, percent, WORKFLOW_TONES } from "../intents/intentModel";
-import { PAGES, dashboardPath } from "../../../routes/paths";
+import { dashboardPath } from "../../../routes/paths";
 import { RUN_STATUS } from "../agentOptions";
+import { channelMeta } from "../channelMeta";
 
 const OUTCOMES = [
   { value: "all", label: "All outcomes" },
@@ -21,6 +22,7 @@ const whenFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "nu
 const formatCount = new Intl.NumberFormat().format;
 
 const ActivityLog = ({ channel, hid }) => {
+  const meta = channelMeta(channel);
   const [outcome, setOutcome] = useState("all");
   const [intent, setIntent] = useState("all");
   const activity = useGetAiAgentActivityQuery({ channel, hid, outcome, intent }, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
@@ -52,7 +54,7 @@ const ActivityLog = ({ channel, hid }) => {
     } },
     { key: "chargedCredits", header: "Credits", className: "tabular-nums", render: (run) => run.chargedCredits == null ? <span aria-label="Charge unavailable">—</span> : formatCredits(run.chargedCredits) },
     { key: "conversationId", header: "Conversation", className: "whitespace-nowrap", render: (run) => run.conversationId ? (
-      <Link to={dashboardPath(PAGES.CHAT_INSTAGRAM, { hid, query: { conversationId: run.conversationId } })} className="text-blue-600 hover:underline dark:text-blue-400">Open chat</Link>
+      <Link to={dashboardPath(meta.inboxPage, { hid, query: { conversationId: run.conversationId } })} className="text-blue-600 hover:underline dark:text-blue-400">Open chat</Link>
     ) : "—" },
   ];
 
@@ -76,7 +78,7 @@ const ActivityLog = ({ channel, hid }) => {
         </div>
       )}>
         <DataTable columns={columns} rows={runs} rowKey={(run) => run._id} loading={activity.isFetching && !activity.currentData}
-          emptyMessage={outcome === "all" && intent === "all" ? "No Instagram agent activity in the last 7 days." : "No runs match these filters in the last 7 days."} />
+          emptyMessage={outcome === "all" && intent === "all" ? `No ${meta.name} agent activity in the last 7 days.` : "No runs match these filters in the last 7 days."} />
         {summary?.missingCharges > 0 && <p className="mt-3 text-xs text-app-text-muted">Some runs have no recorded charge. The total includes runs with a known charge.</p>}
       </Card>
     </div>

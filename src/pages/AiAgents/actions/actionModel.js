@@ -37,6 +37,7 @@ export const RISK_LEVELS = [
 
 export const CHANNELS = [
   { value: "instagram", label: "Instagram" },
+  { value: "messenger", label: "Messenger" },
   { value: "whatsapp", label: "WhatsApp (later)" },
   { value: "web", label: "Website chat (later)" },
 ];

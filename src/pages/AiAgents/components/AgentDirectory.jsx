@@ -8,6 +8,7 @@ import { Field, Input } from "../../../components/ui/Field";
 import PageShell from "../../../components/ui/PageShell";
 import Segmented from "../../../components/ui/Segmented";
 import { Skeleton } from "../../../components/ui/States";
+import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
 import { useGetAiAgentQuery, useGetAiAgentTemplatesQuery } from "../../../redux/api/aiAgentsApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { TONE_OPTIONS } from "../agentOptions";
@@ -101,20 +102,25 @@ const CreateAgent = ({ agent, hid }) => {
 };
 
 // The AI Agents home: one card per channel; with `createAgent`, the create flow for that channel.
-const AgentDirectory = ({ hid, createAgent }) => (
-  <PageShell
-    title={createAgent ? `Set up your ${channelMeta(createAgent.channel).name} agent` : "AI Agents"}
-    description={createAgent ? "Your 24/7 sales and support assistant, ready in a few minutes." : "Your 24/7 sales and support team on every channel, for this location."}
-  >
-    <div className="grid gap-3 md:grid-cols-3">
-      {AGENT_CHANNELS.map((channel) => <ChannelCard key={channel} channel={channel} hid={hid} />)}
-      <Card title={<span className="inline-flex items-center gap-2"><Phone className="size-4 text-app-text-muted" aria-hidden="true" /> Voice AI</span>}>
-        <p className="mb-3 text-sm text-app-text-muted">Manage voice agent instructions for guest calls.</p>
-        <Link className={linkButton} to={dashboardPath(PAGES.AI_TRAINING, { hid })}>Open Voice AI settings <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
-      </Card>
-    </div>
-    {createAgent && <CreateAgent agent={createAgent} hid={hid} />}
-  </PageShell>
-);
+const AgentDirectory = ({ hid, createAgent }) => {
+  const messengerOn = useMessengerEnabled();
+  const channels = AGENT_CHANNELS.filter((channel) => channel !== "messenger" || messengerOn);
+
+  return (
+    <PageShell
+      title={createAgent ? `Set up your ${channelMeta(createAgent.channel).name} agent` : "AI Agents"}
+      description={createAgent ? "Your 24/7 sales and support assistant, ready in a few minutes." : "Your 24/7 sales and support team on every channel, for this location."}
+    >
+      <div className={`grid gap-3 ${messengerOn ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
+        {channels.map((channel) => <ChannelCard key={channel} channel={channel} hid={hid} />)}
+        <Card title={<span className="inline-flex items-center gap-2"><Phone className="size-4 text-app-text-muted" aria-hidden="true" /> Voice AI</span>}>
+          <p className="mb-3 text-sm text-app-text-muted">Manage voice agent instructions for guest calls.</p>
+          <Link className={linkButton} to={dashboardPath(PAGES.AI_TRAINING, { hid })}>Open Voice AI settings <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
+        </Card>
+      </div>
+      {createAgent && <CreateAgent agent={createAgent} hid={hid} />}
+    </PageShell>
+  );
+};
 
 export default AgentDirectory;

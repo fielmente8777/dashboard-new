@@ -8,6 +8,7 @@ import Button from "../../../components/ui/Button";
 import Drawer from "../../../components/ui/Drawer";
 import { useConfirm } from "../../../context/ConfirmContext";
 import { useGetInstagramAccountsQuery } from "../../../redux/api/instagramApi";
+import { useGetMessengerAccountsQuery } from "../../../redux/api/messengerApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { validateSchedule } from "../actions/scheduleCore";
 import { channelMeta } from "../channelMeta";
@@ -33,13 +34,21 @@ const SaveChip = ({ dirty, unpublished }) => (
   </span>
 );
 
+// "@hotel connected", "2 Pages connected": the accounts behind this channel
+const accountsLabel = (accounts = [], noun, nameOf) => {
+  if (accounts.length > 1) return `${accounts.length} ${noun}s connected`;
+  if (accounts.length === 1) return `${nameOf(accounts[0]) || `1 ${noun}`} connected`;
+  return "Connected";
+};
+
 const AgentWorkspace = ({ agent, hid }) => {
   const aiAccess = useAiAccess();
   const { confirm } = useConfirm();
   const [drawer, setDrawer] = useState(null); // "test" | "activity"
   const channel = agent.channel;
   const meta = channelMeta(channel);
-  const { currentData: accounts = [] } = useGetInstagramAccountsQuery(hid, { refetchOnMountOrArgChange: true, skip: channel !== "instagram" });
+  const instagram = useGetInstagramAccountsQuery(hid, { refetchOnMountOrArgChange: true, skip: channel !== "instagram" });
+  const messenger = useGetMessengerAccountsQuery(hid, { refetchOnMountOrArgChange: true, skip: channel !== "messenger" });
   const { config, status, connected, hasDraftChanges } = agent.snapshot;
   const life = LIFE_STATES[status.state];
   const live = status.state === "live";
@@ -49,7 +58,10 @@ const AgentWorkspace = ({ agent, hid }) => {
   const canPublish = connected && !busy && !agent.dirty && hoursValid;
   const unpublished = status.state === "draft" || hasDraftChanges;
   const publishLabel = status.state === "draft" ? "Publish Agent" : "Publish changes";
-  const connectionLabel = channel !== "instagram" ? "Connected" : accounts.length > 1 ? `${accounts.length} accounts connected` : accounts[0]?.igUsername ? `@${accounts[0].igUsername} connected` : accounts.length ? "1 account connected" : "Connected";
+  const connectionLabel = {
+    instagram: accountsLabel(instagram.currentData?.accounts, "account", (account) => account.igUsername && `@${account.igUsername}`),
+    messenger: accountsLabel(messenger.currentData?.accounts, "Page", (account) => account.pageName),
+  }[channel] ?? "Connected";
 
   const confirmAction = async (action, label, message, variant = "primary") => {
     if (await confirm(message, { title: label, confirmText: label, variant })) agent.write(action);

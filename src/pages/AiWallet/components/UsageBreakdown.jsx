@@ -1,5 +1,6 @@
 import { Activity, Bot, ChevronDown, FileText, Globe, Instagram, MessageCircle } from "lucide-react";
 import { useState } from "react";
+import { FaFacebookMessenger } from "react-icons/fa6";
 import { dayStartISO, formatCredits, formatTokens, usageGroupLabel } from "../../../components/AiCredits/aiCredits";
 import { chatUsageColumns, usageColumns } from "../../../components/AiCredits/columns";
 import Card from "../../../components/ui/Card";
@@ -27,6 +28,7 @@ const GROUP_ICONS = {
   whatsapp: MessageCircle,
   whatsapp_template_ai: FileText,
   instagram: Instagram,
+  messenger: FaFacebookMessenger,
   website_chatbot: Globe,
   chatbot: Bot,
 };

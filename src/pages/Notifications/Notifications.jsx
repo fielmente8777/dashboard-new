@@ -12,6 +12,7 @@ import Icon from "../../components/ui/Icon";
 import PageShell from "../../components/ui/PageShell";
 import Segmented from "../../components/ui/Segmented";
 import { ErrorState } from "../../components/ui/States";
+import { useMessengerEnabled } from "../../hooks/useMessengerEnabled";
 import { groupByDay } from "../../utils/relativeTime";
 
 const chipClassName = (active) =>
@@ -27,10 +28,11 @@ const Feed = () => {
   const feed = useNotificationFeed({ status, category });
   const groups = groupByDay(feed.items, (n) => n.at);
   const now = Date.now();
+  const messengerOn = useMessengerEnabled();
 
   const chips = [
     { value: "", label: "Everything", unread: feed.unreadTotal },
-    ...NOTIFICATION_FILTERS.map((value) => ({
+    ...NOTIFICATION_FILTERS.filter((value) => value !== "messenger" || messengerOn).map((value) => ({
       value,
       label: getNotificationKind(value).label,
       unread: feed.unreadByCategory[value] || 0,

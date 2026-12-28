@@ -21,7 +21,7 @@ const skillTags = (channel, hid) => [
   { type: "AiAgent", id: `${hid}:${channel}` },
 ];
 
-// AI agents per channel (gian: /api/v1/ai-agents/:channel): instagram, whatsapp.
+// AI agents per channel (gian: /api/v1/ai-agents/:channel): instagram, messenger, whatsapp.
 export const aiAgentsApi = api.injectEndpoints({
   endpoints: (build) => ({
     getAiAgent: build.query({
