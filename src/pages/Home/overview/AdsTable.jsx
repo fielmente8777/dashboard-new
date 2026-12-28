@@ -5,7 +5,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import DataTable from "../../../components/ui/DataTable";
 import { PAGES, dashboardPath } from "../../../routes/paths";
-import { count, money } from "../../ShopSales/shopFormat";
+import { count, day, money } from "../../ShopSales/shopFormat";
 import { times } from "../../ShopSales/shopMath";
 
 const right = "text-right tabular-nums";
@@ -44,6 +44,7 @@ const AdsTable = ({ rows, shopCurrency, importing, loading, metaLoading, metaFai
       : []),
     { key: "reported", header: "Platform reports", className: right, render: (r) => strong(r, known(r.reported, (v) => money(v, r.currency))) },
   ];
+  const knownFrom = rows.find((r) => r.key === "google")?.knownFrom;
   return (
     <Card title="Google and Meta ads" description="What you spent and what it brought">
       <DataTable
@@ -68,6 +69,7 @@ const AdsTable = ({ rows, shopCurrency, importing, loading, metaLoading, metaFai
       <p className="mt-3 text-xs text-app-text-muted">
         &quot;Platform reports&quot; is the sales value Google or Meta count themselves. It can include room bookings
         {shopCurrency ? ", which are not shop orders" : ""}.
+        {knownFrom && ` Google spend is known from ${day(knownFrom)}; its orders and sales count from that day too.`}
       </p>
     </Card>
   );

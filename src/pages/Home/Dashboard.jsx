@@ -222,7 +222,7 @@ function Dashboard() {
       {/* shop, ads, website and search for the dates picked */}
       {showsOverview(hid) && (
         <Suspense fallback={<Skeleton className="h-96" />}>
-          <PerformanceOverview key={hid} hid={hid} />
+          <PerformanceOverview key={hid} hid={hid} range={range} />
         </Suspense>
       )}
 

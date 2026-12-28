@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { setAnalyticsRange } from "../../../components/Analytics/analyticsRange";
-import DateRangePicker from "../../../components/ui/DateRangePicker";
 import Notice from "../../../components/ui/Notice";
 import StatCard from "../../../components/ui/StatCard";
 import { ErrorState, Skeleton } from "../../../components/ui/States";
 import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
-import { formatRange, presetRange } from "../../../utils/datePresets";
+import { formatRange } from "../../../utils/datePresets";
 import CampaignsCard from "../../ShopSales/components/CampaignsCard";
 import ProductsCard from "../../ShopSales/components/ProductsCard";
 import SalesChart from "../../ShopSales/components/SalesChart";
@@ -18,9 +16,6 @@ import AdsTable from "./AdsTable";
 import SearchCard from "./SearchCard";
 import { useOverview } from "./useOverview";
 import WebsiteCard from "./WebsiteCard";
-
-// the dates stay picked while the hotel looks at other pages
-let picked = null;
 
 const compared = (now, before) => {
   const change = growth(now, before);
@@ -88,33 +83,24 @@ const Tiles = ({ o }) => {
   );
 };
 
-// The hotel's whole picture for the dates picked: the shop's sales and where they came from,
-// Google and Meta ads, website visitors and Google searches. The tabs below the overview follow
-// the same dates. Which hotels see it: config/homeOverview.js.
-const PerformanceOverview = ({ hid }) => {
-  const [range, setRange] = useState(() => picked || presetRange("last30"));
+// The hotel's whole picture for the home page's dates: the shop's sales and where they came from,
+// Google and Meta ads, website visitors and Google searches.
+// Which hotels see it: config/homeOverview.js.
+const PerformanceOverview = ({ hid, range }) => {
   const o = useOverview({ hid, range });
   const { sales, shopMeta, importing } = o;
-
-  useEffect(() => {
-    picked = range;
-    setAnalyticsRange(range);
-  }, [range]);
 
   const rows = useMemo(() => (sales ? chartRows(sales.timeline, sales.google, shopMeta) : []), [sales, shopMeta]);
   const campaigns = useMemo(() => allCampaigns(sales?.google, shopMeta), [sales, shopMeta]);
 
   return (
     <section aria-label="Performance" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-app-text">Performance</h2>
-          <p className="text-xs text-app-text-muted">
-            Compared with {formatRange(o.before)}
-            {o.googleSyncing && " · getting the latest Google Ads numbers…"}
-          </p>
-        </div>
-        <DateRangePicker value={range} onChange={(next) => next && setRange(next)} className="w-full sm:w-64" />
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold text-app-text">Performance</h2>
+        <p className="text-xs text-app-text-muted">
+          {formatRange(range)}, compared with {formatRange(o.before)}
+          {o.googleSyncing && " · getting the latest Google Ads numbers…"}
+        </p>
       </div>
 
       {importing && (
