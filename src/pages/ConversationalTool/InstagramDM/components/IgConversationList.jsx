@@ -2,6 +2,7 @@ import {
   Check,
   CheckCheck,
   ListChecks,
+  MessageCircleQuestion,
   MessagesSquare,
   Search,
   Trash2,
@@ -129,7 +130,7 @@ const ConversationRow = ({
 };
 
 // The list of conversations: search, the tabs, and select-to-delete.
-//   onOpen(conversation)  onTabChange(tab)  onDebug()
+//   onOpen(conversation)  onTabChange(tab)  onStarterQuestions()  onDebug()
 //   onDelete(ids) -> true when deleted
 const IgConversationList = ({
   conversations,
@@ -138,6 +139,7 @@ const IgConversationList = ({
   multipleAccounts,
   onTabChange,
   onOpen,
+  onStarterQuestions,
   onDebug,
   onDelete,
 }) => {
@@ -201,6 +203,12 @@ const IgConversationList = ({
               label={selecting ? "Stop selecting" : "Select chats"}
               className={`size-9! ${selecting ? theme.pressed : ""}`}
               onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            />
+            <IconButton
+              icon={MessageCircleQuestion}
+              label="Starter questions"
+              className="size-9!"
+              onClick={onStarterQuestions}
             />
             <IconButton
               icon={Wrench}

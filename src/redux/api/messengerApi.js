@@ -17,6 +17,8 @@ export const {
   useDeleteMessengerMessagesMutation,
   useCreateMessengerLeadMutation,
   useUpdateMessengerLeadMutation,
+  useGetMessengerStarterQuestionsQuery,
+  useSaveMessengerStarterQuestionsMutation,
   useSubscribeMessengerMutation,
   useLazyGetMessengerDebugQuery,
 } = messengerApi;

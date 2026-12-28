@@ -16,6 +16,8 @@ export const {
   useDeleteInstagramMessagesMutation,
   useCreateInstagramLeadMutation,
   useUpdateInstagramLeadMutation,
+  useGetInstagramStarterQuestionsQuery,
+  useSaveInstagramStarterQuestionsMutation,
   useSubscribeInstagramMutation,
   useLazyGetInstagramDebugQuery,
 } = instagramApi;

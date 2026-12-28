@@ -159,6 +159,20 @@ const IgMessageBubble = ({
           </p>
         )}
 
+        {/* what the guest can tap instead of typing; the tapped one comes in as their message */}
+        {message.buttons?.length > 0 && !deleted && (
+          <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Tap buttons shown to the guest">
+            {message.buttons.map((title) => (
+              <li
+                key={title}
+                className={`rounded-full border border-app-border! bg-app-surface px-2.5 py-1 text-xs font-medium ${theme.link}`}
+              >
+                {title}
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-app-text-muted">
           {(message.reaction?.emoji || message.myReaction) && (
             <span
