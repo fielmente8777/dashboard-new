@@ -4,6 +4,7 @@ import {
   Clock,
   ExternalLink,
   Flag,
+  Megaphone,
   Plus,
   Timer,
   Trash2,
@@ -61,6 +62,8 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
   const [noteEditor, setNoteEditor] = useState(null);
   const notes = conversation.notes || [];
   const windowOpen = canReply(conversation);
+  const ad = conversation.adAttribution;
+  const adName = ad?.campaignName || ad?.adName || ad?.headline;
 
   // saves stage / notes / assignee on the lead and the conversation
   const saveLead = useCallback(
@@ -226,14 +229,20 @@ const IgProfilePanel = ({ conversation, hid, deleting, onBack, onDelete }) => {
               label: "Messaged",
               value: channel.accountName(conversation.igUsername) || "—",
             },
+            ...(adName ? [{ icon: Megaphone, label: "Came from ad", value: adName }] : []),
             { icon: UserRound, label: "Assigned to", value: conversation.assignee || "No one" },
           ].map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-3">
-              <dt className="flex items-center gap-2 text-app-text-muted">
+              <dt className="flex shrink-0 items-center gap-2 text-app-text-muted">
                 <Icon icon={row.icon} size="sm" tone="faint" />
                 {row.label}
               </dt>
-              <dd className="truncate text-right font-medium text-app-text">{row.value}</dd>
+              <dd
+                title={typeof row.value === "string" ? row.value : undefined}
+                className="min-w-0 truncate text-right font-medium text-app-text"
+              >
+                {row.value}
+              </dd>
             </div>
           ))}
 

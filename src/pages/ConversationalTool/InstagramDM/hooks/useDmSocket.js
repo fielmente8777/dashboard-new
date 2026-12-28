@@ -63,6 +63,7 @@ export const useDmSocket = ({ hid, ndid, openConversation }) => {
               conversation.name = fresh.name || conversation.name;
               conversation.username = fresh.username || conversation.username;
               conversation.profile_pic = fresh.profile_pic || conversation.profile_pic;
+              conversation.adAttribution = fresh.adAttribution || conversation.adAttribution;
             }
             conversation.updatedAt = new Date().toISOString();
             if (incoming && !isOpen) {

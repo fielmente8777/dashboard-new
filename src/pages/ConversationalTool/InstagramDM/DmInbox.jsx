@@ -15,6 +15,7 @@ import { ChannelBar } from "../Inbox/ChannelTabs";
 import IgConversationList from "./components/IgConversationList";
 import IgProfilePanel from "./components/IgProfilePanel";
 import SetupSteps from "./components/SetupSteps";
+import StarterQuestionsDialog from "./components/StarterQuestionsDialog";
 import { DmChannelContext, useDmChannel } from "./dmChannelContext";
 import { useDmCache } from "./hooks/useDmCache";
 import { useDmSocket } from "./hooks/useDmSocket";
@@ -116,6 +117,7 @@ const LiveChat = () => {
   // narrow screens show one pane; from `lg` list + chat, from `xl` the details too
   const [pane, setPane] = useState("list"); // "list" | "chat" | "profile"
   const [debugOpen, setDebugOpen] = useState(false);
+  const [startersOpen, setStartersOpen] = useState(false);
 
   const accountsQuery = channel.useAccounts(hid, { skip: !hid });
   const accounts = accountsQuery.data?.accounts || NO_ACCOUNTS;
@@ -278,6 +280,7 @@ const LiveChat = () => {
           multipleAccounts={accounts.length > 1}
           onTabChange={setTab}
           onOpen={handleOpen}
+          onStarterQuestions={() => setStartersOpen(true)}
           onDebug={() => setDebugOpen(true)}
           onDelete={handleDeleteMany}
         />
@@ -329,6 +332,13 @@ const LiveChat = () => {
         </div>
       )}
 
+      {startersOpen && (
+        <StarterQuestionsDialog
+          accounts={accounts}
+          hid={hid}
+          onClose={() => setStartersOpen(false)}
+        />
+      )}
       <DebugDialog open={debugOpen} hid={hid} onClose={() => setDebugOpen(false)} />
     </div>
   );
