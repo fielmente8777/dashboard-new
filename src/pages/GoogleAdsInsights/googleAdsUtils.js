@@ -3,8 +3,8 @@ import {
   parseISODate,
   presetRange,
   toISODate,
-} from "../../utils/datePresets";
-import { formatMoney } from "../../utils/currency/CurrencyConverter.js";
+} from "../../utils/datePresets.js";
+import { currency as converter } from "../../utils/currency/CurrencyConverter.js";
 
 export const ALL = "all";
 
@@ -16,9 +16,28 @@ const compact = new Intl.NumberFormat("en-IN", {
 
 export const formatNumber = (n) => nf.format(Math.round(n || 0));
 export const formatCompact = (n) => compact.format(n || 0);
-// rupees, or the currency picked in the top bar
-export const formatCurrency = (n) => formatMoney(Number(n) || 0, { digits: 2 });
-export const formatCurrencyCompact = (n) => formatMoney(Number(n) || 0, { compact: true });
+
+// Google sends every amount in the ad account's own currency (a Spanish hotel's in euros).
+// The page sets it when an account is picked; older accounts without one are in rupees.
+let accountCurrency = "INR";
+export const setAccountCurrency = (code) => {
+  accountCurrency = String(code || "INR").toUpperCase();
+};
+
+// The account's own currency, unless the hotel has another one: picked in the top bar, or
+// saved in its profile.
+const shownIn = () => (converter.chosen || converter.code !== "INR" ? converter.code : accountCurrency);
+
+export const formatCurrency = (n) =>
+  converter.format(Number(n) || 0, { from: accountCurrency, to: shownIn(), digits: 2 });
+export const formatCurrencyCompact = (n) =>
+  converter.format(Number(n) || 0, { from: accountCurrency, to: shownIn(), compact: true });
+
+// Budgets are typed in the account's currency, so the amounts around those boxes are never
+// converted: "Now 60 €" must not read "Now ₹5,900" next to a box that takes euros.
+export const formatBudget = (n) =>
+  converter.format(Number(n) || 0, { from: accountCurrency, to: accountCurrency, digits: 2 });
+export const budgetLabel = () => `Daily budget (${accountCurrency})`;
 export const formatPercent = (n) => `${((n || 0) * 100).toFixed(2)}%`;
 export const formatRoas = (n) => `${(n || 0).toFixed(2)}×`;
 

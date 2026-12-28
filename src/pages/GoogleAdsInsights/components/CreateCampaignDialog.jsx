@@ -12,7 +12,7 @@ import {
   useCreateAdsCampaignMutation,
   useLazySearchAdsLocationsQuery,
 } from "../../../redux/api/googleAdsApi";
-import { formatCurrency } from "../googleAdsUtils";
+import { budgetLabel, formatBudget } from "../googleAdsUtils";
 
 const STEPS = ["Basics", "Where", "Keywords", "Ad", "Review"];
 const LANGUAGES = [
@@ -298,12 +298,12 @@ const CreateCampaignDialog = ({ open, accountId, website, ideas = {}, onClose })
               <Input value={form.name} maxLength={120} placeholder="e.g. Rooms - Search - Dehradun" onChange={(e) => set({ name: e.target.value })} />
             </Field>
             <Field
-              label="Daily budget"
+              label={budgetLabel()}
               hint={
                 Number(form.dailyBudget) > 0
-                  ? `About ${formatCurrency(Number(form.dailyBudget) * 30.4)} a month`
+                  ? `About ${formatBudget(Number(form.dailyBudget) * 30.4)} a month`
                   : ideas.dailySpend > 0
-                    ? `Your account spends about ${formatCurrency(ideas.dailySpend)} a day now`
+                    ? `Your account spends about ${formatBudget(ideas.dailySpend)} a day now`
                     : "The average to spend each day"
               }
             >
@@ -316,7 +316,7 @@ const CreateCampaignDialog = ({ open, accountId, website, ideas = {}, onClose })
                     onClick={() => set({ dailyBudget: String(amount) })}
                     className={`rounded-full border px-2.5 py-1 text-xs ${Number(form.dailyBudget) === amount ? "border-blue-500! text-blue-600" : "border-app-border! text-app-text-muted hover:text-app-text"}`}
                   >
-                    {formatCurrency(amount)}
+                    {formatBudget(amount)}
                   </button>
                 ))}
               </div>
@@ -433,7 +433,7 @@ const CreateCampaignDialog = ({ open, accountId, website, ideas = {}, onClose })
           <div className="space-y-4">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="text-xs text-app-text-muted">Campaign</dt><dd className="font-medium">{form.name}</dd></div>
-              <div><dt className="text-xs text-app-text-muted">Daily budget</dt><dd className="font-medium">{formatCurrency(Number(form.dailyBudget))} (about {formatCurrency(Number(form.dailyBudget) * 30.4)} a month) · {BIDDING.find((b) => b.value === form.bidding)?.label}</dd></div>
+              <div><dt className="text-xs text-app-text-muted">Daily budget</dt><dd className="font-medium">{formatBudget(Number(form.dailyBudget))} (about {formatBudget(Number(form.dailyBudget) * 30.4)} a month) · {BIDDING.find((b) => b.value === form.bidding)?.label}</dd></div>
               <div><dt className="text-xs text-app-text-muted">Places</dt><dd className="font-medium">{form.locations.map((l) => l.name.split(",")[0]).join(", ")}</dd></div>
               <div><dt className="text-xs text-app-text-muted">Keywords</dt><dd className="font-medium">{keywords.length} ({form.match.toLowerCase()} match)</dd></div>
             </dl>

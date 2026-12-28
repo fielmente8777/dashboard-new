@@ -2,7 +2,7 @@ import { useState } from "react";
 import Button from "../../../components/ui/Button";
 import Dialog from "../../../components/ui/Dialog";
 import { Field, Input } from "../../../components/ui/Field";
-import { formatCurrency } from "../googleAdsUtils";
+import { budgetLabel, formatBudget } from "../googleAdsUtils";
 
 // Changes a campaign's daily budget. Google uses the new amount at once;
 // a day's spend can go up to twice the daily budget, averaging out over the month.
@@ -32,15 +32,15 @@ const BudgetDialog = ({ campaign, saving, onSave, onClose }) => {
     >
       <div className="space-y-3">
         <Field
-          label="Daily budget"
-          hint={campaign?.budget ? `Now ${formatCurrency(campaign.budget)} a day` : "The average the campaign may spend each day"}
+          label={budgetLabel()}
+          hint={campaign?.budget ? `Now ${formatBudget(campaign.budget)} a day` : "The average the campaign may spend each day"}
           error={value && !valid ? "Enter an amount above 0" : ""}
         >
           <Input type="number" min="1" step="1" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
         </Field>
         {valid && (
           <p className="text-xs text-app-text-muted">
-            About {formatCurrency(amount * 30.4)} a month. Google may spend up to twice this on a busy day, but not more than this
+            About {formatBudget(amount * 30.4)} a month. Google may spend up to twice this on a busy day, but not more than this
             × 30.4 in a month.
           </p>
         )}

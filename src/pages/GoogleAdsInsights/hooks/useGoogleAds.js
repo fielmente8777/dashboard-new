@@ -16,6 +16,7 @@ import {
   previousRange,
   resolveBreakdown,
   resolveTarget,
+  setAccountCurrency,
 } from "../googleAdsUtils";
 
 const NO_METRICS = {
@@ -116,6 +117,11 @@ export const useGoogleAds = () => {
       }));
     }
   }, [accounts.data, account]);
+
+  // before anything on the page is drawn: the formatters read it
+  setAccountCurrency(
+    accounts.data?.find((a) => (a.clientCustomerId || a.googleAccountId) === account)?.currency,
+  );
 
   const target = useMemo(() => resolveTarget(selection), [selection]);
   const skipMetrics = { skip: !account || !target.entityId };

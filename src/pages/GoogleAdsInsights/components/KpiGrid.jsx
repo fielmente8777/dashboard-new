@@ -39,7 +39,7 @@ const EFFICIENCY = [
   { key: "averageCpm", label: "Avg. CPM", hint: "Cost per 1,000 impressions", format: formatCurrency, lowerIsBetter: true },
   { key: "conversionRate", label: "Conv. rate", hint: "Conversions ÷ clicks", format: formatPercent, points: true },
   { key: "conversionsValue", label: "Conv. value", hint: "The value of the conversions (booking amounts) set in Google Ads", format: formatCurrency },
-  { key: "roas", label: "ROAS", hint: "Return on ad spend: conversion value ÷ spend. 5.00× = ₹5 back for every ₹1 spent", format: formatRoas, needsValue: true },
+  { key: "roas", label: "ROAS", hint: "Return on ad spend: conversion value ÷ spend. 5.00× = 5 back for every 1 spent", format: formatRoas, needsValue: true },
   { key: "roi", label: "ROI", hint: "Return on investment: (conversion value − spend) ÷ spend. 400% = earned 4 times the spend on top of it", format: formatRoi, needsValue: true, points: true },
 ];
 

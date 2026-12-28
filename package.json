@@ -22,7 +22,7 @@
     "test:team-members": "node --test \"src/utils/teamMembers.test.js\" \"src/pages/UserMgmt/seatRules.test.js\"",
     "test:front-desk": "node --test \"src/pages/FrontDesk/tapeChartModel.test.js\"",
     "test:starter-questions": "node --test \"src/pages/ConversationalTool/InstagramDM/*.test.js\"",
-    "test:currency": "node --test \"src/utils/currency/*.test.js\"",
+    "test:currency": "node --test \"src/utils/currency/*.test.js\" \"src/pages/GoogleAdsInsights/*.test.js\"",
     "test:email-resend": "node --test \"src/components/Email/resendCampaign.test.js\"",
     "test:eazbot": "node --test \"src/pages/Eazobot/*.test.js\"",
     "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch(e){}\""
