@@ -1,9 +1,10 @@
-import { FaInstagram, FaWhatsapp } from "react-icons/fa6";
+import { FaFacebookMessenger, FaInstagram, FaWhatsapp } from "react-icons/fa6";
 import { PAGES } from "../../routes/paths";
 
 // What differs per channel in the AI Agent Builder (values match gian:
 // modules/ai-agents/types.ts AGENT_CHANNELS and channels/channelInfo.ts).
-export const AGENT_CHANNELS = ["whatsapp", "instagram"];
+// Messenger is offered only where the hotel has its inbox (hooks/useMessengerEnabled.js).
+export const AGENT_CHANNELS = ["whatsapp", "instagram", "messenger"];
 
 export const CHANNEL_META = {
   whatsapp: {
@@ -31,6 +32,19 @@ export const CHANNEL_META = {
     connectQuery: undefined,
     blurb: "Answer guest DMs using your hotel knowledge, AI training and quick replies.",
     replyHint: "1–2 sentences. Best for Instagram DMs.",
+  },
+  messenger: {
+    value: "messenger",
+    name: "Messenger",
+    surface: "Messenger chats",
+    icon: FaFacebookMessenger,
+    iconClass: "text-blue-600 dark:text-blue-400",
+    cardClass: "border-blue-500/35!",
+    inboxPage: PAGES.CHAT_MESSENGER,
+    connectPage: PAGES.CHAT_MESSENGER,
+    connectQuery: undefined,
+    blurb: "Answer guests who message your Facebook Page, using your hotel knowledge and AI training.",
+    replyHint: "1–2 sentences. Best for Messenger chats.",
   },
 };
 

@@ -164,6 +164,7 @@ const SOURCE_STYLES = {
   visitors: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
   insta_ad_dm: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400",
   instagram: "bg-pink-500/10 text-pink-600 dark:text-pink-400",
+  messenger: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
   exotel: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
 };
 
