@@ -1,4 +1,4 @@
-import { isViewerSession } from "../utils/session";
+import { getAccountToken, isViewerSession } from "../utils/session";
 
 // A view-only login gets no live updates or notifications: no socket is opened.
 class WebSocketClient {
@@ -17,6 +17,10 @@ class WebSocketClient {
     this.socket = new WebSocket(this.url);
 
     this.socket.onopen = () => {
+      // gian sends live chats, leads and calls only to connections signed in for
+      // their account. Sent on every connect, with the token as it is then.
+      const token = getAccountToken();
+      if (token) this.send({ event: "LIVE_SUBSCRIBE", data: { token } });
       onOpen?.();
     };
 

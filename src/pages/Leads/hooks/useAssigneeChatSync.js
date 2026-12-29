@@ -9,22 +9,26 @@ import { getLeadPhone } from "../leadUtils";
 // A lead that came from WhatsApp carries its `conversationId`, and the
 // server already updates its chat; this is for the others (webform, Meta...)
 // whose guest also has a chat. Returns sync(lead, fields), which never
-// fails loudly: the lead itself is already saved.
+// fails loudly: the lead itself is already saved. Pass the guest's chat as
+// `known` when it is already loaded (the lead page), so it isn't looked up.
 export const useAssigneeChatSync = (hid) => {
   const [findConversations] = useLazyGetConversationsQuery();
   const [updateLead] = useUpdateLeadMutation();
 
   return useCallback(
-    async (lead, fields) => {
+    async (lead, fields, known) => {
       const phone = getLeadPhone(lead);
       if (lead.conversationId || !phone) return;
 
       const leadHid = lead.hId || hid;
       // the cached list is fine: only the conversation's id is needed
-      const conversations = await findConversations(leadHid, true)
-        .unwrap()
-        .catch(() => []);
-      const match = conversations.find((item) => samePhone(item.phone, phone));
+      const match =
+        known ||
+        (
+          await findConversations(leadHid, true)
+            .unwrap()
+            .catch(() => [])
+        ).find((item) => samePhone(item.phone, phone));
       if (!match) return;
 
       // addressed by conversationId, the server updates the chat's assignee

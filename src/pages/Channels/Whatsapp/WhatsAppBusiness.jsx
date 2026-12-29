@@ -33,6 +33,7 @@ import AccountCard from "./components/AccountCard";
 import CoexistenceImportCard from "./components/CoexistenceImportCard";
 import AIConfigurationCard from "./components/AIConfigurationCard";
 import AutoMessageCard from "./components/AutoMessageCard";
+import { THANK_YOU_TEMPLATE } from "./components/templateLibraryData";
 import ConnectWhatsApp from "./components/ConnectWhatsApp";
 import CreateTemplate from "./components/CreateTemplate";
 import Flows from "./components/Flows";
@@ -388,8 +389,15 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
               phoneNumberId={phoneNumber?.id}
               autoMessage={account.data.autoMessage}
               templates={templates}
+              templatesLoaded={templatesLoaded}
               flows={flows || []}
               notification={account.data.notification}
+              onCreateThankYou={() =>
+                editTemplate(
+                  { ...THANK_YOU_TEMPLATE, bodyVariables: ["Rohit", hotelProfile?.hotelName || "Your hotel"] },
+                  "create",
+                )
+              }
             />
             <AIConfigurationCard phoneNumber={phoneNumber} ai={account.data.ai} />
           </div>

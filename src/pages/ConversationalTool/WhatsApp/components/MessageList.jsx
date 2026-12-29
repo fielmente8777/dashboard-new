@@ -53,6 +53,9 @@ const MessageList = ({
   selectedKeys,
   onToggleSelect,
   onResend,
+  onSaveNote,
+  savedNoteIds,
+  autoMessageId,
 }) => {
   const scrollRef = useRef(null);
   const atBottomRef = useRef(true);
@@ -156,6 +159,9 @@ const MessageList = ({
                       selected={selectedKeys.includes(key)}
                       onToggleSelect={onToggleSelect}
                       onResend={onResend}
+                      onSaveNote={onSaveNote}
+                      automatic={Boolean(autoMessageId) && message.messageId === autoMessageId}
+                      noteSaved={Boolean(savedNoteIds?.includes(message.messageId))}
                       onImageClick={setImageUrl}
                     />
                   );

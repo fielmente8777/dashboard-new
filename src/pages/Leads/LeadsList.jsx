@@ -56,6 +56,7 @@ import { useAssigneeChatSync } from "./hooks/useAssigneeChatSync";
 import { useLeadFilters } from "./hooks/useLeadFilters";
 import { useLeadWhatsApp } from "./hooks/useLeadWhatsApp";
 import { useNewLeadRefresh } from "./hooks/useNewLeadRefresh";
+import { LEAD_CHAT_FILTERS } from "./leadChat";
 import { MAX_SELECTED_LEADS, NOTES_FILTERS } from "./leadSources";
 import { exportLeadsToCsv, toApiDate } from "./leadUtils";
 
@@ -100,6 +101,7 @@ const LeadsList = ({ source }) => {
     notes: filters.notes,
     assignee: filters.assignee,
     convertedBy: filters.convertedBy,
+    chat: filters.chat,
     createdFrom: source.createdFrom,
     from: toApiDate(filters.from),
     to: toApiDate(filters.to),
@@ -111,10 +113,11 @@ const LeadsList = ({ source }) => {
   const users = useGetTeamUsersQuery();
   // the Calls column only means something with Exotel connected
   const callConnection = useGetCallConnectionQuery();
-  const columnKeys =
-    callConnection.data === true
-      ? source.columns
-      : source.columns.filter((key) => key !== "calls");
+  const columnKeys = source.columns.filter(
+    (key) =>
+      (key !== "calls" || callConnection.data === true) &&
+      (key !== "chat" || !source.noWhatsAppChat),
+  );
   const [backfillExotelLeads] = useBackfillExotelLeadsMutation();
   const [updateLead] = useUpdateLeadMutation();
   const [deleteLeads, { isLoading: isDeleting }] = useDeleteLeadsMutation();
@@ -166,6 +169,7 @@ const LeadsList = ({ source }) => {
     filters.search ||
       filters.assignee.length ||
       filters.convertedBy ||
+      filters.chat ||
       filters.stage ||
       filters.source.length ||
       filters.notes ||
@@ -336,6 +340,7 @@ const LeadsList = ({ source }) => {
       notes: "",
       assignee: [],
       convertedBy: "",
+      chat: "",
       from: "",
       to: "",
     });
@@ -353,6 +358,7 @@ const LeadsList = ({ source }) => {
       source: filters.source.join(","),
       by: filters.assignee.join(","),
       convertedBy: filters.convertedBy,
+      chat: filters.chat,
       startDate: hasDateRange ? query.from : "",
       endDate: hasDateRange ? query.to : "",
     };
@@ -471,6 +477,18 @@ const LeadsList = ({ source }) => {
             onChange={(convertedBy) => setFilters({ convertedBy })}
           />
         </div>
+        {!source.noWhatsAppChat && (
+          <div className="w-full sm:w-52">
+            <CustomDropdown
+              // back to "any" when the filters are cleared
+              key={filters.chat || "any"}
+              label={filters.chat}
+              options={LEAD_CHAT_FILTERS}
+              placeholder="WhatsApp chat: any"
+              onChange={(chat) => setFilters({ chat })}
+            />
+          </div>
+        )}
         {source.campaignFilter && campaigns.length > 0 && (
           <div className="w-full sm:w-56">
             <CustomDropdown

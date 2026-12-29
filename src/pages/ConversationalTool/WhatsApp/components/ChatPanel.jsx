@@ -54,6 +54,13 @@ const HandlingBar = ({ children, action }) => (
 //   canCall     - the calling provider is connected
 //   knownLeadId - the lead the chat was opened from, if any
 //   onBack()  onShowProfile()  onSend()
+// On a lead's page (`embedded`) the page itself shows who the guest is and who is
+// working them, so the header and the Attempted by question are left out, and a
+// guest's message can be kept as a note:
+//   onSaveNote(message)   savedNoteIds - the messages already kept
+//   autoMessageId         the message this lead got by itself
+//   onTakeOver(me)        the signed-in person took the chat over, and is now its
+//                         Attempted by
 const ChatPanel = ({
   conversation,
   hid,
@@ -63,6 +70,11 @@ const ChatPanel = ({
   onBack,
   onShowProfile,
   onSend,
+  embedded = false,
+  onSaveNote,
+  savedNoteIds,
+  autoMessageId,
+  onTakeOver,
 }) => {
   const { confirm } = useConfirm();
   const run = useApiAction();
@@ -225,6 +237,10 @@ const ChatPanel = ({
   const takeOver = async () => {
     if (aiReplying && !(await changeHandling(false, { quiet: flowReplying }))) return;
     if (flowReplying) await stopFlow();
+    // on a lead's page there is no "Set me" question: taking over answers it
+    if (embedded && me && !isAssignedTo(me, getConversationAssignee(conversation), conversation.assigneeEmail)) {
+      if (await handleAssign(me)) onTakeOver?.(me);
+    }
   };
 
   // Assigns the chat; gian gives every lead of the guest's number (WhatsApp,
@@ -291,6 +307,7 @@ const ChatPanel = ({
       return (
         <HandlingBar>
           {attemptedBy ? `${attemptedBy} is replying` : "A teammate is replying"} to this conversation.
+          {embedded && attemptedBy && " To reply yourself, set Attempted by to you."}
         </HandlingBar>
       );
     }
@@ -335,6 +352,7 @@ const ChatPanel = ({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-app-surface">
+      {(!embedded || selectedKeys.length > 0) && (
       <ChatHeader
         conversation={conversation}
         users={users.data || []}
@@ -348,8 +366,11 @@ const ChatPanel = ({
         onDeleteSelected={handleDeleteSelected}
         onClearSelection={() => setSelectedKeys([])}
       />
+      )}
 
-      <AssignPrompt key={conversation._id} conversation={conversation} me={me} onAssign={handleAssign} />
+      {!embedded && (
+        <AssignPrompt key={conversation._id} conversation={conversation} me={me} onAssign={handleAssign} />
+      )}
 
       {messages.isError ? (
         <div className="min-h-0 flex-1 p-4">
@@ -369,6 +390,9 @@ const ChatPanel = ({
             selectedKeys={selectedKeys}
             onToggleSelect={handleToggleSelect}
             onResend={handleResend}
+            onSaveNote={onSaveNote}
+            savedNoteIds={savedNoteIds}
+            autoMessageId={autoMessageId}
           />
         </TemplateLookupContext.Provider>
       )}

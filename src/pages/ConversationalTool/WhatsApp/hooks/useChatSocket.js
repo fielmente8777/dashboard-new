@@ -19,22 +19,27 @@ const sameMessage = (a, b) =>
 // change (reopening would drop whatever arrives in between).
 // `onUnknownChat()` reloads the conversation list; called (at most every 10 s)
 // when a message arrives for a chat that isn't in it.
-export const useChatSocket = ({ hid, ndid, openConversation, onUnknownChat }) => {
+// The lead page shows one chat only: `quiet` leaves out the sound (the
+// notifications play theirs), and `onEvent(event, data)` gets every event of
+// this account first.
+export const useChatSocket = ({ hid, ndid, openConversation, onUnknownChat, quiet = false, onEvent }) => {
   const cache = useChatCache(hid);
   const playSound = useNotificationSound("/notification-sound/Sound1.mp3");
   const [markRead] = useMarkConversationReadMutation();
 
   const latest = useRef();
-  latest.current = { ndid, openConversation, cache, playSound, markRead, onUnknownChat };
+  latest.current = { ndid, openConversation, cache, playSound, markRead, onUnknownChat, quiet, onEvent };
   const lastReload = useRef(0);
 
   useEffect(() => {
     const client = new WebSocketClient(WS_BASE_URL);
 
     client.connect(({ event, data }) => {
-      const { ndid, openConversation, cache, playSound, markRead, onUnknownChat } =
+      const { ndid, openConversation, cache, markRead, onUnknownChat, quiet, onEvent } =
         latest.current;
       if (!data) return;
+      const playSound = () => !quiet && latest.current.playSound();
+      if (data.ndid === ndid) onEvent?.(event, data);
 
       // a burst of messages for unknown chats reloads the list once
       const reloadList = () => {
