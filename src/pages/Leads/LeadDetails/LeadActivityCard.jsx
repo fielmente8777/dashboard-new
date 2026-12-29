@@ -58,8 +58,12 @@ const LeadActivityCard = ({ lead, setLead, hid, ndid, leadChat, tab, onTabChange
         {chat && (
           <>
             <ChatSteps chat={chat} />
-            {["waiting", "connected"].includes(chat.state) && (
-              <p className="text-xs text-app-text-muted">{leadChatLine(chat)}</p>
+            {chat.started && chat.state !== "none" && (
+              <p
+                className={`text-xs ${chat.state === "failed" ? "text-red-700 dark:text-red-300" : "text-app-text-muted"}`}
+              >
+                {leadChatLine(chat)}
+              </p>
             )}
           </>
         )}

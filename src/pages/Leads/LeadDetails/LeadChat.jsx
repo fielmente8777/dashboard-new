@@ -17,6 +17,7 @@ import {
   useMarkConversationReadMutation,
   useSendMessageMutation,
 } from "../../../redux/api/whatsappApi";
+import { selectCurrentLocation } from "../../../redux/slice/UserSlice";
 import { settingsPath } from "../../../routes/paths";
 import { isViewerSession } from "../../../utils/session";
 import ChatPanel from "../../ConversationalTool/WhatsApp/components/ChatPanel";
@@ -31,7 +32,8 @@ const NO_NOTES = [];
 const StartChat = ({ lead, hid, chat, onSent }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const hotelName = useSelector((state) => state.userProfile.user?.Profile?.hotelName) || "";
+  const accountName = useSelector((state) => state.userProfile.user?.Profile?.hotelName) || "";
+  const hotelName = useSelector(selectCurrentLocation)?.local || accountName;
   const [sendMessage, { isLoading }] = useSendMessageMutation();
   const notConnected = chat.reason === "not_connected";
   const phone = toWhatsAppNumber(getLeadPhone(lead));
@@ -104,6 +106,15 @@ const StartChat = ({ lead, hid, chat, onSent }) => {
               onSelect={pick}
               onValuesChange={setValues}
             />
+          )}
+          {!templatesQuery.isLoading && templates.length === 0 && (
+            <Button
+              variant="secondary"
+              icon={Settings}
+              onClick={() => navigate(settingsPath("whatsapp", "auto-message", { hid }))}
+            >
+              Set up the thank-you
+            </Button>
           )}
           {templates.length > 0 && (
             <Button icon={Send} loading={isLoading} disabled={!template || !isTemplateFilled(values)} onClick={send}>

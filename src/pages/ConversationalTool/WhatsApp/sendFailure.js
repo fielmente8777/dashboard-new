@@ -15,7 +15,7 @@ const REASONS = {
     canRetry: false,
   },
   131042: {
-    text: "WhatsApp billing issue on this account. Contact your admin.",
+    text: "this number has no valid payment method. Add one in Meta's WhatsApp Manager, then resend.",
     canRetry: false,
   },
   131047: {

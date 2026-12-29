@@ -24,6 +24,8 @@ describe("a lead's WhatsApp chat in words", () => {
     assert.match(leadChatLine({ state: "failed", reason: "no_credits" }), /credits/);
     assert.match(leadChatLine({ state: "failed", reason: "failed", detail: "Not on WhatsApp" }), /Not on WhatsApp$/);
     assert.equal(leadChatLine({ state: "none", reason: null }), "No message has gone out yet.");
+    // Fielmente's first live test, Dec 2026
+    assert.match(leadChatLine({ state: "failed", reason: "failed", detail: "Business eligibility payment issue" }), /payment method/);
   });
 
   it("counts the steps", () => {
@@ -64,6 +66,6 @@ describe("the automatic message's state", () => {
     assert.equal(label({ enabled: true, templateName: "gone" }), "Not sending: template not found");
     assert.equal(label({ enabled: true, templateName: "new" }), "Waiting for WhatsApp's approval");
     assert.equal(label({ enabled: true, templateName: "bad" }), "Not sending: template rejected");
-    assert.equal(label({ enabled: true, templateName: "ok" }), "Working");
+    assert.equal(label({ enabled: true, templateName: "ok" }), "On");
   });
 });
