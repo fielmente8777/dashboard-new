@@ -90,6 +90,8 @@ src/
 
 | Area | What changed |
 |---|---|
+| **Lead chat** (Dec 2026) | A lead's page shows the guest's WhatsApp chat inside **Notes & activity**, live, with the same tools as Live Chat (`LeadActivityCard`, `LeadChat`, `useLeadChat`). A lead without a chat gets a template to start it. The leads list shows where each chat stands and filters by it (`leadChat.js`, gian `services/leadChat`). Settings → WhatsApp → **Auto replies** says for each lead source whether its automatic thank-you is working, and offers a ready-made one |
+| **Live connection** (Dec 2026) | `config/websocketClient.js` signs every connection in (`LIVE_SUBSCRIBE`): gian sends live chats, leads and calls only to connections of the same account. **Publish the dashboard before gian**, or open chats stop updating by themselves until it is |
 | **Staff access** | New `/staff-access` route. The admin console's **Open account** sends staff here with a one-hour hotel token after `#` (never sent to a server). `staffAccessLoader` clears any earlier session, stores the token, removes it from the address bar and opens the dashboard |
 | **Subscription lock** | `SubscriptionLock` covers the dashboard when the subscription's end date has passed, or staff paused / expired it in the admin console (`staffStop`). It re-checks every minute and offers **Contact support** (email / WhatsApp from `VITE_SUPPORT_*`). Integrations and the Wallet → Subscription page show the same state |
 | **Follow-ups** | Leads and calls get a follow-up date and time (`FollowUpDialog`). Picking the follow-up stage waits until the date is saved. gian sends reminders 10 minutes before and on time |

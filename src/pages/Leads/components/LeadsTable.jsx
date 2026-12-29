@@ -23,6 +23,7 @@ import {
 import LeadCardList from "./LeadCardList";
 import LeadAvatar from "./LeadAvatar";
 import LeadCallsCell from "./LeadCallsCell";
+import LeadChatCell from "./LeadChatCell";
 import LeadNameEditor from "./LeadNameEditor";
 import { useContactActions } from "../../../components/ContactActions/useContactActions";
 
@@ -138,6 +139,11 @@ const LeadsTable = ({
         header: "Phone number",
         className: "whitespace-nowrap tabular-nums",
         render: (lead) => getLeadPhone(lead) || "—",
+      },
+      chat: {
+        header: "WhatsApp chat",
+        className: "whitespace-nowrap",
+        render: (lead) => <LeadChatCell chat={lead.chat} />,
       },
       calls: {
         header: "Calls",

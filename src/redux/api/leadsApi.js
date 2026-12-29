@@ -28,6 +28,7 @@ const toLeadParams = ({
   to,
   assignee,
   convertedBy,
+  chat,
 }) => ({
   hid,
   page,
@@ -40,6 +41,8 @@ const toLeadParams = ({
   // team members: who attempted it ("__none" = nobody yet), who converted it (email)
   assignee: toListParam(assignee),
   converted_by: convertedBy || undefined,
+  // the lead's WhatsApp chat: "connected" | "waiting" | "none"
+  chat: chat || undefined,
   // the range only applies when both ends are set
   from: from && to ? from : undefined,
   to: from && to ? to : undefined,
@@ -114,6 +117,18 @@ export const leadsApi = api.injectEndpoints({
         );
       },
       providesTags: ["Lead"],
+      extraOptions: NODE,
+    }),
+
+    // { hid, leadId } -> { chat, conversation }: the lead's WhatsApp chat, for the
+    // lead page. `chat` as on the leads (pages/Leads/leadChat.js); `conversation`
+    // is null while there is none. Changed in place too: see useChatCache.
+    getLeadChat: build.query({
+      query: ({ hid, leadId }) => ({
+        url: `/api/v1/leads/${leadId}/chat`,
+        params: { hid },
+      }),
+      transformResponse: (response) => response?.result?.docs || { chat: null, conversation: null },
       extraOptions: NODE,
     }),
 
@@ -298,6 +313,7 @@ export const {
   useGetLeadStatsQuery,
   useGetAllEnquiriesQuery,
   useGetLeadQuery,
+  useGetLeadChatQuery,
   useGetLeadAtPositionQuery,
   useExportLeadsMutation,
   useUpdateLeadMutation,

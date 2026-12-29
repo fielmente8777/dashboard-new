@@ -13,6 +13,7 @@ const PARAMS = {
   notes: "notes",
   assignee: "by", // "Attempted by": team member names
   convertedBy: "convertedBy", // the email of who converted it
+  chat: "chat", // the WhatsApp chat: connected | waiting | none
   from: "from",
   to: "to",
 };
@@ -36,6 +37,7 @@ export const useLeadFilters = () => {
       notes: params.get(PARAMS.notes) || "",
       assignee: params.get(PARAMS.assignee)?.split(",").filter(Boolean) || [],
       convertedBy: params.get(PARAMS.convertedBy) || "",
+      chat: params.get(PARAMS.chat) || "",
       from: params.get(PARAMS.from) || "",
       to: params.get(PARAMS.to) || "",
     }),

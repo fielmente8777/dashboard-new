@@ -13,7 +13,9 @@ import { getApiErrorMessage } from "../../../redux/api/baseApi";
 import { useUpdateCallMutation } from "../../../redux/api/callsApi";
 import { useUpdateLeadMutation } from "../../../redux/api/leadsApi";
 
-const NotesCard = ({ lead, setLead, callManagement = false }) => {
+// `bare`: inside another card (the lead page's Notes & activity), which has the
+// frame and the title.
+const NotesCard = ({ lead, setLead, callManagement = false, bare = false }) => {
   const { showToast } = useToast();
   const { confirm } = useConfirm();
   const tenant = useTenant();
@@ -130,10 +132,12 @@ const NotesCard = ({ lead, setLead, callManagement = false }) => {
   const notes = lead?.notes || [];
   const hasNotes = notes.length > 0;
 
+  const canAdd = hasNotes && !isAddActivityOpen;
+
   return (
-    <section className="rounded-xl border border-app-border! bg-app-surface p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+    <section className={bare ? "p-4 sm:p-5" : "rounded-xl border border-app-border! bg-app-surface p-4 sm:p-5"}>
+      <div className={bare ? (canAdd ? "mb-4 flex justify-end" : "hidden") : "mb-4 flex flex-wrap items-center justify-between gap-2"}>
+        <div className={bare ? "hidden" : "flex items-center gap-2.5"}>
           <span className="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300">
             <Icon icon={NotebookPen} size="sm" />
           </span>
@@ -144,7 +148,7 @@ const NotesCard = ({ lead, setLead, callManagement = false }) => {
             </span>
           )}
         </div>
-        {hasNotes && !isAddActivityOpen && (
+        {canAdd && (
           <Button size="sm" icon={Plus} onClick={handleOnAdd}>
             Add note
           </Button>

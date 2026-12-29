@@ -1,5 +1,22 @@
 // Ready-made hotel templates a user can start a new template from.
+// The first message to a new lead (Settings → WhatsApp → Auto replies). No offer in
+// it: WhatsApp would count it as marketing. The buttons make answering one tap, and
+// the guest's answer is what opens the chat.
+export const THANK_YOU_TEMPLATE = {
+  id: "thank_you_enquiry",
+  name: "thank_you_enquiry",
+  category: "UTILITY",
+  header: "",
+  body: "Hi {{1}}, thank you for your enquiry with {{2}}. We have received your details and our team will reply to you here. Is this a good number to reach you?",
+  footer: "",
+  buttons: [
+    { type: "QUICK_REPLY", text: "Yes, chat here" },
+    { type: "QUICK_REPLY", text: "Please call me" },
+  ],
+};
+
 export const LIBRARY_TEMPLATES = [
+  THANK_YOU_TEMPLATE,
   {
     id: 1,
     name: "booking_confirmation",

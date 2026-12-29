@@ -14,6 +14,7 @@ import { useContactActions } from "../../../components/ContactActions/useContact
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
 import LeadAvatar from "../components/LeadAvatar";
 import LeadNameEditor from "../components/LeadNameEditor";
+import { describeLeadChat } from "../leadChat";
 import {
   getFollowUpState,
   getLeadCreatedAt,
@@ -33,12 +34,14 @@ const FOLLOW_UP_BADGES = {
 
 // The top of a lead: who it is, where it stands, and the ways to reach them.
 // Actions are passed in: onWhatsApp()  onCall()  onConvert()  onRename(name)
-const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert, onRename }) => {
+// `chat` is where the guest's WhatsApp chat stands (leadChat.js), or null.
+const LeadHeader = ({ lead, chat, checkingWhatsApp, onWhatsApp, onCall, onConvert, onRename }) => {
   const phone = getLeadPhone(lead);
   const email = getLeadEmail(lead);
   const createdAt = getLeadCreatedAt(lead);
   const { emailGuest } = useContactActions();
   const followUp = FOLLOW_UP_BADGES[getFollowUpState(lead)];
+  const chatBadge = describeLeadChat(chat);
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-app-border! bg-app-surface">
@@ -78,6 +81,7 @@ const LeadHeader = ({ lead, checkingWhatsApp, onWhatsApp, onCall, onConvert, onR
                 <Badge tone="red">{turnAwayLabel(lead.turnAwayCode)}</Badge>
               )}
               {followUp && <Badge tone={followUp.tone}>{followUp.label}</Badge>}
+              {chatBadge && <Badge tone={chatBadge.tone}>{chatBadge.label}</Badge>}
             </div>
             <p className="mt-1.5 flex items-center gap-1.5 text-xs text-app-text-muted">
               <Icon icon={Clock} size="xs" />

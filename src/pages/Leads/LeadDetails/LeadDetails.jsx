@@ -33,8 +33,9 @@ import {
   useGetLeadQuery,
   useUpdateLeadMutation,
 } from "../../../redux/api/leadsApi";
-import NotesCard from "../../Enquiry/ViewAndManageLead/NotesCard";
 import { useAssigneeChatSync } from "../hooks/useAssigneeChatSync";
+import { useLeadChat } from "../hooks/useLeadChat";
+import { useChatCache } from "../../ConversationalTool/WhatsApp/hooks/useChatCache";
 import { useLeadWhatsApp } from "../hooks/useLeadWhatsApp";
 import {
   cleanValue,
@@ -44,6 +45,7 @@ import {
 } from "../leadUtils";
 import AttemptedByPrompt from "./AttemptedByPrompt";
 import ConvertToBookingDialog from "./ConvertToBookingDialog";
+import LeadActivityCard from "./LeadActivityCard";
 import LeadHeader from "./LeadHeader";
 import LeadCallHistory from "./LeadCallHistory";
 import LeadInfoCard from "./LeadInfoCard";
@@ -96,7 +98,7 @@ const StayFact = ({ label, value }) => (
 const LeadDetails = () => {
   const navigate = useNavigate();
   const run = useApiAction();
-  const { hid } = useTenant();
+  const { hid, ndid } = useTenant();
   const { leadId } = useParams();
   const [searchParams] = useSearchParams();
   const startPosition = Number(searchParams.get("lead")) || null;
@@ -118,6 +120,7 @@ const LeadDetails = () => {
       source: (searchParams.get("source") || "").split(",").filter(Boolean),
       assignee: (searchParams.get("by") || "").split(",").filter(Boolean),
       convertedBy: searchParams.get("convertedBy") || "",
+      chat: searchParams.get("chat") || "",
       from: searchParams.get("startDate") || "",
       to: searchParams.get("endDate") || "",
     },
@@ -138,6 +141,7 @@ const LeadDetails = () => {
   const callConnection = useGetCallConnectionQuery();
   const whatsApp = useLeadWhatsApp(hid);
   const syncAssignee = useAssigneeChatSync(hid);
+  const chatCache = useChatCache(loadedLead?.hId || hid);
   const [updateLead, { isLoading: isSaving }] = useUpdateLeadMutation();
   const [makeCall, { isLoading: isCalling }] = useMakeCallMutation();
 
@@ -146,6 +150,10 @@ const LeadDetails = () => {
   }, [loadedLead]);
 
   const me = useCurrentMember(users.data || []);
+
+  // Notes & activity: the WhatsApp chat first, the notes in the second tab
+  const [activityTab, setActivityTab] = useState("chat");
+  const leadChat = useLeadChat({ hid, ndid, lead: loadedLead, visible: activityTab === "chat" });
 
   // the team activity log: who opened which lead (once per lead every few minutes)
   useEffect(() => {
@@ -165,8 +173,50 @@ const LeadDetails = () => {
       assigneeEmail: user.emailId || null,
     };
     const saved = await handleUpdate(fields, `Attempted by: ${user.userName}`);
-    if (saved) syncAssignee(lead, fields);
+    if (saved) {
+      const { conversation } = leadChat;
+      syncAssignee(lead, fields, conversation);
+      // the chat on this page asks who is attempting it before it lets anyone type
+      if (conversation) chatCache.patchConversation(conversation._id, { ...fields, assignedTo: fields.assignee });
+    }
     return Boolean(saved);
+  };
+
+  // a guest's message kept as a note, with its id so the chat can show it is saved
+  const saveMessageAsNote = (message) =>
+    handleUpdate(
+      {
+        notes: [
+          ...(lead.notes || []),
+          {
+            activitySource: "whatsapp",
+            message: message.body || message.transcript,
+            messageId: message.messageId,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      "Saved in Notes",
+    );
+
+  // whoever takes the chat over from the AI is attempting the lead (saved by the chat)
+  const handleTakeOver = (member) =>
+    setLead((current) => ({
+      ...current,
+      assignee: member.userName,
+      assigneeNumber: member.phone || null,
+      assigneeEmail: member.emailId || null,
+    }));
+
+  // The WhatsApp button: the chat is on this page. Only leads without one here
+  // (Instagram and Messenger guests) go the old way.
+  const handleWhatsApp = () => {
+    if (!leadChat.chat) {
+      whatsApp.openWhatsApp(lead);
+      return;
+    }
+    setActivityTab("chat");
+    document.getElementById("lead-activity")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const savedFollowUp = toInputValue(lead?.followUpDate || lead?.followUp);
@@ -293,7 +343,8 @@ const LeadDetails = () => {
           <LeadHeader
             lead={lead}
             checkingWhatsApp={whatsApp.checkingId === lead._id}
-            onWhatsApp={() => whatsApp.openWhatsApp(lead)}
+            chat={leadChat.chat}
+            onWhatsApp={handleWhatsApp}
             onCall={handleCallClick}
             onConvert={() => setDialog("convert")}
             onRename={async (Name) =>
@@ -312,11 +363,11 @@ const LeadDetails = () => {
             onStageChange={handleStageChange}
           />
 
-          {/* Phone and tablet: contact, manage, then the details, with the
-              source & tracking card last. Desktop: details on the left,
-              manage and contact on the right. */}
+          {/* Phone and tablet: the details with the chat first, then contact and
+              manage. Desktop: details on the left, manage and contact on the
+              right. */}
           <div className="flex flex-col gap-5 lg:grid lg:grid-cols-3 lg:items-start">
-            <div className="order-2 min-w-0 space-y-5 lg:order-none lg:col-span-2">
+            <div className="min-w-0 space-y-5 lg:col-span-2">
               {hasStay && (
                 <Card
                   title="Stay request"
@@ -365,7 +416,17 @@ const LeadDetails = () => {
                 </Card>
               )}
 
-              <NotesCard lead={lead} setLead={setLead} />
+              <LeadActivityCard
+                lead={lead}
+                setLead={setLead}
+                hid={lead.hId || hid}
+                ndid={ndid}
+                leadChat={leadChat}
+                tab={activityTab}
+                onTabChange={setActivityTab}
+                onSaveNote={saveMessageAsNote}
+                onTakeOver={handleTakeOver}
+              />
 
               {/* earlier calls with this number, from any source */}
               {(callConnection.data === true || lead.calls?.count > 0) && (
@@ -392,7 +453,7 @@ const LeadDetails = () => {
               <LeadSourceCard lead={lead} />
             </div>
 
-            <div className="order-1 flex min-w-0 flex-col gap-5 lg:order-none">
+            <div className="flex min-w-0 flex-col gap-5">
               <LeadManageCard
                 key={`${lead._id}-${savedFollowUp}`}
                 lead={lead}

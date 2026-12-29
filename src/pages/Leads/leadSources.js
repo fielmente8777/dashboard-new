@@ -8,12 +8,14 @@
 //   live           - refresh when a new lead arrives over the websocket
 //   backfillCalls  - on opening, ask gian to turn past Exotel callers into leads
 //                    (once per property; later visits answer straight away)
+// The "chat" column is the lead's WhatsApp chat (leadChat.js).
 // The "calls" column (the lead's Exotel calls) is dropped by LeadsList when
 // Exotel is not connected.
 const BASE_COLUMNS = [
   "created",
   "name",
   "phone",
+  "chat",
   "calls",
   "email",
   "notes",
@@ -64,6 +66,8 @@ export const LEAD_SOURCES = {
   // so there is nothing to sync. Instagram lead-form ads arrive with the Meta leads.
   instagram: {
     key: "instagram",
+    // their chats are Instagram DMs, not WhatsApp
+    noWhatsAppChat: true,
     title: "Instagram Leads",
     description: "Guests who messaged your Instagram account (DMs).",
     createdFrom: "instagram",
@@ -106,6 +110,7 @@ export const LEAD_SOURCES = {
   },
   visitors: {
     key: "visitors",
+    noWhatsAppChat: true,
     title: "All Visitors",
     description: "Visitors who left their details on your website.",
     createdFrom: "visitors",

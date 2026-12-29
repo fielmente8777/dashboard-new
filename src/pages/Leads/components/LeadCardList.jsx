@@ -28,6 +28,7 @@ import {
 import { useContactActions } from "../../../components/ContactActions/useContactActions";
 import LeadAvatar from "./LeadAvatar";
 import LeadCallsCell from "./LeadCallsCell";
+import LeadChatCell from "./LeadChatCell";
 import LeadNameEditor from "./LeadNameEditor";
 
 const FOLLOW_UP_BADGES = {
@@ -124,6 +125,11 @@ const LeadCard = ({
             <Icon icon={Mail} size="sm" tone="faint" />
             <span className="truncate">{email}</span>
           </p>
+        )}
+        {lead.chat && (
+          <div>
+            <LeadChatCell chat={lead.chat} />
+          </div>
         )}
         {lead.calls?.count > 0 && (
           <div className="text-xs">

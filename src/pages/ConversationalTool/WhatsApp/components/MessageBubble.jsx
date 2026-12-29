@@ -213,6 +213,8 @@ const MessageContent = ({ message, ndid, onImageClick }) => {
 // toggles it. Actions: onToggleSelect(message), onResend(message),
 // onImageClick(url). Keep them stable (useCallback): the bubble is memoised
 // so a new message does not redraw the whole chat.
+// On a lead's page a guest's message also has onSaveNote(message) (`noteSaved`:
+// already kept), and `automatic` marks the message a new lead gets by itself.
 const MessageBubble = ({
   message,
   ndid,
@@ -221,6 +223,9 @@ const MessageBubble = ({
   onToggleSelect,
   onResend,
   onImageClick,
+  onSaveNote,
+  noteSaved = false,
+  automatic = false,
 }) => {
   const mine = isOutgoing(message);
   const isTemplate =
@@ -311,6 +316,21 @@ const MessageBubble = ({
               onImageClick={onImageClick}
             />
           )}
+          {automatic && (
+            <p className="mt-0.5 px-1 text-[11px] text-app-text-muted">Sent automatically</p>
+          )}
+          {onSaveNote && !mine && !selecting && (message.body || message.transcript) &&
+            (noteSaved ? (
+              <p className="px-1 py-1 text-xs text-app-text-muted">Saved in notes</p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSaveNote(message)}
+                className="min-h-8 px-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-300"
+              >
+                Save as note
+              </button>
+            ))}
         </div>
       </div>
     </div>
