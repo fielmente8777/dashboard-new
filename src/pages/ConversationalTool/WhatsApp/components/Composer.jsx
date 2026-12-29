@@ -8,7 +8,7 @@ import {
   SendHorizontal,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../../components/ui/Button";
 import { Select } from "../../../../components/ui/Field";
@@ -16,6 +16,8 @@ import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { useToast } from "../../../../context/ToastContext";
 import { PAGES, dashboardPath } from "../../../../routes/paths";
+import { getValuesForGuest } from "../../../../components/WhatsApp/templateValues";
+import { guestFirstName } from "../../../Leads/leadChat";
 import { MAX_FILE_SIZE, fillTemplate, hasTemplateVariables } from "../chatUtils";
 import FlowDialog from "./FlowDialog";
 import TemplateValuesDialog from "./TemplateValuesDialog";
@@ -105,6 +107,7 @@ const FilePreview = ({ file, onRemove }) => {
 // approved template or a form.
 //   windowClosed - the 24 hour window is over, so only a template can be sent
 //   send         - the senders from useSendMessage
+//   guestName    - greeted by templates that start with "Hi {{1}}"
 //   onHandBack   - given when the conversation can be handed back to the AI
 const Composer = ({
   windowClosed,
@@ -113,6 +116,7 @@ const Composer = ({
   flows,
   quickReplies,
   send,
+  guestName,
   onHandBack,
   handingBack,
 }) => {
@@ -125,9 +129,18 @@ const Composer = ({
   const [file, setFile] = useState(null);
   const [panel, setPanel] = useState(null); // "templates" | "quickReplies"
   const [template, setTemplate] = useState(null);
-  // values typed in for the chosen template's {{n}}; null = its samples
-  const [templateValues, setTemplateValues] = useState(null);
+  // values typed in for the chosen template's {{n}}; null = the ones it starts with
+  const [typedValues, setTemplateValues] = useState(null);
   const [editing, setEditing] = useState(null); // template in the values popup
+  const firstName = guestFirstName(guestName);
+  const templateValues = useMemo(
+    () => typedValues || (template ? getValuesForGuest(template, firstName) : null),
+    [typedValues, template, firstName],
+  );
+  const editingValues = useMemo(() => {
+    if (!editing) return null;
+    return editing.id === template?.id ? templateValues : getValuesForGuest(editing, firstName);
+  }, [editing, template, templateValues, firstName]);
   const [flow, setFlow] = useState(null);
 
   // the box is as tall as its text, up to the limit
@@ -386,7 +399,7 @@ const Composer = ({
       {/* outside the form: a submit inside a dialog must not send the message box */}
       <TemplateValuesDialog
         template={editing}
-        values={editing?.id === template?.id ? templateValues : null}
+        values={editingValues}
         onClose={() => setEditing(null)}
         onSave={(values) => {
           setTemplate(editing);

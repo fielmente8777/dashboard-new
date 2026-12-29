@@ -78,7 +78,7 @@ export const TemplateBody = ({ message, ndid, onImageClick }) => {
       ) : (
         <p className="text-xs text-app-text-faint">No text</p>
       )}
-      {footer?.text && <p className="mt-1 break-words text-[13px] text-app-text-muted">{footer.text}</p>}
+      {footer?.text && <p className="mt-1 break-words text-[13px] text-app-text-muted dark:text-emerald-100/75">{footer.text}</p>}
     </>
   );
 };
@@ -153,7 +153,7 @@ export const TemplateLabel = ({ message }) => {
   const name = message.template?.template?.name;
   const cards = part(definition?.components, "CAROUSEL")?.cards?.length || 0;
   return (
-    <p className="mb-1 flex items-center gap-1 text-[11px] text-app-text-muted">
+    <p className="mb-1 flex items-center gap-1 text-[11px] text-app-text-muted dark:text-emerald-100/75">
       <Icon icon={LayoutTemplate} size="xs" />
       <span className="truncate">
         Template · {name?.replace(/_/g, " ")}

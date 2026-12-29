@@ -344,6 +344,7 @@ const ChatPanel = ({
         flows={flows.data || []}
         quickReplies={quickReplies.data || []}
         send={send}
+        guestName={conversation.name}
         onHandBack={
           aiEnabled && (handling.byMe || handling.byPhone) ? () => changeHandling(true) : undefined
         }

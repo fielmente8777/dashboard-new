@@ -58,6 +58,7 @@ const MessageList = ({
   autoMessageId,
 }) => {
   const scrollRef = useRef(null);
+  const contentRef = useRef(null);
   const atBottomRef = useRef(true);
   const [showJump, setShowJump] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
@@ -96,6 +97,17 @@ const MessageList = ({
     scrollToEnd();
   }, [conversation._id, loading]);
 
+  // stay on the latest message while the box shrinks (the reply bar or the template
+  // list opens) or a picture above it loads
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) scrollToEnd();
+    });
+    observer.observe(scrollRef.current);
+    observer.observe(contentRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   // a new message: follow it if it is ours or the reader is already at the end
   useLayoutEffect(() => {
     if (!lastMessage) return;
@@ -120,6 +132,7 @@ const MessageList = ({
         onScroll={handleScroll}
         className="chat-backdrop h-full overflow-y-auto px-3 py-4 sm:px-6"
       >
+        <div ref={contentRef}>
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-14 w-2/5 rounded-2xl" />
@@ -170,6 +183,7 @@ const MessageList = ({
             ))}
           </>
         )}
+        </div>
       </div>
 
       {showJump && (
