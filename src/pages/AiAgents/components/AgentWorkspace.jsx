@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, ArrowUpRight, Bot, ChevronRight, FlaskConical, Pause, Play, Sparkles } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, Bot, ChevronRight, FlaskConical, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import AiPausedNotice from "../../../components/AiCredits/AiPausedNotice";
@@ -14,6 +14,7 @@ import { validateSchedule } from "../actions/scheduleCore";
 import { channelMeta } from "../channelMeta";
 import ActivityLog from "./ActivityLog";
 import AgentSetup from "./AgentSetup";
+import AiRepliesSwitch from "./AiRepliesSwitch";
 import SetupChecklist from "./SetupChecklist";
 import TestPlayground from "./TestPlayground";
 
@@ -52,7 +53,6 @@ const AgentWorkspace = ({ agent, hid }) => {
   const { config, status, connected, hasDraftChanges } = agent.snapshot;
   const life = LIFE_STATES[status.state];
   const live = status.state === "live";
-  const paused = status.state === "paused";
   const busy = agent.saving;
   const hoursValid = validateSchedule(config.workingHours).length === 0;
   const canPublish = connected && !busy && !agent.dirty && hoursValid;
@@ -96,8 +96,6 @@ const AgentWorkspace = ({ agent, hid }) => {
             <Link className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 text-sm font-medium text-app-text hover:bg-app-surface-secondary focus-visible:outline-2 focus-visible:outline-app-focus" to={inboxLink}>
               {connected ? "Open inbox" : `Connect ${meta.name}`} <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
-            {live && <Button variant="secondary" icon={Pause} onClick={() => agent.write("pause")} disabled={busy}>Pause</Button>}
-            {paused && <Button variant="secondary" icon={Play} disabled={busy || !connected} onClick={() => confirmAction("resume", "Resume replies", `Resume ${meta.name} replies using the last published settings?`)}>Resume</Button>}
             <Button variant="secondary" icon={FlaskConical} onClick={() => setDrawer("test")}>Test Agent</Button>
             <Button icon={ArrowRight} disabled={!canPublish || !unpublished} onClick={publish} title={!connected ? `Connect ${meta.name} to publish` : agent.dirty ? "Save your changes first" : !hoursValid ? "Fix the working hours first" : !unpublished ? "Nothing new to publish" : undefined}>
               {publishLabel}
@@ -117,6 +115,9 @@ const AgentWorkspace = ({ agent, hid }) => {
               {meta.surface} · {connected ? connectionLabel : "Not connected"}
               {connected && (live || status.label.includes("esting")) ? ` · ${aiAccess.paused ? "Replies paused" : status.label}` : ""}
             </p>
+          </div>
+          <div className="w-full sm:ml-auto sm:w-80">
+            <AiRepliesSwitch channel={channel} snapshot={agent.snapshot} busy={busy} onWrite={(action) => agent.write(action)} />
           </div>
         </section>
 
