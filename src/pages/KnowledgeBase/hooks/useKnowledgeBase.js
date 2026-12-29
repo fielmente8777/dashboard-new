@@ -12,13 +12,12 @@ import {
   useLazyGetKnowledgeBaseQuery,
   useSaveKnowledgeBaseMutation,
 } from "../../../redux/api/knowledgeBaseApi";
+import { GENERATE_ERROR, generateErrorMessage } from "../utils/generateError";
 import { emptyKb, unwrapGeneratedKb } from "../utils/kbHelpers";
 
 const EMPTY_INTAKE = { url: "", clientName: "", file: null, images: [] };
 // id is null for a knowledge base that has not been saved yet
 const NO_ACTIVE = { id: null, updatedAt: null, sourceUrl: null };
-const GENERATE_ERROR =
-  "Something went wrong while generating the knowledge base. Please try again.";
 
 // State and actions of the knowledge base page, which moves through three
 // steps: "list" (saved knowledge bases) -> "intake" (website + files to
@@ -114,9 +113,8 @@ export const useKnowledgeBase = () => {
       const isValid = generated !== null && typeof generated === "object";
       if (data?.success === false || data?.error || !isValid) {
         setGenerateError(
-          getApiErrorMessage(
-            { data },
-            "Could not generate a valid knowledge base from that source.",
+          generateErrorMessage(
+            getApiErrorMessage({ data }, "Could not generate a valid knowledge base from that source."),
           ),
         );
         return;
@@ -127,7 +125,7 @@ export const useKnowledgeBase = () => {
       setPhase("edit");
       clearIntake();
     } catch (err) {
-      setGenerateError(getApiErrorMessage(err, GENERATE_ERROR));
+      setGenerateError(generateErrorMessage(getApiErrorMessage(err, GENERATE_ERROR)));
     }
   };
 
