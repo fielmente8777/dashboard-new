@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(ping *)",
+      "Bash(nc *)",
+      "Bash(ncat *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(fetch *)",
+      "Bash(node -e *)",
+      "Bash(node *http* *)",
+      "Bash(node *fetch* *)",
+      "Bash(node *axios* *)",
+      "Bash(npx vite *)",
+      "Bash(*msedge.exe*http://*)",
+      "Bash(*msedge.exe*https://*)",
+      "Bash(*chrome.exe*http://*)",
+      "Bash(*chrome.exe*https://*)"
+    ],
+    "allow": [
+      "Bash(xargs wc -l)",
+      "Bash(npx eslint *)",
+      "Bash(git rm *)",
+      "Bash(rm -f src/utils/verify.js)",
+      "Bash(echo \"lint exit: $?\")",
+      "Bash(awk '{print $5,$8,$9}')",
+      "Bash(awk '{$1=$1};1')",
+      "Bash(grep -v \"^\\\\s*//\")",
+      "Bash(grep -vE \"^\\\\S+:\\\\s*[0-9]+:\\\\s*//\")",
+      "Read(//c/Program Files \\\\\\(x86\\\\\\\\)/Microsoft/Edge/Application/**)"
+    ]
+  }
+}

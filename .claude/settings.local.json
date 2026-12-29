@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx eslint *)",
+      "Bash(grep *)",
+      "Bash(awk *)",
+      "Bash(xargs wc -l)"
+    ],
+    "deny": [
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(ping *)",
+      "Bash(node -e *)",
+      "Bash(npx vite *)",
+      "Bash(*msedge.exe*http*)",
+      "Bash(*chrome.exe*http*)",
+      "Read(./src/services/**)",
+      "Edit(./src/services/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/block-rtk.cjs"
+          }
+        ]
+      }
+    ]
+  }
+}
