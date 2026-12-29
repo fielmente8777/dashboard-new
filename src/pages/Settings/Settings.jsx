@@ -8,6 +8,7 @@ import Wallet from "../Wallet/Wallet";
 import Notification from "./Notification/Notification";
 import DeveloperApi from "./DeveloperApi/DeveloperApi";
 import AiKeys from "./AiKeys/AiKeys";
+import AiKnowledge from "./AiKnowledge/AiKnowledge";
 import ClientListSettings from "./ClientList/ClientListSettings";
 import { isStaffLogin } from "../../components/Sidebar/hooks/useClientAccounts";
 import HomePageSettings from "./HomePage/HomePageSettings";
@@ -55,6 +56,7 @@ const Settings = () => {
     { key: "Notification", label: "Notification", component: <Notification /> },
     { key: "Developer API", label: "Developer API", component: <DeveloperApi /> },
     // the client's own OpenAI / Claude key instead of Eazotel AI credits
+    { key: "AI knowledge", label: "AI knowledge", component: <AiKnowledge /> },
     { key: "AI keys", label: "AI keys", component: <AiKeys /> },
     // Eazotel / Fielmente logins: which client lists the sidebar's switcher shows
     ...(isStaffLogin() ? [{ key: "Client list", label: "Client list", component: <ClientListSettings /> }] : []),

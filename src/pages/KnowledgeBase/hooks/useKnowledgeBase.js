@@ -82,7 +82,7 @@ export const useKnowledgeBase = () => {
     // Start over.
     if (items.length > 0 && !active.id) {
       setGenerateError(
-        "You already have a knowledge base. Edit your existing one, or delete it first to generate a new one.",
+        "This property already has a knowledge base. Edit it, or delete it first to generate a new one.",
       );
       return;
     }
@@ -90,7 +90,7 @@ export const useKnowledgeBase = () => {
     // 1) Already generated and saved for this URL: open that record instead
     // of generating again, so saving updates it rather than creating a copy.
     try {
-      const existing = await findByUrl(url).unwrap();
+      const existing = await findByUrl({ url, hid: tenant.hid }).unwrap();
       if (existing) {
         openSaved(existing, url);
         return;
@@ -134,7 +134,7 @@ export const useKnowledgeBase = () => {
   const handleEdit = async (id) => {
     setOpeningId(id);
     try {
-      const doc = await fetchById(id).unwrap();
+      const doc = await fetchById({ id, hid: tenant.hid }).unwrap();
       if (doc) openSaved(doc);
     } catch (err) {
       showToast({
@@ -153,7 +153,7 @@ export const useKnowledgeBase = () => {
     );
     if (!confirmed) return;
 
-    await run(remove(item._id), {
+    await run(remove({ id: item._id, hid: tenant.hid }), {
       success: "Knowledge base deleted",
       error: "Could not delete the knowledge base.",
     });
