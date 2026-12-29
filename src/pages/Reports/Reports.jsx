@@ -9,17 +9,20 @@ import EmailReportDialog from "./components/EmailReportDialog";
 import MonthlySettings from "./components/MonthlySettings";
 import PartsDialog from "./components/PartsDialog";
 import ReportsHistory from "./components/ReportsHistory";
+import WeeklySummarySettings from "./components/WeeklySummarySettings";
 
 const TABS = [
   { value: "create", label: "Create report" },
   { value: "saved", label: "Saved reports" },
   { value: "monthly", label: "Monthly email" },
+  { value: "weekly", label: "Weekly lead summary" },
 ];
 const TAB_VALUES = new Set(TABS.map((t) => t.value));
 
 // Reports: the whole dashboard (leads by source and stage, calls, Meta, Google Ads, Google
 // Analytics, Search Console) as one PDF or each part on its own, by email, and every month
 // by email. Service pages (Meta, Google Ads, Analytics …) make their own part from here too.
+// The weekly lead summary (Monday's email, WhatsApp and notification) is set up here as well.
 const Reports = () => {
   const hid = useSelector(selectHid);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,6 +42,7 @@ const Reports = () => {
       {tab === "create" && <CreateReportPanel hid={hid} onParts={setPartsOf} onEmail={setEmailOf} />}
       {tab === "saved" && <ReportsHistory hid={hid} onParts={setPartsOf} onEmail={setEmailOf} onCreate={() => setTab("create")} />}
       {tab === "monthly" && <MonthlySettings hid={hid} />}
+      {tab === "weekly" && <WeeklySummarySettings key={hid} hid={hid} />}
 
       <PartsDialog report={partsOf} onClose={() => setPartsOf(null)} />
       <EmailReportDialog hid={hid} report={emailOf} onClose={() => setEmailOf(null)} />
