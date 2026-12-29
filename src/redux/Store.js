@@ -10,6 +10,7 @@ import notificationsReducer from "./slice/notificationsSlice.js";
 import { baseApi } from "./api/baseApi.js";
 import { activityMiddleware } from "../utils/activityReporter.js";
 
+
 const store = configureStore({
   reducer: {
     auth: authReducer,

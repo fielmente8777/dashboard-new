@@ -4,7 +4,7 @@
 // If the hook input cannot be read, it blocks too (fail closed).
 
 const BLOCKED_FOLDERS = ['src/services', 'src/redux'];
-const MESSAGE = 'I am not able to read because of security reasons.';
+const MESSAGE = 'I am not able to read because of git hub security reasons.';
 
 class RtkGuard {
   constructor(folders) {

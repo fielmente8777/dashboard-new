@@ -15,9 +15,7 @@ const { getSession } = sessionApi.endpoints;
 const ONCE = { subscribe: false };
 const FRESH = { subscribe: false, forceRefetch: true };
 
-// Starts the session load if it is not loaded yet for this token. Resolves once it is in
-// (a cached answer resolves at once) with [result], where result.data is the profile in
-// nexon's getuser shape, as callers such as the onboarding form read it.
+
 export const loadSession =
   ({ force = false } = {}) =>
   async (dispatch) => {
