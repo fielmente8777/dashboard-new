@@ -38,7 +38,7 @@ export default function DashboardLayout({ children }) {
   // Google Ads reloads when its currency changes, so no price is left in the old one
   const { viewKey } = useCurrency();
   // another client or property: the page starts fresh, so an unsaved form never lands in the wrong one
-  const accountKey = useAccountPageKey();
+  const { accountKey, leaving } = useAccountPageKey();
   // a view-only login: a banner over every page, and the account-management pages closed
   const viewOnly = isViewerSession();
   const closedForViewer = viewOnly && isHiddenForViewer(page);
@@ -63,7 +63,7 @@ export default function DashboardLayout({ children }) {
         </div>
 
         <div ref={scrollRef} className="flex-1 h-full overflow-y-auto overflow-x-hidden scrollbar-hidden">
-          {closedForViewer ? (
+          {leaving ? null : closedForViewer ? (
             <ViewOnlyPageNotice />
           ) : lock.locked && !onPlans ? (
             <SubscriptionLock lock={lock} />
