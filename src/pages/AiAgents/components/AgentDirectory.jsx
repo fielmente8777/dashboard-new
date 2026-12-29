@@ -9,10 +9,12 @@ import PageShell from "../../../components/ui/PageShell";
 import Segmented from "../../../components/ui/Segmented";
 import { Skeleton } from "../../../components/ui/States";
 import { useMessengerEnabled } from "../../../hooks/useMessengerEnabled";
-import { useGetAiAgentQuery, useGetAiAgentTemplatesQuery } from "../../../redux/api/aiAgentsApi";
+import { useApiAction } from "../../../hooks/useApiAction";
+import { useGetAiAgentQuery, useGetAiAgentTemplatesQuery, useWriteAiAgentMutation } from "../../../redux/api/aiAgentsApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { TONE_OPTIONS } from "../agentOptions";
 import { AGENT_CHANNELS, channelMeta } from "../channelMeta";
+import AiRepliesSwitch from "./AiRepliesSwitch";
 import TemplatePicker from "./TemplatePicker";
 
 const linkButton = "inline-flex w-fit items-center gap-2 rounded-lg border border-app-border! bg-app-surface px-3 py-2 text-sm font-medium text-app-text hover:bg-app-surface-secondary focus-visible:outline-2 focus-visible:outline-app-focus";
@@ -23,7 +25,13 @@ const STATES = { uncreated: { label: "No agent", tone: "gray" }, draft: { label:
 const ChannelCard = ({ channel, hid }) => {
   const meta = channelMeta(channel);
   const { currentData: snapshot, isLoading } = useGetAiAgentQuery({ channel, hid }, { refetchOnMountOrArgChange: true });
+  const run = useApiAction();
+  const [writeAgent, { isLoading: saving }] = useWriteAiAgentMutation();
   const state = snapshot?.status.state;
+  const write = (action) => run(writeAgent({ channel, hid, action, revision: snapshot.revision }), {
+    success: action === "pause" ? `AI replies are off on ${channelMeta(channel).name}` : `AI replies are on for ${channelMeta(channel).name}`,
+    error: "Could not change the AI replies.",
+  });
   const ChannelIcon = meta.icon;
   const to = dashboardPath(PAGES.AI_AGENTS, { hid, query: { channel } });
 
@@ -40,6 +48,7 @@ const ChannelCard = ({ channel, hid }) => {
             {meta.name} <span className="font-medium text-app-text">{snapshot?.connected ? "connected" : "not connected"}</span>
             {snapshot?.config && <> · Agent <span className="font-medium text-app-text">{snapshot.config.persona.name}</span> · {snapshot.status.label}</>}
           </p>
+          {snapshot && <div className="mb-3"><AiRepliesSwitch channel={channel} snapshot={snapshot} busy={saving} onWrite={write} /></div>}
           <Link className={state === "uncreated" ? primaryLink : linkButton} to={to}>
             {state === "uncreated" ? "Set up agent" : "Open agent"} <ArrowRight className="size-4" aria-hidden="true" />
           </Link>

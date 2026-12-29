@@ -70,9 +70,11 @@ const config = {
   template: "",
   channelOptions: { testNumbers: [], replyButtons: false },
 };
+let igOn = true; // the AI replies switch
+let igRevision = 7;
 const snapshot = () => ({
-  config, defaults: config, revision: 7, draftSavedAt: "2026-11-23T08:40:00Z", hasDraftChanges: true, pendingActions: 2, connected: true,
-  status: { state: "live", active: true, label: "Replying now" }, model: "gpt-5-mini",
+  config, defaults: config, revision: igRevision, draftSavedAt: "2026-11-23T08:40:00Z", hasDraftChanges: true, pendingActions: 2, connected: true,
+  status: igOn ? { state: "live", active: true, label: "Replying now" } : { state: "paused", active: false, label: "Paused" }, model: "gpt-5-mini",
 });
 
 // the WhatsApp agent: created from the Room Booking template, trained from the website, testing on one number
@@ -238,6 +240,7 @@ window.fetch = async (input, init = {}) => {
 
   if (path.endsWith("/instagram/accounts")) return ok({ accounts: [{ igUsername: "seaviewresort" }, { igUsername: "seaview_spa" }] });
   if (path.endsWith("/ai-agents/instagram")) return ok(snapshot());
+  if (/\/ai-agents\/instagram\/(pause|resume)$/.test(path)) { igOn = path.endsWith("resume"); igRevision += 1; return ok(snapshot()); }
   if (path.endsWith("/ai-agents/whatsapp")) return ok(waSnapshot());
   if (path.endsWith("/ai-agents/templates")) return ok({ templates });
   if (path.endsWith("/ai-agents/whatsapp/test")) {
