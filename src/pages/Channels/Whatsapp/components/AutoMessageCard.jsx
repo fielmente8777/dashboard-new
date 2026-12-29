@@ -10,7 +10,8 @@ import Switch from "../../../../components/ui/Switch";
 import { useToast } from "../../../../context/ToastContext";
 import { autoReplyState } from "../../../Leads/leadChat";
 import { updateAutoMessageConfig } from "../../../../redux/api/whatsappBusinessApi";
-import { LEAD_SOURCES, MODULES, defaultConfig, isUsable, toConfigs, toSaved } from "./autoReplies";
+import { LEAD_SOURCES, MODULES, defaultConfig, isUsable, thanksNobody, toConfigs, toSaved } from "./autoReplies";
+import PaymentNote from "./PaymentNote";
 import TemplatePreview from "./TemplatePreview";
 
 // Messages sent automatically to new leads, per lead source.
@@ -234,6 +235,8 @@ const AutoMessageCard = ({
           <li>Only leads that come in after you switch it on. Imported and older leads are never messaged by themselves.</li>
           <li>Your lead forms should say that you will contact the guest.</li>
         </ul>
+
+        {!thanksNobody(autoMessage) && <PaymentNote />}
 
         {isDirty && (
           <div className="flex justify-end gap-2">
