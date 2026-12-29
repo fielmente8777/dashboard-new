@@ -17,6 +17,7 @@ import { isViewerSession } from "../utils/session";
 import { reportViewerPage } from "../utils/viewerPageReporter";
 import { activityReporter } from "../utils/activityReporter";
 import { Fragment, useEffect } from "react";
+import { useAccountPageKey } from "../hooks/useAccountPageKey";
 import { useCurrency } from "../hooks/useCurrency";
 
 export default function DashboardLayout({ children }) {
@@ -36,6 +37,8 @@ export default function DashboardLayout({ children }) {
   // another currency picked (top bar or a page's switcher): the page is drawn again, like
   // Google Ads reloads when its currency changes, so no price is left in the old one
   const { viewKey } = useCurrency();
+  // another client or property: the page starts fresh, so an unsaved form never lands in the wrong one
+  const accountKey = useAccountPageKey();
   // a view-only login: a banner over every page, and the account-management pages closed
   const viewOnly = isViewerSession();
   const closedForViewer = viewOnly && isHiddenForViewer(page);
@@ -67,7 +70,7 @@ export default function DashboardLayout({ children }) {
           ) : missingApp ? (
             <FeatureLock app={missingApp} />
           ) : (
-            <Fragment key={viewKey}>{children}</Fragment>
+            <Fragment key={`${viewKey}:${accountKey}`}>{children}</Fragment>
           )}
           {/* room for the AI assistant button at the bottom right (chatbot/ChatbotWidget.jsx):
               the last row of any page can be scrolled clear of it. Full-screen chat pages
