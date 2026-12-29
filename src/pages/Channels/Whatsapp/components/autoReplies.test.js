@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findThankYou, guestFacingName, thanksNobody, toConfigs, toSaved, withThankYou } from "./autoReplies.js";
+import { findThankYou, guestFacingName, startingName, thanksNobody, toConfigs, toSaved, withThankYou } from "./autoReplies.js";
 import { thankYouFor } from "./templateLibraryData.js";
 
 const thanks = {
@@ -28,6 +28,11 @@ describe("the ready-made thank-you", () => {
     assert.equal(guestFacingName(" The  Rudraksh Retreat "), "The Rudraksh Retreat");
     assert.equal(guestFacingName("stayXP"), "stayXP");
     assert.equal(guestFacingName(null), "");
+    assert.equal(startingName("aspaserviceapartments", "ASPA Service Apartments"), "ASPA Service Apartments");
+    assert.equal(startingName("syahudaipur", "Syah Udaipur"), "Syah Udaipur");
+    assert.equal(startingName("Midori Chennai", "midorionmahaballipuram"), "Midori Chennai");
+    assert.equal(startingName("arkaya", ""), "Arkaya");
+    assert.equal(startingName("", "Stay Inn"), "Stay Inn");
   });
 });
 

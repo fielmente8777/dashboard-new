@@ -92,6 +92,15 @@ export const withThankYou = (autoMessage, template) => {
   return configs;
 };
 
+// The name to start from. A property saved as one word in small letters is a login
+// ("aspaserviceapartments"), so the number's WhatsApp display name is used when it reads better.
+export const startingName = (propertyName, displayName) => {
+  const property = String(propertyName || "").trim();
+  const display = String(displayName || "").trim();
+  const isLogin = !/[\s\p{Lu}]/u.test(property);
+  return guestFacingName(isLogin && /[\s\p{Lu}]/u.test(display) ? display : property);
+};
+
 // "naad wellness" -> "Naad Wellness"; a name written with capitals is kept
 export const guestFacingName = (name) => {
   const text = String(name || "").trim().replace(/\s+/g, " ");

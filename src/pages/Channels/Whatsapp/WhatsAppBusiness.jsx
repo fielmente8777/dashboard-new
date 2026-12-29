@@ -312,6 +312,7 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
       phoneNumberId={phoneNumber?.id}
       notification={account.data.notification}
       propertyName={propertyName}
+      displayName={phoneNumber?.verifiedName}
       onTemplate={(made) => setTemplates((list) => [made, ...list])}
       onSaved={autoRepliesSaved}
     />

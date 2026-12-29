@@ -6,8 +6,9 @@ import Icon from "../../../../components/ui/Icon";
 import { useToast } from "../../../../context/ToastContext";
 import { createWhatsAppMessageTemplate, updateAutoMessageConfig } from "../../../../redux/api/whatsappBusinessApi";
 import { isViewerSession } from "../../../../utils/session";
-import { findThankYou, guestFacingName, thanksNobody, toSaved, withThankYou } from "./autoReplies";
+import { findThankYou, startingName, thanksNobody, toSaved, withThankYou } from "./autoReplies";
 import TemplatePreview from "./TemplatePreview";
+import PaymentNote from "./PaymentNote";
 import { thankYouFor } from "./templateLibraryData";
 import { metaMessage, toMetaButtons, uniqueTemplateName } from "./templateUtils";
 
@@ -37,16 +38,17 @@ const ThankYouSetup = ({
   phoneNumberId,
   notification,
   propertyName,
+  displayName,
   onTemplate,
   onSaved,
   className = "",
 }) => {
   const { showToast } = useToast();
-  const [name, setName] = useState(() => guestFacingName(propertyName));
+  const [name, setName] = useState(() => startingName(propertyName, displayName));
   const [saving, setSaving] = useState(false);
 
   // another property was opened
-  useEffect(() => setName(guestFacingName(propertyName)), [propertyName]);
+  useEffect(() => setName(startingName(propertyName, displayName)), [propertyName, displayName]);
 
   if (!templatesLoaded || !phoneNumberId || isViewerSession() || !thanksNobody(autoMessage)) return null;
 
@@ -140,6 +142,7 @@ const ThankYouSetup = ({
               Each message uses your WhatsApp balance. Older leads get nothing. Change it any time in Auto replies.
             </p>
           </div>
+          <PaymentNote />
         </div>
         <div aria-label="What the guest receives">
           <TemplatePreview components={shown.components} bodyVariables={["Rohit"]} />
