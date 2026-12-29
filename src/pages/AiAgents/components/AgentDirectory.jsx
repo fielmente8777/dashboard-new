@@ -48,7 +48,7 @@ const ChannelCard = ({ channel, hid }) => {
             {meta.name} <span className="font-medium text-app-text">{snapshot?.connected ? "connected" : "not connected"}</span>
             {snapshot?.config && <> · Agent <span className="font-medium text-app-text">{snapshot.config.persona.name}</span> · {snapshot.status.label}</>}
           </p>
-          {snapshot && <div className="mb-3"><AiRepliesSwitch channel={channel} snapshot={snapshot} busy={saving} onWrite={write} /></div>}
+          {snapshot && <div className="mb-3"><AiRepliesSwitch channel={channel} hid={hid} snapshot={snapshot} busy={saving} onWrite={write} /></div>}
           <Link className={state === "uncreated" ? primaryLink : linkButton} to={to}>
             {state === "uncreated" ? "Set up agent" : "Open agent"} <ArrowRight className="size-4" aria-hidden="true" />
           </Link>

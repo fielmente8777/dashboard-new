@@ -6,7 +6,7 @@ import { channelMeta } from "../channelMeta";
 
 // "Go live in a few steps": shown while the agent is a draft. Each step is
 // worked out from the saved settings, so it ticks itself off.
-const SetupChecklist = ({ agent, onTest, onPublish, canPublish }) => {
+const SetupChecklist = ({ agent, onTest, onPublish, canPublish, hasKnowledge, hid }) => {
   const [, setParams] = useSearchParams();
   const { config, connected } = agent.snapshot;
   const meta = channelMeta(agent.channel);
@@ -19,6 +19,13 @@ const SetupChecklist = ({ agent, onTest, onPublish, canPublish }) => {
       hint: config.template ? "Started from a template. Fine-tune its skills any time." : "Pick goals and write what the agent should do.",
       done: Boolean(config.template || config.mainGoal || config.behaviour.instructions),
       action: <Button variant="ghost" size="sm" onClick={() => openTab("skills")}>Skills</Button>,
+    },
+    hasKnowledge !== undefined && {
+      key: "knowledge-base",
+      title: "Add a knowledge base",
+      hint: hasKnowledge ? "This property has one. The AI answers from it." : "Needed to publish. The AI answers from it.",
+      done: hasKnowledge,
+      action: <Link className="text-sm font-medium text-app-accent-text hover:underline" to={dashboardPath(PAGES.KNOWLEDGE_BASE, { hid })}>Add</Link>,
     },
     {
       key: "knowledge",
@@ -77,7 +84,7 @@ const SetupChecklist = ({ agent, onTest, onPublish, canPublish }) => {
         ))}
       </ol>
       <div className="mt-3 flex justify-end">
-        <Button size="sm" disabled={!canPublish} onClick={onPublish} title={!connected ? `Connect ${meta.name} to publish` : undefined}>Go live</Button>
+        <Button size="sm" disabled={!canPublish} onClick={onPublish} title={!connected ? `Connect ${meta.name} to publish` : hasKnowledge === false ? "Add a knowledge base for this property first" : undefined}>Go live</Button>
       </div>
     </section>
   );
