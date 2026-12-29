@@ -13,22 +13,7 @@
       "Bash(node -e *)",
       "Bash(npx vite *)",
       "Bash(*msedge.exe*http*)",
-      "Bash(*chrome.exe*http*)",
-      "Read(./src/services/**)",
-      "Edit(./src/services/**)"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Read|Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node .claude/block-rtk.cjs"
-          }
-        ]
-      }
+      "Bash(*chrome.exe*http*)"
     ]
   }
 }

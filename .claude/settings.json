@@ -17,7 +17,11 @@
       "Bash(*msedge.exe*http://*)",
       "Bash(*msedge.exe*https://*)",
       "Bash(*chrome.exe*http://*)",
-      "Bash(*chrome.exe*https://*)"
+      "Bash(*chrome.exe*https://*)",
+      "Read(./src/services/**)",
+      "Edit(./src/services/**)",
+      "Read(./src/redux/**)",
+      "Edit(./src/redux/**)"
     ],
     "allow": [
       "Bash(xargs wc -l)",
@@ -30,6 +34,19 @@
       "Bash(grep -v \"^\\\\s*//\")",
       "Bash(grep -vE \"^\\\\S+:\\\\s*[0-9]+:\\\\s*//\")",
       "Read(//c/Program Files \\\\\\(x86\\\\\\\\)/Microsoft/Edge/Application/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/block-rtk.cjs\""
+          }
+        ]
+      }
     ]
   }
 }
