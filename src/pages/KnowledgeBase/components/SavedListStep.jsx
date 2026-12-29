@@ -48,7 +48,7 @@ const SavedListStep = ({
             title="Delete the existing knowledge base to generate a new one."
             className="flex items-center gap-1.5 rounded-lg border border-app-border! px-3 py-2 text-xs text-app-text-muted"
           >
-            <Icon icon={Lock} size="xs" /> One knowledge base per account
+            <Icon icon={Lock} size="xs" /> One knowledge base per property
           </span>
         ) : (
           !loading && !error && generateButton

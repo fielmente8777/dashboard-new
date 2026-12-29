@@ -239,6 +239,7 @@ window.fetch = async (input, init = {}) => {
   await new Promise((r) => setTimeout(r, 120));
 
   if (path.endsWith("/instagram/accounts")) return ok({ accounts: [{ igUsername: "seaviewresort" }, { igUsername: "seaview_spa" }] });
+  if (path.endsWith("/ai-knowledge/settings")) return ok({ knowledgeBase: { source: "property" } });
   if (path.endsWith("/ai-agents/instagram")) return ok(snapshot());
   if (/\/ai-agents\/instagram\/(pause|resume)$/.test(path)) { igOn = path.endsWith("resume"); igRevision += 1; return ok(snapshot()); }
   if (path.endsWith("/ai-agents/whatsapp")) return ok(waSnapshot());

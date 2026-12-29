@@ -77,7 +77,7 @@ export const useKnowledgeBase = () => {
     const url = intake.url.trim();
     setGenerateError("");
 
-    // Safety net for the "one knowledge base per account" rule: the Generate
+    // Safety net for the "one knowledge base per property" rule: the Generate
     // button is hidden once one exists, but this can also be reached through
     // Start over.
     if (items.length > 0 && !active.id) {
