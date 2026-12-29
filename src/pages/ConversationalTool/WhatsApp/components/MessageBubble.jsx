@@ -276,7 +276,7 @@ const MessageBubble = ({
               onImageClick={onImageClick}
             />
 
-            <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-app-text-muted">
+            <div className={`mt-1 flex items-center justify-end gap-1 text-[11px] text-app-text-muted ${mine ? "dark:text-emerald-100/75" : ""}`}>
               {message.reaction?.emoji && (
                 <span className="mr-auto text-sm">
                   {message.reaction.emoji}
