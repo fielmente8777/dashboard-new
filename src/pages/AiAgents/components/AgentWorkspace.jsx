@@ -12,6 +12,7 @@ import { useGetMessengerAccountsQuery } from "../../../redux/api/messengerApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { validateSchedule } from "../actions/scheduleCore";
 import { channelMeta } from "../channelMeta";
+import { useHasKnowledge } from "../useHasKnowledge";
 import ActivityLog from "./ActivityLog";
 import AgentSetup from "./AgentSetup";
 import AiRepliesSwitch from "./AiRepliesSwitch";
@@ -51,11 +52,12 @@ const AgentWorkspace = ({ agent, hid }) => {
   const instagram = useGetInstagramAccountsQuery(hid, { refetchOnMountOrArgChange: true, skip: channel !== "instagram" });
   const messenger = useGetMessengerAccountsQuery(hid, { refetchOnMountOrArgChange: true, skip: channel !== "messenger" });
   const { config, status, connected, hasDraftChanges } = agent.snapshot;
+  const hasKnowledge = useHasKnowledge(hid);
   const life = LIFE_STATES[status.state];
   const live = status.state === "live";
   const busy = agent.saving;
   const hoursValid = validateSchedule(config.workingHours).length === 0;
-  const canPublish = connected && !busy && !agent.dirty && hoursValid;
+  const canPublish = connected && hasKnowledge !== false && !busy && !agent.dirty && hoursValid;
   const unpublished = status.state === "draft" || hasDraftChanges;
   const publishLabel = status.state === "draft" ? "Publish Agent" : "Publish changes";
   const connectionLabel = {
@@ -97,7 +99,7 @@ const AgentWorkspace = ({ agent, hid }) => {
               {connected ? "Open inbox" : `Connect ${meta.name}`} <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
             <Button variant="secondary" icon={FlaskConical} onClick={() => setDrawer("test")}>Test Agent</Button>
-            <Button icon={ArrowRight} disabled={!canPublish || !unpublished} onClick={publish} title={!connected ? `Connect ${meta.name} to publish` : agent.dirty ? "Save your changes first" : !hoursValid ? "Fix the working hours first" : !unpublished ? "Nothing new to publish" : undefined}>
+            <Button icon={ArrowRight} disabled={!canPublish || !unpublished} onClick={publish} title={!connected ? `Connect ${meta.name} to publish` : hasKnowledge === false ? "Add a knowledge base for this property first" : agent.dirty ? "Save your changes first" : !hoursValid ? "Fix the working hours first" : !unpublished ? "Nothing new to publish" : undefined}>
               {publishLabel}
             </Button>
           </div>
@@ -117,7 +119,7 @@ const AgentWorkspace = ({ agent, hid }) => {
             </p>
           </div>
           <div className="w-full sm:ml-auto sm:w-80">
-            <AiRepliesSwitch channel={channel} snapshot={agent.snapshot} busy={busy} onWrite={(action) => agent.write(action)} />
+            <AiRepliesSwitch channel={channel} hid={hid} snapshot={agent.snapshot} busy={busy} onWrite={(action) => agent.write(action)} />
           </div>
         </section>
 
@@ -145,7 +147,7 @@ const AgentWorkspace = ({ agent, hid }) => {
           </div>
         )}
 
-        {status.state === "draft" && <SetupChecklist agent={agent} onTest={() => setDrawer("test")} onPublish={publish} canPublish={canPublish} />}
+        {status.state === "draft" && <SetupChecklist agent={agent} onTest={() => setDrawer("test")} onPublish={publish} canPublish={canPublish} hasKnowledge={hasKnowledge} hid={hid} />}
 
         <AgentSetup agent={agent} hid={hid} channel={channel} />
       </div>

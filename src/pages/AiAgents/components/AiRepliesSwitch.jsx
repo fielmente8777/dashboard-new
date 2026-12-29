@@ -2,13 +2,14 @@ import { useConfirm } from "../../../context/ConfirmContext";
 import Switch from "../../../components/ui/Switch";
 import { channelMeta } from "../channelMeta";
 import { aiRepliesSwitch } from "../aiRepliesSwitch";
+import { useHasKnowledge } from "../useHasKnowledge";
 
 // The on / off button for a channel's AI replies, for this location only. Off is always one click;
 // on asks first, because real guests get the replies from then on.
-const AiRepliesSwitch = ({ channel, snapshot, busy, onWrite }) => {
+const AiRepliesSwitch = ({ channel, hid, snapshot, busy, onWrite }) => {
   const { confirm } = useConfirm();
   const meta = channelMeta(channel);
-  const { on, locked, hint } = aiRepliesSwitch(snapshot, meta);
+  const { on, locked, hint } = aiRepliesSwitch(snapshot, meta, useHasKnowledge(hid));
 
   const change = async (next) => {
     if (!next) return onWrite("pause");
