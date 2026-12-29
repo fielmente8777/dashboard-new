@@ -231,3 +231,11 @@ export const buttonsProblem = (buttons = []) => {
   }
   return null;
 };
+
+// Meta's error for a rejected template, in words a user can act on
+export const metaMessage = (response, fallback) =>
+  response?.error?.error?.error_user_msg ||
+  response?.metaError?.error?.error_user_msg ||
+  response?.error?.error?.message ||
+  response?.responseMessage ||
+  fallback;

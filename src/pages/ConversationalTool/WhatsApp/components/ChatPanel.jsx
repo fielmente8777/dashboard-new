@@ -328,7 +328,9 @@ const ChatPanel = ({
           {aiReplying && flowReplying
             ? "The AI and an automated form are replying to this guest."
             : aiReplying
-              ? "The AI is replying to this guest."
+              ? conversation.lastInboundAt || conversation.last_message?.sender === "contact"
+                ? "The AI is replying to this guest."
+                : "The AI answers when this guest writes."
               : "An automated flow is replying to this guest."}
         </HandlingBar>
       );

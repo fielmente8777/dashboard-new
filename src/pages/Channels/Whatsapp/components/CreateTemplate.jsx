@@ -23,6 +23,7 @@ import {
   carouselProblem,
   extractVariables,
   mediaProblem,
+  metaMessage,
   normalizeTemplate,
   toMetaButtons,
 } from "./templateUtils";
@@ -44,14 +45,6 @@ const toDefaults = (template) => ({
   bodyVariables: template?.bodyVariables || [],
   buttons: template?.buttons || [],
 });
-
-// Meta's error for a rejected template, in words a user can act on
-const metaMessage = (response, fallback) =>
-  response?.error?.error?.error_user_msg ||
-  response?.metaError?.error?.error_user_msg ||
-  response?.error?.error?.message ||
-  response?.responseMessage ||
-  fallback;
 
 // Create a template (blank, from the library or written by AI) or edit one, with
 // a live preview. Templates go to Meta for approval when submitted.

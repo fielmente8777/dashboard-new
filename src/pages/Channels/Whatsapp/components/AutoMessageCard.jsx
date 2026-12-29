@@ -1,4 +1,4 @@
-import { FilePlus2, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
@@ -10,36 +10,11 @@ import Switch from "../../../../components/ui/Switch";
 import { useToast } from "../../../../context/ToastContext";
 import { autoReplyState } from "../../../Leads/leadChat";
 import { updateAutoMessageConfig } from "../../../../redux/api/whatsappBusinessApi";
+import { LEAD_SOURCES, MODULES, defaultConfig, isUsable, toConfigs, toSaved } from "./autoReplies";
 import TemplatePreview from "./TemplatePreview";
 
-// Where a new lead can come from; each can get its own automatic message.
-// WhatsApp lets a business write first with an approved template only, so the lead
-// sources (`first`) offer templates; a guest who wrote to you can also get text or a flow.
-const MODULES = [
-  { key: "eazbot", label: "Eazbot leads", description: "Visitors who chat with your website bot", first: true },
-  { key: "webform", label: "Website form leads", description: "Enquiries from forms on your website", first: true },
-  { key: "metaLead", label: "Meta leads", description: "Facebook and Instagram lead ads", first: true },
-  { key: "googleLead", label: "Google leads", description: "Google Ads lead forms", first: true },
-  { key: "whatsapp", label: "WhatsApp", description: "New guests who message you first" },
-];
-
-const defaultConfig = { enabled: false, type: "template", templateName: "", message: "", flowId: "" };
-
-const LEAD_SOURCES = MODULES.filter((module) => module.first);
-
-// A lead source saved as text or a flow sends nothing: it is shown as a template
-// still to be chosen.
-const toConfigs = (autoMessage) =>
-  Object.fromEntries(
-    MODULES.map(({ key, first }) => {
-      const config = { ...defaultConfig, ...(autoMessage?.[key] || {}) };
-      if (!first || config.type === "template") return [key, config];
-      return [key, { ...defaultConfig, enabled: config.enabled }];
-    }),
-  );
-
 // Messages sent automatically to new leads, per lead source.
-//   onCreateThankYou()  opens the template editor with the ready-made thank-you
+//   onSaved(autoMessage)
 const AutoMessageCard = ({
   autoMessage,
   templates = [],
@@ -47,7 +22,7 @@ const AutoMessageCard = ({
   phoneNumberId,
   notification,
   flows,
-  onCreateThankYou,
+  onSaved,
 }) => {
   const { showToast } = useToast();
   const [saved, setSaved] = useState(() => toConfigs(autoMessage));
@@ -64,17 +39,16 @@ const AutoMessageCard = ({
   // the account has one flow; older data sends it as a single object
   const flowOptions = useMemo(() => {
     const list = Array.isArray(flows) ? flows : flows?._id ? [flows] : [];
-    return list.map((f) => ({ value: f._id, label: f.flowName || f.name || f._id }));
+    return list.map((f, index) => ({ value: f._id, label: f.flowName || f.name || `Chatbot flow ${index + 1}` }));
   }, [flows]);
 
   // one still waiting for WhatsApp's approval can be chosen: it starts by itself
   // once approved
-  const usable = templates.filter((t) => !t.status || ["APPROVED", "PENDING"].includes(t.status));
+  const usable = templates.filter(isUsable);
   const templateOptions = usable.map((t) => ({
     value: t.name,
     label: t.status === "PENDING" ? `${t.name} (waiting for approval)` : t.name,
   }));
-  const hasThankYou = templates.some((t) => /thank/i.test(t.name));
 
   const isDirty = JSON.stringify(configs) !== JSON.stringify(saved);
   const anyEnabled = LEAD_SOURCES.some(({ key }) => configs[key].enabled);
@@ -99,21 +73,6 @@ const AutoMessageCard = ({
     }));
   };
 
-  const templateMeta = (name) => {
-    const tpl = templates.find((t) => t.name === name);
-    if (!tpl) return null;
-    const get = (type) => tpl.components?.find((c) => c.type === type);
-    return {
-      name: tpl.name,
-      language: tpl.language || "en",
-      bodyText: get("BODY")?.text || "",
-      variables: get("BODY")?.example?.body_text?.[0] || [],
-      headerVariables: get("HEADER")?.example?.header_text || [],
-      headerType: get("HEADER")?.format || null,
-      buttons: get("BUTTONS")?.buttons || [],
-    };
-  };
-
   const problem = () => {
     for (const { key, label } of MODULES) {
       const c = configs[key];
@@ -134,24 +93,7 @@ const AutoMessageCard = ({
 
     setLoading(true);
     try {
-      const formatted = Object.fromEntries(
-        MODULES.map(({ key }) => {
-          const c = configs[key];
-          if (!c.enabled) return [key, { enabled: false }];
-          return [
-            key,
-            {
-              enabled: true,
-              type: c.type,
-              templateName: c.templateName || null,
-              message: c.type === "text" ? c.message : null,
-              flowId: c.type === "flow" ? c.flowId : null,
-              templateMeta: c.type === "template" ? templateMeta(c.templateName) : null,
-            },
-          ];
-        }),
-      );
-
+      const formatted = toSaved(configs, templates);
       const res = await updateAutoMessageConfig({
         phoneNumberId,
         autoMessage: formatted,
@@ -160,6 +102,7 @@ const AutoMessageCard = ({
       if (!res?.success) throw new Error(res?.responseMessage);
 
       setSaved(configs);
+      onSaved?.(formatted);
       showToast({ message: "Auto replies saved" });
     } catch (error) {
       showToast({ message: error?.message || "Could not save auto replies.", type: "error" });
@@ -179,20 +122,6 @@ const AutoMessageCard = ({
       description="Thank every new lead on WhatsApp, from your own number, so the chat is started."
     >
       <div className="space-y-3">
-        {templatesLoaded && !hasThankYou && onCreateThankYou && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30! bg-emerald-500/5 px-3 py-3">
-            <div className="min-w-0 flex-1 basis-56">
-              <p className="text-sm font-medium text-app-text">Start with the ready-made thank-you</p>
-              <p className="text-xs text-app-text-muted">
-                It carries the guest's name and yours. WhatsApp approves it before it can be sent.
-              </p>
-            </div>
-            <Button size="sm" icon={FilePlus2} onClick={onCreateThankYou}>
-              Create it
-            </Button>
-          </div>
-        )}
-
         <div className="flex items-center justify-between gap-3 rounded-lg bg-app-surface-secondary px-3 py-2.5">
           <div>
             <p className="text-sm font-medium text-app-text">Same message for every lead source</p>
@@ -252,7 +181,7 @@ const AutoMessageCard = ({
                         <Field
                           as="div"
                           label="Template"
-                          hint={usable.length ? undefined : "No templates yet. Create the thank-you above first."}
+                          hint={usable.length ? undefined : "No templates yet. Turn on the thank-you above, or create a template."}
                         >
                           <SelectMenu
                             label="Template"

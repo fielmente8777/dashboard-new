@@ -15,6 +15,17 @@ export const THANK_YOU_TEMPLATE = {
   ],
 };
 
+// The thank-you for one property, with its name written out. {{2}} would be filled
+// in when it is sent, from the account's name, which can be a login ("naadwellness").
+export const thankYouFor = (propertyName) => {
+  const name = String(propertyName || "").trim();
+  return {
+    ...THANK_YOU_TEMPLATE,
+    body: THANK_YOU_TEMPLATE.body.replace("{{2}}", () => name || "us"),
+    bodyVariables: ["Rohit"],
+  };
+};
+
 export const LIBRARY_TEMPLATES = [
   THANK_YOU_TEMPLATE,
   {

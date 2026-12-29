@@ -29,11 +29,13 @@ import {
   syncWhatsAppProfileFromPage,
   updateWhatsAppProfile,
 } from "../../../redux/api/whatsappBusinessApi";
+import { selectCurrentLocation } from "../../../redux/slice/UserSlice";
 import AccountCard from "./components/AccountCard";
+import ThankYouSetup from "./components/ThankYouSetup";
 import CoexistenceImportCard from "./components/CoexistenceImportCard";
 import AIConfigurationCard from "./components/AIConfigurationCard";
 import AutoMessageCard from "./components/AutoMessageCard";
-import { THANK_YOU_TEMPLATE } from "./components/templateLibraryData";
+import { THANK_YOU_TEMPLATE, thankYouFor } from "./components/templateLibraryData";
 import ConnectWhatsApp from "./components/ConnectWhatsApp";
 import CreateTemplate from "./components/CreateTemplate";
 import Flows from "./components/Flows";
@@ -127,6 +129,8 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
   const syncTried = useRef(new Set());
   const navigate = useNavigate();
   const hotelProfile = useSelector((state) => state.userProfile.user?.Profile);
+  // the property's own name, as in the sidebar; the account's name can be a login
+  const propertyName = useSelector(selectCurrentLocation)?.local || hotelProfile?.hotelName;
   const selectedHid = useSelector((state) => state.userProfile.hid);
   const [isProfileSaving, setIsProfileSaving] = useState(false);
   // what "Create template" opens: blank, a library or AI template, or one to edit
@@ -296,6 +300,23 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
 
   const { waba, business, phoneNumber, onboardingType } = account.data;
 
+  const autoRepliesSaved = (autoMessage) =>
+    setAccount((prev) => ({ ...prev, data: { ...prev.data, autoMessage } }));
+
+  const thankYouSetup = (className) => (
+    <ThankYouSetup
+      className={className}
+      autoMessage={account.data.autoMessage}
+      templates={templates}
+      templatesLoaded={templatesLoaded}
+      phoneNumberId={phoneNumber?.id}
+      notification={account.data.notification}
+      propertyName={propertyName}
+      onTemplate={(made) => setTemplates((list) => [made, ...list])}
+      onSaved={autoRepliesSaved}
+    />
+  );
+
   const open = (id) => {
     if (id === "create-template") setTemplateDraft({ data: null, mode: "create" });
     setActive(id);
@@ -325,6 +346,7 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
       <div className="min-w-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-hidden sm:px-5 sm:py-5">
         {active === "overview" && (
           <div className="grid gap-4 lg:grid-cols-2">
+            {thankYouSetup("lg:col-span-2")}
             {/* coexistence numbers, first 24 hours: import from the WhatsApp Business app */}
             <CoexistenceImportCard
               className="lg:col-span-2"
@@ -380,11 +402,16 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
         )}
 
         {active === "template-library" && (
-          <TemplateLibrary onSelectTemplate={(picked) => editTemplate(picked, "create")} />
+          <TemplateLibrary
+            onSelectTemplate={(picked) =>
+              editTemplate(picked.id === THANK_YOU_TEMPLATE.id ? thankYouFor(propertyName) : picked, "create")
+            }
+          />
         )}
 
         {active === "auto-message" && (
           <div className="grid items-start gap-4 lg:grid-cols-2">
+            {thankYouSetup("lg:col-span-2")}
             <AutoMessageCard
               phoneNumberId={phoneNumber?.id}
               autoMessage={account.data.autoMessage}
@@ -392,12 +419,7 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
               templatesLoaded={templatesLoaded}
               flows={flows || []}
               notification={account.data.notification}
-              onCreateThankYou={() =>
-                editTemplate(
-                  { ...THANK_YOU_TEMPLATE, bodyVariables: ["Rohit", hotelProfile?.hotelName || "Your hotel"] },
-                  "create",
-                )
-              }
+              onSaved={autoRepliesSaved}
             />
             <AIConfigurationCard phoneNumber={phoneNumber} ai={account.data.ai} />
           </div>

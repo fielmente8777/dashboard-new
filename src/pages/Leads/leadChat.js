@@ -42,6 +42,11 @@ const REASONS = {
   failed: "WhatsApp could not deliver the message.",
 };
 
+// Meta's own words for "no valid payment method on this number"
+const BILLING = /payment|billing|eligib/i;
+const BILLING_HELP =
+  "WhatsApp did not send it: this number has no valid payment method. Add one in Meta's WhatsApp Manager, then send it again.";
+
 // one sentence on where the chat stands
 export const leadChatLine = (chat) => {
   if (!chat) return "";
@@ -60,7 +65,7 @@ export const leadChatLine = (chat) => {
     case "sending":
       return "The automatic message is going out now.";
     case "failed":
-      return why || REASONS.failed;
+      return BILLING.test(chat.detail || "") ? BILLING_HELP : why || REASONS.failed;
     default:
       return why ? `No message has gone out. ${why}` : "No message has gone out yet.";
   }
@@ -135,7 +140,7 @@ export const autoReplyState = (config, templates, loaded = true) => {
   const template = templates.find((item) => item.name === config.templateName);
   if (!template) return { tone: "red", label: "Not sending: template not found" };
   const status = String(template.status || "APPROVED").toUpperCase();
-  if (status === "APPROVED") return { tone: "green", label: "Working" };
+  if (status === "APPROVED") return { tone: "green", label: "On" };
   if (status === "PENDING" || status === "IN_APPEAL") return { tone: "amber", label: "Waiting for WhatsApp's approval" };
   return { tone: "red", label: `Not sending: template ${status.toLowerCase()}` };
 };

@@ -47,7 +47,7 @@ const STATUS_ICONS = {
   sent: { icon: Check, label: "Sent" },
   delivered: { icon: CheckCheck, label: "Delivered" },
   read: { icon: CheckCheck, label: "Read", className: "text-sky-500" },
-  failed: { icon: AlertCircle, label: "Not sent", className: "text-red-500" },
+  failed: { icon: AlertCircle, label: "Not sent", className: "text-red-600 dark:text-red-300" },
 };
 
 // Under a failed message: why it failed, and Resend. Resend is always there,
@@ -57,7 +57,7 @@ const SendFailure = ({ message, onResend }) => {
   const { text } = getSendFailure(message);
 
   return (
-    <div className="mt-0.5 text-right text-xs text-red-500">
+    <div className="mt-1 rounded bg-white/80 px-2 py-1 text-left text-xs text-red-700 dark:bg-black/35 dark:text-red-200">
       <p>Not sent{text ? `: ${text}` : "."}</p>
       <button
         type="button"
@@ -65,7 +65,7 @@ const SendFailure = ({ message, onResend }) => {
           e.stopPropagation();
           onResend(message);
         }}
-        className="font-medium hover:underline"
+        className="min-h-8 font-semibold underline underline-offset-2"
       >
         Resend
       </button>
