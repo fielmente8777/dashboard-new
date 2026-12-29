@@ -35,7 +35,7 @@ export const knowledgeBaseApi = api.injectEndpoints({
 
     // Get knowledge base by ID
     getKnowledgeBase: build.query({
-      query: (id) => `${KB_URL}/${id}`,
+      query: ({ id, hid }) => ({ url: `${KB_URL}/${id}`, params: { hid } }),
       transformResponse: (response) =>
         response?.knowledgeBase || null,
       extraOptions: NODE,
@@ -43,9 +43,9 @@ export const knowledgeBaseApi = api.injectEndpoints({
 
     // Find knowledge base by website URL
     findKnowledgeBaseByUrl: build.query({
-      query: (url) => ({
-        url: KB_URL,
-        params: { url },
+      query: ({ url, hid }) => ({
+        url: `${KB_URL}/lookup`,
+        params: { url, hid },
       }),
       transformResponse: (response) =>
         response?.knowledgeBase || null,
@@ -123,6 +123,7 @@ export const knowledgeBaseApi = api.injectEndpoints({
       query: ({ id, ...body }) => ({
         url: id ? `${KB_URL}/${id}` : KB_URL,
         method: id ? "PUT" : "POST",
+        params: { hid: body.hid },
         body,
       }),
       transformResponse: (response) =>
@@ -133,9 +134,10 @@ export const knowledgeBaseApi = api.injectEndpoints({
 
     // Delete knowledge base
     deleteKnowledgeBase: build.mutation({
-      query: (id) => ({
+      query: ({ id, hid }) => ({
         url: `${KB_URL}/${id}`,
         method: "DELETE",
+        params: { hid },
       }),
       invalidatesTags: ["KnowledgeBase"],
       extraOptions: NODE,

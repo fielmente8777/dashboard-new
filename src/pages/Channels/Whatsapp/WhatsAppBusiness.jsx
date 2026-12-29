@@ -410,7 +410,16 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
           </div>
         )}
 
-        {active === "settings" && <WhatsAppSettings phoneNumber={phoneNumber} waba={waba} />}
+        {active === "settings" && (
+          <WhatsAppSettings
+            account={account.data}
+            onOpen={open}
+            onRefresh={fetchAccount}
+            refreshing={account.loading}
+            onDisconnect={() => disconnect()}
+            disconnecting={disconnecting}
+          />
+        )}
       </div>
     </div>
   );
