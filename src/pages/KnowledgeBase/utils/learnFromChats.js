@@ -125,14 +125,16 @@ const LONGEST_QUESTION = 400;
 
 export const isPassedOn = (text) => PASSED_ON.some((rule) => rule.test(text));
 
-// greetings and thanks, unless they carry a number (a price, a time)
-const COURTESY = /^[^\p{L}]*(?:thank(?:s| ?you)|we look forward|we would be delighted|welcome|good (?:morning|afternoon|evening)|namask?ar|namaste|hello|hi|dear|(?:warm |best )?regards)\b[^\d₹]*$/iu;
+// "Good morning Sir", "Thank you, we look forward to your visit". Not "Hello, breakfast is included".
+const THANKS = /^[^\p{L}]*(?:thank(?:s| ?you)|we look forward|we would be delighted)\b[^\d₹]*$/iu;
+const GREETING = /^[^\p{L}]*(?:welcome|good (?:morning|afternoon|evening)|namask?ar|namaste|hello|hi|dear|(?:warm |best )?regards)\b/iu;
+const isCourtesy = (text) => THANKS.test(text) || (GREETING.test(text) && text.trim().split(/\s+/).length <= 5 && !/\d/.test(text));
 
 // what a team message says, without "our team will call you" and greetings
 const factsOf = (text) =>
   text
     .split(/(?<=[.!?।])\s+|\n+/)
-    .filter((sentence) => sentence.trim() && !isPassedOn(sentence) && !COURTESY.test(sentence))
+    .filter((sentence) => sentence.trim() && !isPassedOn(sentence) && !isCourtesy(sentence))
     .join(" ");
 
 // -> { answers: [{ question, answer, at }], unanswered: [{ question, count, at }] }
@@ -149,16 +151,16 @@ export const lessonsFrom = (exchanges, { from = 0, faqs = [] } = {}) => {
   fresh.forEach((exchange) => {
     const question = redact(exchange.question.join(" "), exchange.guestName).trim();
     // automatic texts and "our team will respond soon" are not answers
-    const team = exchange.team.filter((text) => seen.get(plain(text)) < REPEATED).map(factsOf).filter(Boolean);
-    const answer = redact(team.join(" "), exchange.guestName).trim();
+    const team = exchange.team.filter((text) => seen.get(plain(text)) < REPEATED);
+    const answer = redact(team.map(factsOf).filter(Boolean).join(" "), exchange.guestName).trim();
     // "ok", "thanks" and one-word replies teach nothing
     if (answer.length >= 15 && question.length >= 3) {
       answers.push({ question, answer, at: exchange.at });
       return;
     }
     const key = plain(question);
-    const answered = team.length > 0 || exchange.ai.some((text) => !isPassedOn(text));
-    if (answered || key.length < 8 || known.has(key) || question.length > LONGEST_QUESTION || NOT_A_GUEST.test(question)) return;
+    const answered = [...team, ...exchange.ai].some((text) => !isPassedOn(text));
+    if (answered || isCourtesy(question) || key.length < 8 || known.has(key) || question.length > LONGEST_QUESTION || NOT_A_GUEST.test(question)) return;
     const same = open.get(key);
     if (same) same.count += 1;
     else open.set(key, { question, count: 1, at: exchange.at });

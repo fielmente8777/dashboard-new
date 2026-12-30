@@ -77,6 +77,7 @@ test("questions nobody answered are listed too", () => {
     ...exchangesOf([guest("Is there a lift?", 8), team(hello, 9)]),
     // not guests' questions: a tapped button, another business's greeting, an advert
     ...exchangesOf([tap("Check availability", 10)]),
+    ...exchangesOf([guest("Thank you so much", 10)]),
     ...exchangesOf([guest("Thank you for contacting Sunrise Travels. We are currently away.", 11)]),
     ...exchangesOf([guest(`Grow your hotel fast! ${"More bookings. ".repeat(40)}`, 12)]),
   ];
@@ -94,6 +95,7 @@ test("keeps the facts of a team message and drops the rest", () => {
   const answerTo = (text) => lessonsFrom(exchangesOf([guest("What are the room rates?", 1), team(text, 2)])).answers[0]?.answer;
   assert.equal(answerTo("Good evening Sir. The room is ₹6,500 plus tax with breakfast for two. Our team will call you shortly."), "The room is ₹6,500 plus tax with breakfast for two.");
   assert.equal(answerTo("Hello, check-in is from 2 PM."), "Hello, check-in is from 2 PM.");
+  assert.equal(answerTo("Hello, breakfast is included in every room rate."), "Hello, breakfast is included in every room rate.");
   assert.equal(answerTo("Thank you for reaching out 🌄 Our team will respond within 15–30 minutes during working hours.\n\nWe look forward to hosting you."), undefined);
 });
 
