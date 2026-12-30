@@ -17,3 +17,15 @@ export const formatDate = (iso) =>
         year: "numeric",
       })
     : "—";
+
+// Automatic recharge: null = fine, else what is wrong with this amount (whole rupees).
+// `limits` comes from the server: { amount: [min, max], below: [...], monthlyCap: [...] }
+export const autoRechargeProblem = (key, values, limits = {}) => {
+  const value = Number(values[key]);
+  const [min, max] = limits[key] || [1, 100000];
+  if (!Number.isInteger(value) || value < min || value > max) {
+    return `A whole amount from ₹${formatCount(min)} to ₹${formatCount(max)}`;
+  }
+  if (key === "monthlyCap" && value < Number(values.amount)) return "Must be at least one recharge";
+  return null;
+};
