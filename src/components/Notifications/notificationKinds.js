@@ -75,6 +75,7 @@ export const NOTIFICATION_FILTERS = ["lead", "whatsapp", "instagram", "messenger
 // What each server notification type is, for the settings toggles.
 export const NOTIFICATION_TYPE_LABELS = {
   "lead.created": { label: "New leads", hint: "From Meta, Google Ads, your website and every other source." },
+  "lead.weekly_summary": { label: "Weekly lead summary", hint: "Every Monday: last week's leads and those still waiting for a call, a note or a follow-up." },
   "booking.confirmed": { label: "New bookings", hint: "A guest books (and pays, when paying online) on your booking engine." },
   "whatsapp.conversation.new": { label: "New WhatsApp chats", hint: "A guest messages you for the first time." },
   "whatsapp.message.new": { label: "WhatsApp messages", hint: "Every new message in an existing chat." },

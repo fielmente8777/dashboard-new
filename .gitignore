@@ -24,3 +24,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Documentation preview (scripts/docs)
+.confluence-preview/
+scripts/docs/node_modules
