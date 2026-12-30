@@ -4,9 +4,9 @@ import Icon from "../../../../components/ui/Icon";
 
 const COLLAPSED_KEY = "whatsappMenuCollapsed";
 
-const readCollapsed = () => {
+const readCollapsed = (key) => {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
@@ -15,13 +15,14 @@ const readCollapsed = () => {
 // The WhatsApp section menu. From tablets up it is a side bar that folds down
 // to icons (the choice is remembered); on phones it is a scrolling row.
 // groups: [{ title?, items: [{ id, label, icon }] }]
-const WhatsAppMenu = ({ groups, active, onSelect }) => {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+// label / storageKey: for another settings page that uses the same menu (Instagram & Messenger)
+const WhatsAppMenu = ({ groups, active, onSelect, label = "WhatsApp settings", storageKey = COLLAPSED_KEY }) => {
+  const [collapsed, setCollapsed] = useState(() => readCollapsed(storageKey));
 
   const toggle = () => {
     setCollapsed((prev) => {
       try {
-        localStorage.setItem(COLLAPSED_KEY, prev ? "0" : "1");
+        localStorage.setItem(storageKey, prev ? "0" : "1");
       } catch {
         // stays as it is for this visit
       }
@@ -31,7 +32,7 @@ const WhatsAppMenu = ({ groups, active, onSelect }) => {
 
   return (
     <nav
-      aria-label="WhatsApp settings"
+      aria-label={label}
       className={`flex shrink-0 gap-1 overflow-x-auto border-b border-app-border! bg-app-surface px-3 py-2 scrollbar-hidden transition-[width] duration-200 md:flex-col md:gap-0 md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r md:px-2 md:py-3 ${
         collapsed ? "md:w-16" : "md:w-60"
       }`}

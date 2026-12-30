@@ -13,6 +13,7 @@
     "test:bookings": "node --test \"src/pages/ReservationDesk/*.test.js\"",
     "test:lead-activity": "node --test \"src/utils/leadActivity.test.js\"",
     "test:viewer": "node --test \"src/utils/viewerRules.test.js\"",
+    "test:dm-settings": "node --test \"src/pages/Settings/InstagramMessenger/*.test.js\"",
     "test:home-overview": "node --test \"src/pages/Home/overview/*.test.js\"",
     "test:shop-sales": "node --test \"src/pages/ShopSales/*.test.js\"",
     "test:session": "node --test \"src/utils/session.test.js\" \"src/utils/accountFollow.test.js\" \"src/utils/sessionRules.test.js\" \"src/utils/lastLocation.test.js\" \"src/utils/resolveLocation.test.js\"",

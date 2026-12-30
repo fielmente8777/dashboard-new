@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useMemo } from "react";
 import WhatsAppBusiness from "../Channels/Whatsapp/WhatsAppBusiness";
 import Setting from "../Setting/Setting";
 import Eazobot from "../Eazobot/Eazobot";
@@ -9,6 +9,7 @@ import Notification from "./Notification/Notification";
 import DeveloperApi from "./DeveloperApi/DeveloperApi";
 import AiKeys from "./AiKeys/AiKeys";
 import AiKnowledge from "./AiKnowledge/AiKnowledge";
+import InstagramMessenger from "./InstagramMessenger/InstagramMessenger";
 import ClientListSettings from "./ClientList/ClientListSettings";
 import { isStaffLogin } from "../../components/Sidebar/hooks/useClientAccounts";
 import HomePageSettings from "./HomePage/HomePageSettings";
@@ -22,7 +23,8 @@ import { settingsPath } from "../../routes/paths";
 const toSlug = (value = "") =>
   String(value).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// Every tab is its own page (settings/<slug>, WhatsApp also settings/whatsapp/<section>),
+// Every tab is its own page (settings/<slug>; WhatsApp and Instagram & Messenger also
+// settings/<slug>/<section>),
 // so a refresh or a shared link opens the same tab. Old ?tab= links are sent on to it.
 const Settings = () => {
   const { subscription } = useSelector((state) => state?.subscription);
@@ -30,18 +32,27 @@ const Settings = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const openSection = useCallback(
-    (id) => navigate(settingsPath("whatsapp", id === "overview" ? undefined : id)),
-    [navigate],
-  );
+  // a full-bleed tab's side menu puts its section in the address (overview = the tab itself)
+  const openSection = useMemo(() => {
+    const opener = (tab) => (id) => navigate(settingsPath(tab, id === "overview" ? undefined : id));
+    return { whatsapp: opener("whatsapp"), dm: opener("instagram-messenger") };
+  }, [navigate]);
 
   const TABS = [
     { key: "Profile", label: "Profile", component: <Setting /> },
     {
       key: "WhatsApp",
       label: "WhatsApp",
-      component: <WhatsAppBusiness section={params.section || null} onSectionChange={openSection} />,
+      component: <WhatsAppBusiness section={params.section || null} onSectionChange={openSection.whatsapp} />,
       // lays out its own side menu edge to edge
+      fullBleed: true,
+    },
+    {
+      key: "Instagram & Messenger",
+      label: "Instagram & Messenger",
+      component: (
+        <InstagramMessenger section={params.section || null} onSectionChange={openSection.dm} />
+      ),
       fullBleed: true,
     },
     { key: "Eazbot", label: "Eazbot", component: <Eazobot /> },
