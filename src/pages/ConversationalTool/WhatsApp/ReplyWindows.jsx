@@ -24,6 +24,7 @@ import {
 } from "./chatUtils";
 import ContactAvatar from "./components/ContactAvatar";
 import { useNow } from "./hooks/useNow";
+import { chatNumber } from "../../../utils/hiddenNumber";
 
 const VIEWS = [
   { value: "soon", label: "Closing soon" },
@@ -135,7 +136,7 @@ const ReplyWindows = () => {
               )}
             </span>
             <span className="text-xs tabular-nums text-app-text-muted">
-              {row.phone}
+              {chatNumber(row)}
             </span>
           </span>
         </span>
@@ -285,7 +286,7 @@ const ReplyWindows = () => {
                         <p className="truncate font-medium capitalize text-app-text">
                           {row.name || "Unknown guest"}
                         </p>
-                        <p className="text-xs tabular-nums text-app-text-muted">{row.phone}</p>
+                        <p className="text-xs tabular-nums text-app-text-muted">{chatNumber(row)}</p>
                       </div>
                       {windowBadge(row)}
                     </div>

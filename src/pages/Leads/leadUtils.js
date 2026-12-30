@@ -1,5 +1,6 @@
 import { turnAwayLabel } from "../../data/constant";
 import { downloadCsv } from "../../utils/csv";
+import { isLeadNumberHidden } from "../../utils/hiddenNumber";
 
 export const getLeadName = (lead) =>
   lead.Name || lead.other_details?.full_name || "—";
@@ -48,7 +49,14 @@ export const cleanValue = (value) => {
   return ["undefined", "null", "nan"].includes(text.toLowerCase()) ? "" : text;
 };
 
-export const getLeadPhone = (lead) => cleanValue(lead.Contact);
+// the number to call or write to: "" when the guest hides it on WhatsApp
+export const getLeadPhone = (lead) => (isLeadNumberHidden(lead) ? "" : cleanValue(lead.Contact));
+
+// what the phone column says
+export const getLeadPhoneText = (lead) => cleanValue(lead.Contact);
+
+// a guest who hides their number wrote to us, so their chat is there to open
+export const canWhatsAppLead = (lead) => Boolean(getLeadPhone(lead)) || isLeadNumberHidden(lead);
 
 export const getLeadEmail = (lead) => cleanValue(lead.Email);
 

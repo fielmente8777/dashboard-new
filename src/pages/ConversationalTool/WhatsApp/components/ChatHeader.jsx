@@ -17,6 +17,7 @@ import {
   isWindowClosed,
 } from "../chatUtils";
 import ContactAvatar from "./ContactAvatar";
+import { chatName, chatNumber, isPhoneHidden } from "../../../../utils/hiddenNumber";
 
 // The bar above the messages: who the chat is with, and the actions on it.
 // Clicking the guest's picture or name opens their lead.
@@ -84,7 +85,7 @@ const ChatHeader = ({
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-semibold capitalize text-app-text group-hover:text-blue-600 dark:group-hover:text-blue-300">
-              {conversation.name || conversation.phone}
+              {chatName(conversation)}
             </span>
             <Icon
               icon={findingLead ? Loader2 : ExternalLink}
@@ -93,7 +94,7 @@ const ChatHeader = ({
             />
           </span>
           <span className="block truncate text-xs text-app-text-muted">
-            {conversation.phone}
+            {chatNumber(conversation)}
             <span className="mx-1.5 text-app-text-faint">·</span>
             {open ? "Can reply" : "Template only (24h passed)"}
           </span>
@@ -115,7 +116,12 @@ const ChatHeader = ({
         />
       </div>
 
-      <IconButton icon={Phone} label="Call" onClick={onCall} />
+      <IconButton
+        icon={Phone}
+        label={isPhoneHidden(conversation.phone) ? "This guest hides their number, so they can't be called" : "Call"}
+        disabled={isPhoneHidden(conversation.phone)}
+        onClick={onCall}
+      />
 
       <IconButton
         icon={PanelRight}

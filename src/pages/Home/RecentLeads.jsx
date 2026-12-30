@@ -14,6 +14,8 @@ import {
   getLeadName,
   getLeadSourceLabel,
   leadCallTarget,
+  getLeadPhone,
+  getLeadPhoneText,
 } from "../Leads/leadUtils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,9 +36,6 @@ const STAGE_TONES = {
   "Dead Lead": "red",
   "Out Of Budget": "red",
 };
-
-const getPhone = (lead) =>
-  lead.Contact && lead.Contact !== "undefined" ? lead.Contact : "";
 
 // Leads that came in during the last 24 hours, newest first. Updates live
 // when a new lead arrives. Renders nothing when there are none, so the home
@@ -104,7 +103,7 @@ const RecentLeads = () => {
                   {getLeadName(lead)}
                 </p>
                 <p className="truncate text-xs text-app-text-muted">
-                  {[getPhone(lead), getLeadSourceLabel(lead)].filter(Boolean).join(" · ")}
+                  {[getLeadPhoneText(lead), getLeadSourceLabel(lead)].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -134,7 +133,7 @@ const RecentLeads = () => {
           </thead>
           <tbody className="divide-y divide-app-border">
             {shown.map((lead) => {
-              const phone = getPhone(lead);
+              const phone = getLeadPhone(lead);
 
               return (
                 <tr
@@ -159,7 +158,7 @@ const RecentLeads = () => {
                         {phone}
                       </button>
                     ) : (
-                      "—"
+                      getLeadPhoneText(lead) || "—"
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 capitalize text-app-text-muted">

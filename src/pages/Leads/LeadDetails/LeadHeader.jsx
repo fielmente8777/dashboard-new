@@ -20,6 +20,7 @@ import {
   getLeadCreatedAt,
   getLeadEmail,
   getLeadName,
+  canWhatsAppLead,
   getLeadPhone,
   getLeadSourceLabel,
   getSourceStyle,
@@ -91,20 +92,20 @@ const LeadHeader = ({ lead, chat, checkingWhatsApp, onWhatsApp, onCall, onConver
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canWhatsAppLead(lead) && (
+            <Button
+              icon={checkingWhatsApp ? Loader2 : MessageCircle}
+              disabled={checkingWhatsApp}
+              className={`bg-emerald-600! text-white hover:bg-emerald-500! ${checkingWhatsApp ? "[&_svg]:animate-spin" : ""}`}
+              onClick={onWhatsApp}
+            >
+              WhatsApp
+            </Button>
+          )}
           {phone && (
-            <>
-              <Button
-                icon={checkingWhatsApp ? Loader2 : MessageCircle}
-                disabled={checkingWhatsApp}
-                className={`bg-emerald-600! text-white hover:bg-emerald-500! ${checkingWhatsApp ? "[&_svg]:animate-spin" : ""}`}
-                onClick={onWhatsApp}
-              >
-                WhatsApp
-              </Button>
-              <Button variant="secondary" icon={Phone} onClick={onCall}>
-                Call
-              </Button>
-            </>
+            <Button variant="secondary" icon={Phone} onClick={onCall}>
+              Call
+            </Button>
           )}
           {email && (
             <Button
