@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { createElement } from "react";
 import { FaFacebookMessenger, FaInstagram, FaMeta, FaWhatsapp } from "react-icons/fa6";
+import { RiOpenaiFill } from "react-icons/ri";
 import { SiGoogleads, SiGoogleanalytics, SiGooglesearchconsole } from "react-icons/si";
 import { SOCIAL_PORTAL_URL } from "../config/env";
 
@@ -186,6 +187,12 @@ export const SidebarData = [
         link: `google-ads-insights`,
         access: "Google Ads Insights",
         icon: brand(SiGoogleads),
+      },
+      {
+        name: "ChatGPT Ads",
+        link: `chatgpt-ads`,
+        access: "Google Ads Insights",
+        icon: brand(RiOpenaiFill),
       },
       {
         name: "Meta",

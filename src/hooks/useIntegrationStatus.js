@@ -16,6 +16,7 @@ const NOT_CONNECTED = {
   exotel: false,
   metaWhatsapp: false,
   googleAdsInsight: { status: false, lastSyncTime: null },
+  chatgptAds: false,
 };
 
 // gian-new's app ids -> the keys the pages have always read
@@ -25,6 +26,7 @@ const KEYS = {
   exotel: "exotel",
   gmail: "gmail",
   google_analytics: "google_analytics",
+  chatgpt_ads: "chatgptAds",
 };
 
 // The flags gian keeps drift (a Meta disconnect came back on the next read,

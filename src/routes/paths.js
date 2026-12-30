@@ -81,6 +81,7 @@ export const PAGES = {
 
   // Insights, SEO & Meta
   GOOGLE_ADS_INSIGHTS: "google-ads-insights",
+  CHATGPT_ADS: "chatgpt-ads",
   SEO: "seo",
   SEO_LOCAL: "seo/local-seo",
   SEO_WEBSITE: "seo/website-seo",
