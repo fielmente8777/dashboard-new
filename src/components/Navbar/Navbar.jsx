@@ -1,7 +1,7 @@
 import { Bell, Menu, Store } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import useMediaQuery from "../../hooks/useMediaQuery";
 import { useBellRing } from "../Notifications/notificationAlert";
 import { useUnreadNotificationTotal } from "../Notifications/useNotificationFeed";
@@ -31,6 +31,8 @@ export const iconButtonClassName =
 // notifications of any kind until it pays (gian holds them back as well).
 const NotificationBell = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const onExecutiveChatPage = pathname.endsWith(`/${PAGES.CHAT_EXECUTIVE}`);
   // phones get the full Notifications page instead of the slide-over panel
   const isPhone = useMediaQuery("(max-width: 639px)");
   useNotifications();
@@ -76,7 +78,7 @@ const NotificationBell = () => {
       </button>
       <NotificationPanel open={isNotificationsOpen} onClose={closeNotifications} />
       {/* website chatbot visitor asking for a person: rings on every page */}
-      <ExecutiveRequestPopup />
+      {!onExecutiveChatPage && <ExecutiveRequestPopup />}
     </>
   );
 };

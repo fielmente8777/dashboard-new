@@ -1,36 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import WebSocketClient from "../../config/websocketClient";
-import { WEBSOCKET_EVENTS, WS_BASE_URL } from "../../data/constant";
 import {
   useLazyGetExecutiveChatQuery,
   useLazyGetExecutiveChatsQuery,
+  useLazyGetRingingExecutiveQuery,
 } from "../../redux/api/eazbotExecutiveApi";
 import { mergeChat } from "./executiveChat";
+import { openLiveChatStream } from "./liveChatStream";
 
 // if the "closed" message is lost, the pop-up still goes away on its own
-const LOCAL_TIMEOUT_MS = 20_000;
-// in case a websocket message is lost (AGENTS.md: no polling faster than 30 s)
+const LOCAL_TIMEOUT_MS = 5_000;
+// in case a live update is lost (AGENTS.md: no polling faster than 30 s)
 const CHAT_FALLBACK_MS = 30_000;
 
 // Website visitors who ask for a person, and the live chats this person
-// accepted. The websocket only says that something is new; the messages
-// themselves are read over HTTP with the login.
+// accepted. The event stream only says that something is new; who is waiting and
+// the messages themselves are read over HTTP with the login.
 //   requests: ringing, oldest first   chats: open or just ended, oldest first
 export const useExecutiveDesk = (ndid) => {
   const [requests, setRequests] = useState([]);
   const [chats, setChats] = useState([]);
   const [fetchChat] = useLazyGetExecutiveChatQuery();
   const [fetchChats] = useLazyGetExecutiveChatsQuery();
+  const [fetchRinging] = useLazyGetRingingExecutiveQuery();
 
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
   // chats being read now -> true when something newer came in meanwhile
   const readingRef = useRef(new Map());
 
-  const dropRequest = useCallback(
-    (requestId) => setRequests((prev) => prev.filter((r) => r.requestId !== requestId)),
-    [],
-  );
+  // closed, or "Not now": a slow answer must not bring their pop-up back
+  const droppedRef = useRef(new Set());
+
+  const dropRequest = useCallback((requestId) => {
+    droppedRef.current.add(requestId);
+    setRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+  }, []);
 
   const putChat = useCallback((chat) => {
     setChats((prev) =>
@@ -74,38 +78,66 @@ export const useExecutiveDesk = (ndid) => {
     chatsRef.current.filter((c) => !c.ended).forEach((c) => refresh(c.requestId));
   }, [refresh]);
 
+  // the chats this person has open on the server (a reload, a lost answer)
+  const ndidRef = useRef(ndid);
+  ndidRef.current = ndid;
+  const loadChats = useCallback(async () => {
+    const askedFor = ndidRef.current;
+    const { data } = await fetchChats();
+    if (Array.isArray(data) && ndidRef.current === askedFor) data.forEach(putChat);
+  }, [fetchChats, putChat]);
+
   useEffect(() => {
     if (!ndid) return;
     let live = true;
-    // the chats left open before a reload
-    fetchChats().then(({ data }) => {
-      if (live && Array.isArray(data)) data.forEach(putChat);
-    });
+    loadChats();
 
-    const client = new WebSocketClient(WS_BASE_URL);
-    client.connect(({ event, data }) => {
-      if (!data?.requestId || String(data.ndid) !== String(ndid)) return;
-      if (event === WEBSOCKET_EVENTS.EAZBOT_EXECUTIVE_REQUEST) {
-        setRequests((prev) =>
-          prev.some((r) => r.requestId === data.requestId)
-            ? prev
-            : [...prev, { ...data, receivedAt: Date.now() }],
-        );
-      } else if (event === WEBSOCKET_EVENTS.EAZBOT_EXECUTIVE_CLOSED) {
-        dropRequest(data.requestId);
-      } else if (event === WEBSOCKET_EVENTS.EAZBOT_EXECUTIVE_CHAT) {
-        if (chatsRef.current.some((c) => c.requestId === data.requestId)) refresh(data.requestId);
+    // one read at a time; a ring that comes in during it reads again
+    let reading = false;
+    let again = false;
+    const loadRinging = async () => {
+      if (reading) {
+        again = true;
+        return;
       }
-      // on every (re)connect: what was said while the socket was down
-    }, refreshOpen);
+      reading = true;
+      const { data } = await fetchRinging();
+      reading = false;
+      if (!live) return;
+      if (again) {
+        again = false;
+        loadRinging();
+      }
+      if (!Array.isArray(data)) return;
+      const now = Date.now();
+      setRequests((prev) => {
+        const known = new Set([...droppedRef.current, ...prev.map((r) => r.requestId)]);
+        const fresh = data.filter((r) => !known.has(r.requestId));
+        // the time left is counted on this device: the server's clock may differ
+        return fresh.length ? [...prev, ...fresh.map((r) => ({ ...r, endsAt: now + r.msLeft }))] : prev;
+      });
+    };
+
+    const closeStream = openLiveChatStream({
+      onEvent: (event, { requestId }) => {
+        if (event === "ring") loadRinging();
+        else if (event === "closed") dropRequest(requestId);
+        else if (event === "chat" && chatsRef.current.some((c) => c.requestId === requestId)) refresh(requestId);
+      },
+      // on every (re)connect: who rang and what was said while it was down
+      onOpen: () => {
+        loadRinging();
+        refreshOpen();
+      },
+    });
 
     return () => {
       live = false;
-      client.close();
+      closeStream();
       setRequests([]);
       setChats([]);
     };
-  }, [ndid, fetchChats, putChat, dropRequest, refresh, refreshOpen]);
+  }, [ndid, fetchRinging, loadChats, dropRequest, refresh, refreshOpen]);
 
   const hasOpenChat = chats.some((c) => !c.ended);
   useEffect(() => {
@@ -122,12 +154,12 @@ export const useExecutiveDesk = (ndid) => {
     const timer = setInterval(() => {
       const cutoff = Date.now() - LOCAL_TIMEOUT_MS;
       setRequests((prev) => {
-        const next = prev.filter((r) => r.receivedAt > cutoff);
+        const next = prev.filter((r) => r.endsAt > cutoff);
         return next.length === prev.length ? prev : next;
       });
     }, 1000);
     return () => clearInterval(timer);
   }, [requests.length]);
 
-  return { requests, dropRequest, chats, putChat, dropChat, refresh };
+  return { requests, dropRequest, chats, loadChats, putChat, dropChat, refresh };
 };

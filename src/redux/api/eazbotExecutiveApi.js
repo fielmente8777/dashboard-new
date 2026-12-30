@@ -1,13 +1,12 @@
 import { baseApi } from "./baseApi";
 
-// "Speak to our executive" from the website chatbot (gian:
-// /api/v1/eazbot-web/executive, controllers/eazbotExecutive.controller.ts).
-// The ring and "something new in the chat" come over the websocket
-// (EazbotExecutive/useExecutiveDesk). A chat is
-// { requestId, visitor, messages: [{ seq, from, text, at, clientId }], ended, endedBy }.
-const URL = "/api/v1/eazbot-web/executive";
+// "Speak to our executive" from the website chatbot (gian-new: modules/live-chat).
+// The ring and "something new in the chat" come over its event stream
+// (EazbotExecutive/liveChatStream). A chat is
+// { requestId, visitor, visitorAway, messages: [{ seq, from, text, at, clientId }], ended, endedBy }.
+const URL = "/api/v1/live-chat";
 const chatUrl = (requestId, action) => `${URL}/${encodeURIComponent(requestId)}/${action}`;
-const extraOptions = { service: "node" };
+const extraOptions = { service: "app" };
 const transformResponse = (response) => response?.data || null;
 
 export const eazbotExecutiveApi = baseApi.injectEndpoints({
@@ -19,6 +18,13 @@ export const eazbotExecutiveApi = baseApi.injectEndpoints({
       transformResponse,
       extraOptions,
     }),
+    // who is waiting now: [{ requestId, hid, visitor, msLeft }]
+    getRingingExecutive: build.query({
+      query: () => `${URL}/ringing`,
+      transformResponse,
+      extraOptions,
+      keepUnusedDataFor: 0,
+    }),
     // the chats this person has open (after a reload)
     getExecutiveChats: build.query({
       query: () => `${URL}/chats`,
@@ -27,7 +33,7 @@ export const eazbotExecutiveApi = baseApi.injectEndpoints({
       keepUnusedDataFor: 0,
     }),
     getExecutiveChat: build.query({
-      query: (requestId) => chatUrl(requestId, "chat"),
+      query: (requestId) => `${URL}/${encodeURIComponent(requestId)}`,
       transformResponse,
       extraOptions,
       keepUnusedDataFor: 0,
@@ -49,6 +55,7 @@ export const eazbotExecutiveApi = baseApi.injectEndpoints({
 
 export const {
   useAcceptExecutiveRequestMutation,
+  useLazyGetRingingExecutiveQuery,
   useLazyGetExecutiveChatsQuery,
   useLazyGetExecutiveChatQuery,
   useReplyExecutiveChatMutation,

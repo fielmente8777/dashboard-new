@@ -22,6 +22,7 @@ import {
   Hourglass,
   Inbox,
   Globe,
+  Headset,
   Hotel,
   Image,
   LayoutDashboard,
@@ -83,7 +84,8 @@ export const SidebarData = [
       // WhatsApp chats whose 24-hour reply window is closing
       { name: "Reply windows", link: `channel/wa/reply-windows`, icon: sub(Hourglass) },
       { name: "WhatsApp", link: `channel/wa/chat`, icon: brand(FaWhatsapp) },
-     { name: "Instagram", link: `channel/ig/chat`, icon: brand(FaInstagram) },
+      { name: "Instagram", link: `channel/ig/chat`, icon: brand(FaInstagram) },
+      { name: "Website live chat", link: `channel/eb/live-chat`, icon: sub(Headset) },
     ],
   },
   {

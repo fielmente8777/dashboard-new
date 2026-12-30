@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test: dynamic booking search</title>
+<link rel="stylesheet" href="./test.css">
+<script defer src="http://localhost:8000/api/v1/booking/deep-links/search.js"></script>
+</head>
+<body>
+<main class="test-client">
+<h1>Hotel website · dynamic booking search</h1>
+<p>Stands in for a client's hotel website. Nothing about the guest is hardcoded: the guest fills the form,
+Eazotel adds the hotel's saved settings and redirects to the booking engine. Test data only.</p>
+
+<label>Saved link code (from the Deep Links dashboard)
+  <input id="code" placeholder="22-character link code" size="30">
+</label>
+<p><small>Tip: open this page with <code>?pc=ADPROMO&amp;utm_source=google</code> to check that campaign values are carried over.</small></p>
+
+<h2>A. Tagged form (recommended for client sites)</h2>
+<form id="formA" data-eazotel-booking="">
+  <label>Check-in <input type="date" data-eazotel-field="checkIn" required></label>
+  <label>Check-out <input type="date" data-eazotel-field="checkOut" required></label>
+  <label>Adults <input type="number" min="1" value="2" data-eazotel-field="adults"></label>
+  <label>Children (group 1) <input type="number" min="0" value="0" data-eazotel-field="child:1"></label>
+  <label>Children (group 2) <input type="number" min="0" value="0" data-eazotel-field="child:2"></label>
+  <label>Promo code <input type="text" data-eazotel-field="promo"></label>
+  <button type="submit">Search rooms</button>
+</form>
+
+<h2>B. An existing form with no tags (guessed from names, dd/mm/yyyy dates)</h2>
+<form id="formB" data-eazotel-booking="">
+  <input name="arrival" placeholder="Arrival dd/mm/yyyy">
+  <input name="departure" placeholder="Departure dd/mm/yyyy">
+  <select name="no_of_adults"><option>1</option><option selected>2</option><option>3</option></select>
+  <select name="kids"><option>0</option><option>1</option><option>2</option></select>
+  <input name="coupon" placeholder="Coupon">
+  <button type="submit">Book now</button>
+</form>
+
+<h2>C. React / JS state (no form)</h2>
+<button type="button" id="jsButton">Book 2 adults, 1 child, 3 nights from 10 days ahead</button>
+
+<h2>Generated URL (preview, not followed)</h2>
+<pre id="preview">Enter a code, then press a button with Shift held to preview instead of redirecting.</pre>
+</main>
+<script>
+  var codeInput = document.getElementById('code');
+  try { codeInput.value = localStorage.getItem('eazotelSearchCode') || ''; } catch (e) {}
+  function syncCode() {
+    try { localStorage.setItem('eazotelSearchCode', codeInput.value.trim()); } catch (e) {}
+    document.querySelectorAll('form[data-eazotel-booking]').forEach(function (f) { f.setAttribute('data-eazotel-booking', codeInput.value.trim()); });
+  }
+  codeInput.addEventListener('input', syncCode); syncCode();
+
+  function iso(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); }
+  var shift = false;
+  addEventListener('keydown', function (e) { shift = e.shiftKey; });
+  addEventListener('keyup', function (e) { shift = e.shiftKey; });
+
+  // Shift+submit shows the deep link from the API instead of redirecting.
+  document.addEventListener('submit', function (e) {
+    if (!shift) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var url = EazotelBooking.url(codeInput.value.trim(), EazotelBooking.readForm(e.target));
+    fetch(url + '&format=json').then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById('preview').textContent = JSON.stringify(d, null, 2);
+    });
+  }, true);
+
+  document.getElementById('jsButton').addEventListener('click', function () {
+    EazotelBooking.redirect(codeInput.value.trim(), {
+      checkIn: iso(10), checkOut: iso(13), adults: 2, childGroups: { '1': 0, '2': 1 }
+    });
+  });
+</script>
+</body>
+</html>

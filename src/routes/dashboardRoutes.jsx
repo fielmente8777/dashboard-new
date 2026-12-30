@@ -60,6 +60,7 @@ export const dashboardRoutes = [
   { path: PAGES.CHAT_INSTAGRAM, lazy: page(() => import("../pages/ConversationalTool/InstagramDM/InstagramDM")) },
   { path: PAGES.CHAT_FACEBOOK, lazy: page(() => import("../pages/ConversationalTool/Facebook/Facebook")) },
   { path: PAGES.CHAT_EAZBOT, lazy: page(() => import("../pages/ConversationalTool/Eazbot/EazbotChat")) },
+  { path: PAGES.CHAT_EXECUTIVE, lazy: page(() => import("../pages/ConversationalTool/ExecutiveLiveChat")) },
   { path: PAGES.CONVERSATIONAL_TOOL, lazy: page(() => import("../pages/ConversationalTool/ConversationalTool")) },
 
   // Leads management

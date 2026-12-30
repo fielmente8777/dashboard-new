@@ -39,6 +39,7 @@ export const PAGES = {
   CHAT_WHATSAPP: "channel/inbox/whatsapp",
   CHAT_INSTAGRAM: "channel/inbox/instagram",
   CHAT_EAZBOT: "channel/inbox/chatbot",
+  CHAT_EXECUTIVE: "channel/eb/live-chat",
   CHAT_WHATSAPP_WINDOWS: "channel/wa/reply-windows",
   CHAT_FACEBOOK: "channel/fb/chat",
   // old addresses (bookmarks), sent on to the inbox

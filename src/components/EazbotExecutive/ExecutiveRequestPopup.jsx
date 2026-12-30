@@ -2,6 +2,7 @@ import { CalendarDays, Headset, Mail, Phone, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useToast } from "../../context/ToastContext";
 import { useTenant } from "../../hooks/useTenant";
+import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { useAcceptExecutiveRequestMutation } from "../../redux/api/eazbotExecutiveApi";
 import { playNotificationSound } from "../Notifications/notificationAlert";
 import Button from "../ui/Button";
@@ -12,9 +13,9 @@ import { useExecutiveDesk } from "./useExecutiveDesk";
 import { readableDate } from "./visitorDates";
 
 // A visitor on the hotel's website pressed "Speak to our executive" in the
-// chatbot. Every logged-in dashboard of the hotel rings for 15 s; the first
+// chatbot. Every logged-in dashboard open on that hotel rings for 15 s; the first
 // Accept takes it and a live chat opens here (ExecutiveChatPanel). Nobody
-// accepts -> gian closes it and the visitor reads "Our people might be busy".
+// accepts -> gian-new closes it and the visitor reads "Our people might be busy".
 
 const RING_EVERY_MS = 3000;
 
@@ -37,10 +38,13 @@ const VisitorDetails = ({ visitor = {} }) => {
   );
 };
 
-const ExecutiveRequestPopup = () => {
-  const { ndid } = useTenant();
+const ExecutiveRequestPopup = ({ inline = false }) => {
+  const { ndid, hid } = useTenant();
   const { showToast } = useToast();
-  const { requests, dropRequest: drop, chats, putChat, dropChat, refresh } = useExecutiveDesk(ndid);
+  const { requests: accountRequests, dropRequest: drop, chats, loadChats, putChat, dropChat, refresh } =
+    useExecutiveDesk(ndid);
+  // an account can have several hotels: only the one open here rings
+  const requests = accountRequests.filter((r) => String(r.hid) === hid);
   const [accept, { isLoading }] = useAcceptExecutiveRequestMutation();
   // the chat just accepted: the panel opens on it
   const [openRequest, setOpenRequest] = useState(null);
@@ -74,15 +78,17 @@ const ExecutiveRequestPopup = () => {
       drop(ringing.requestId);
     } catch (error) {
       drop(ringing.requestId);
+      // the answer may be lost although the chat is ours: show it if so
+      if (error?.status !== 409 && error?.status !== 410) loadChats();
       showToast({
-        message: error?.data?.message || "Could not take this chat. Please try again.",
+        message: getApiErrorMessage(error, "Could not take this chat. Please try again."),
         type: error?.status === 409 || error?.status === 410 ? "info" : "error",
       });
     }
   };
 
   const secondsLeft = ringing
-    ? Math.max(0, Math.ceil((ringing.receivedAt + 15_000 - now) / 1000))
+    ? Math.max(0, Math.ceil((ringing.endsAt - now) / 1000))
     : 0;
   const name = ringing?.visitor?.name || "A website visitor";
 
@@ -100,6 +106,7 @@ const ExecutiveRequestPopup = () => {
         putChat={putChat}
         dropChat={dropChat}
         refresh={refresh}
+        inline={inline}
       />
       <Dialog
         open={Boolean(ringing)}

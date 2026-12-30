@@ -143,7 +143,7 @@ const Composer = ({ chat, onSent, onEnded }) => {
 // the rest of the dashboard. It keeps clear of the AI assistant's corner; on a
 // phone it fills the screen. Minimised, it is a small button under the top bar.
 //   openRequest: { requestId } of the chat just accepted (shown at once)
-const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh }) => {
+const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, inline = false }) => {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const [endChat, { isLoading: isEnding }] = useEndExecutiveChatMutation();
@@ -181,7 +181,24 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh }) 
     if (ring) playNotificationSound();
   }, [chats]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!active) return null;
+  if (!active) {
+    if (!inline) return null;
+    return (
+      <section className="flex h-full min-h-72 flex-col overflow-hidden rounded-xl border border-app-border! bg-app-surface text-app-text">
+        <header className="flex shrink-0 items-center gap-2 border-b border-app-border! px-4 py-3">
+          <span className="size-2 rounded-full bg-gray-400" />
+          <h2 className="text-sm font-semibold">Website live chat</h2>
+        </header>
+        <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <Icon icon={MessageCircle} size={28} className="text-app-text-faint" />
+          <p className="mt-3 text-sm font-semibold">No active website chats</p>
+          <p className="mt-1 max-w-sm text-sm text-app-text-muted">
+            When a visitor asks to speak to an executive, accept their request and the conversation will appear here.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   const unread = (chat) => unreadCount(chat, seen[chat.requestId]);
   const totalUnread = chats.reduce((sum, chat) => sum + unread(chat), 0);
@@ -201,7 +218,7 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh }) 
     }
   };
 
-  if (minimised) {
+  if (minimised && !inline) {
     return createPortal(
       <button
         type="button"
@@ -220,23 +237,25 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh }) 
     );
   }
 
-  return createPortal(
+  const panel = (
     <section
       aria-label="Live chat with website visitors"
-      className="anim-pop fixed inset-0 z-[9995] flex flex-col overflow-hidden bg-app-surface text-app-text shadow-2xl sm:inset-auto sm:bottom-6 sm:right-24 sm:z-[9994] sm:h-[min(32rem,calc(100dvh-7rem))] sm:w-96 sm:rounded-xl sm:border sm:border-app-border!"
+      className={inline
+        ? "flex h-full min-h-72 flex-col overflow-hidden rounded-xl border border-app-border! bg-app-surface text-app-text"
+        : "anim-pop fixed inset-0 z-[9995] flex flex-col overflow-hidden bg-app-surface text-app-text shadow-2xl sm:inset-auto sm:bottom-6 sm:right-24 sm:z-[9994] sm:h-[min(32rem,calc(100dvh-7rem))] sm:w-96 sm:rounded-xl sm:border sm:border-app-border!"}
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-app-border! px-4 py-2.5">
-        <span className={`size-2 shrink-0 rounded-full ${active.ended ? "bg-gray-400" : "bg-emerald-500"}`} />
+        <span className={`size-2 shrink-0 rounded-full ${active.ended ? "bg-gray-400" : active.visitorAway ? "bg-amber-500" : "bg-emerald-500"}`} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{chatName(active)}</h2>
-          <p className="text-xs text-app-text-muted">{active.ended ? "Chat ended" : "Live chat"}</p>
+          <p className="text-xs text-app-text-muted">{active.ended ? "Chat ended" : active.visitorAway ? "The visitor may have left" : "Live chat"}</p>
         </div>
         {!active.ended && (
           <Button variant="secondary" size="sm" onClick={handleEnd} loading={isEnding}>
             End chat
           </Button>
         )}
-        <IconButton icon={Minus} label="Minimise" onClick={() => setMinimised(true)} />
+        {!inline && <IconButton icon={Minus} label="Minimise" onClick={() => setMinimised(true)} />}
         {active.ended && <IconButton icon={X} label="Close chat" onClick={() => dropChat(active.requestId)} />}
       </header>
 
@@ -273,9 +292,9 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh }) 
           onEnded={() => refresh(active.requestId)}
         />
       )}
-    </section>,
-    document.body,
+    </section>
   );
+  return inline ? panel : createPortal(panel, document.body);
 };
 
 export default ExecutiveChatPanel;
