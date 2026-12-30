@@ -125,6 +125,16 @@ const LONGEST_QUESTION = 400;
 
 export const isPassedOn = (text) => PASSED_ON.some((rule) => rule.test(text));
 
+// greetings and thanks, unless they carry a number (a price, a time)
+const COURTESY = /^[^\p{L}]*(?:thank(?:s| ?you)|we look forward|we would be delighted|welcome|good (?:morning|afternoon|evening)|namask?ar|namaste|hello|hi|dear|(?:warm |best )?regards)\b[^\d₹]*$/iu;
+
+// what a team message says, without "our team will call you" and greetings
+const factsOf = (text) =>
+  text
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .filter((sentence) => sentence.trim() && !isPassedOn(sentence) && !COURTESY.test(sentence))
+    .join(" ");
+
 // -> { answers: [{ question, answer, at }], unanswered: [{ question, count, at }] }
 export const lessonsFrom = (exchanges, { from = 0, faqs = [] } = {}) => {
   const fresh = exchanges.filter((exchange) => exchange.at > from).sort((a, b) => b.at - a.at);
@@ -139,7 +149,7 @@ export const lessonsFrom = (exchanges, { from = 0, faqs = [] } = {}) => {
   fresh.forEach((exchange) => {
     const question = redact(exchange.question.join(" "), exchange.guestName).trim();
     // automatic texts and "our team will respond soon" are not answers
-    const team = exchange.team.filter((text) => seen.get(plain(text)) < REPEATED && !isPassedOn(text));
+    const team = exchange.team.filter((text) => seen.get(plain(text)) < REPEATED).map(factsOf).filter(Boolean);
     const answer = redact(team.join(" "), exchange.guestName).trim();
     // "ok", "thanks" and one-word replies teach nothing
     if (answer.length >= 15 && question.length >= 3) {

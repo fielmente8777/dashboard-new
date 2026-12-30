@@ -90,6 +90,13 @@ test("questions nobody answered are listed too", () => {
   ]);
 });
 
+test("keeps the facts of a team message and drops the rest", () => {
+  const answerTo = (text) => lessonsFrom(exchangesOf([guest("What are the room rates?", 1), team(text, 2)])).answers[0]?.answer;
+  assert.equal(answerTo("Good evening Sir. The room is ₹6,500 plus tax with breakfast for two. Our team will call you shortly."), "The room is ₹6,500 plus tax with breakfast for two.");
+  assert.equal(answerTo("Hello, check-in is from 2 PM."), "Hello, check-in is from 2 PM.");
+  assert.equal(answerTo("Thank you for reaching out 🌄 Our team will respond within 15–30 minutes during working hours.\n\nWe look forward to hosting you."), undefined);
+});
+
 test("reads what the AI wrote above a button", () => {
   const button = { ...ai("", 2), body: undefined, messageType: "interactive", interactive: { body: { text: "For your stay, our team can help with your booking." } } };
   const { unanswered } = lessonsFrom(exchangesOf([guest("I want to book from 1 to 3 January", 1), button]));
