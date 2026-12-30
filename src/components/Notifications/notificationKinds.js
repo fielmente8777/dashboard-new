@@ -86,6 +86,8 @@ export const NOTIFICATION_TYPE_LABELS = {
   "messenger.message.new": { label: "Messenger messages", hint: "Every new message in an existing Messenger chat." },
   "messenger.handoff": { label: "Messenger AI handovers", hint: "The Messenger AI agent hands a chat to your team." },
   "whatsapp.handoff": { label: "WhatsApp AI handovers", hint: "The WhatsApp AI agent hands a chat to your team." },
+  "whatsapp.credits.low": { label: "WhatsApp credits running low", hint: "Before your campaigns and template messages stop, and when automatic recharge needs you." },
+  "whatsapp.credits.recharged": { label: "WhatsApp credits recharged", hint: "An automatic recharge has reached your credits." },
   "call.balance.low": { label: "Calling balance running low", hint: "About 2 days before the Exotel balance runs out (admins and people who make calls)." },
   "call.balance.empty": { label: "Calling balance used up", hint: "Calls stop until the Exotel account is recharged." },
   "system.announcement": { label: "Eazotel announcements", hint: "Product news and important account updates." },

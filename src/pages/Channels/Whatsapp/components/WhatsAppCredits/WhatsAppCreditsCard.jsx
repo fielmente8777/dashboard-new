@@ -1,5 +1,6 @@
 import { AlertCircle, Info, Plus, RefreshCw, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import Button from "../../../../../components/ui/Button";
 import Card from "../../../../../components/ui/Card";
@@ -14,6 +15,7 @@ import {
   verifyWhatsAppCreditPayment,
 } from "../../../../../redux/api/whatsappBusinessApi";
 import AddCreditsModal from "./AddCreditsModal";
+import AutoRecharge from "./AutoRecharge";
 import ProgressBar from "./ProgressBar";
 import StaffWalletPanel from "./StaffWalletPanel";
 import UsageBreakdown from "./UsageBreakdown";
@@ -53,6 +55,7 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
   const [loading, setLoading] = useState(!billingProp);
   const [error, setError] = useState(null);
   const { showToast } = useToast();
+  const hid = useSelector((state) => state.userProfile.hid);
   // the tab and the statement's month live in the address (?view=statement&month=2026-11),
   // so a refresh or a shared link opens the same view
   const [searchParams, setSearchParams] = useSearchParams();
@@ -251,6 +254,8 @@ const WhatsAppCreditsCard = ({ billing: billingProp }) => {
               Low balance. Paid messages stop sending when the wallet reaches zero.
             </div>
           )}
+
+          {!billingProp && <AutoRecharge hid={hid} onChanged={fetchBilling} />}
 
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat label="Available balance" value={formatMoney(balance, currency)} />

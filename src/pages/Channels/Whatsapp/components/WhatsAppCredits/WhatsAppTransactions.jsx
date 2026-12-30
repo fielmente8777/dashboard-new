@@ -150,6 +150,12 @@ const WhatsAppTransactions = ({ refreshKey = 0, currency = "INR" }) => {
                 <tr key={t._id}>
                   <td className="px-4 py-3 whitespace-nowrap text-app-text">
                     {formatDateTime(t.paidAt || t.createdAt)}
+                    {t.source === "auto" && (
+                      <span className="block text-xs text-app-text-faint">Automatic recharge</span>
+                    )}
+                    {t.source === "auto_setup" && (
+                      <span className="block text-xs text-app-text-faint">Automatic recharge approved</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-app-text-muted">
                     {t.razorpayPaymentId || "—"}
