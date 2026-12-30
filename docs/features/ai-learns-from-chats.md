@@ -6,7 +6,7 @@
 
 1. Reads the guest chats on WhatsApp, Instagram and Messenger: the last 30 days the first time, then only what is new since the last run. If some chats could not be read, the next run goes over them again.
 2. Takes the answers **the team** wrote. The AI compares them with the knowledge base and returns only what is missing.
-3. Lists the questions the AI **passed to the team** without an answer in the chat, with how often guests asked. Answer one here and it becomes an FAQ.
+3. Lists the questions that got **no real answer**, with how often guests asked: the AI passed them to the team, replied without any facts ("Of course. What would you like to know?"), or nobody replied. Answer one here and it becomes an FAQ, so the same mistake is not made again.
 4. The hotel ticks what is right, adds it, and presses **Save changes**. Every channel uses it from the next message: WhatsApp, Instagram, Messenger and the website chat share one knowledge base.
 
 ## What keeps wrong answers out
@@ -15,7 +15,7 @@
 | --- | --- |
 | A price, offer or refund was for one guest | Marked **Check first** and not ticked, also when only the field is about money (a room's `rate_from`) |
 | The team said something different from the knowledge base | Shown side by side; the current value stays unless the hotel ticks the new one |
-| Automatic messages look like answers | Templates, and the same text in three or more chats, are ignored |
+| Automatic messages look like answers | Templates, the same text in three or more chats, and "our team will respond soon" are ignored |
 | Guests' personal details | Names, numbers, emails and links are removed in the browser before the AI reads anything |
 
 Reading chats does not mark them as read and sends nothing. AI credits are used only when the team has new answers.

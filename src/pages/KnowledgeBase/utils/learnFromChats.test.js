@@ -66,10 +66,40 @@ test("questions the AI passed on are listed once, unless the FAQs have them", ()
   assert.deepEqual(unanswered.map(({ question, count }) => [question, count]), [["what is the pet fee", 2]]);
 });
 
+test("questions nobody answered are listed too", () => {
+  const hello = "Namaste! Thank you for reaching out. We would be delighted to welcome you.";
+  const tap = (body, minute) => ({ ...guest(body, minute), messageType: "interactive" });
+  const exchanges = [
+    ...exchangesOf([guest("What is the plan on new year", 1)]),
+    ...exchangesOf([guest("What is the plan on New Year?", 2), team("Our team will respond within 15 minutes during working hours.", 3)]),
+    ...exchangesOf([guest("Room for 3 guests on the 30th", 4), team(hello, 5)]),
+    ...exchangesOf([guest("Do you take cards?", 6), team(hello, 7)]),
+    ...exchangesOf([guest("Is there a lift?", 8), team(hello, 9)]),
+    // not guests' questions: a tapped button, another business's greeting, an advert
+    ...exchangesOf([tap("Check availability", 10)]),
+    ...exchangesOf([guest("Thank you for contacting Sunrise Travels. We are currently away.", 11)]),
+    ...exchangesOf([guest(`Grow your hotel fast! ${"More bookings. ".repeat(40)}`, 12)]),
+  ];
+  const { answers, unanswered } = lessonsFrom(exchanges);
+  assert.equal(answers.length, 0);
+  assert.deepEqual(unanswered.map(({ question, count }) => [question, count]), [
+    ["What is the plan on New Year?", 2],
+    ["Is there a lift?", 1],
+    ["Do you take cards?", 1],
+    ["Room for 3 guests on the 30th", 1],
+  ]);
+});
+
+test("reads what the AI wrote above a button", () => {
+  const button = { ...ai("", 2), body: undefined, messageType: "interactive", interactive: { body: { text: "For your stay, our team can help with your booking." } } };
+  const { unanswered } = lessonsFrom(exchangesOf([guest("I want to book from 1 to 3 January", 1), button]));
+  assert.equal(unanswered.length, 1);
+});
+
 test("knows when the AI left it to the team", () => {
-  for (const text of ["Our reservations team will confirm the price.", "Let me connect you with the front desk.", "I don't have that information.", "Hamari team aapko bata degi."])
+  for (const text of ["Our reservations team will confirm the price.", "Let me connect you with the front desk.", "I don't have that information.", "Hamari team aapko bata degi.", "Of course. What would you like to know more about?", "Certainly! What would you like more information about?", "Our team will get back to you here about the package."])
     assert.equal(isPassedOn(text), true, text);
-  for (const text of ["Yes, breakfast is ₹799 per person.", "Our team loves welcoming families."]) assert.equal(isPassedOn(text), false, text);
+  for (const text of ["Yes, breakfast is ₹799 per person.", "Our team loves welcoming families.", "Of course! Rooms start from ₹6,091. What would you like to know about them?"]) assert.equal(isPassedOn(text), false, text);
 });
 
 test("reads chats with something new, never more than 30 days back", () => {

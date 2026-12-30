@@ -4,8 +4,8 @@ import { mergeDocumentAdditions } from "./kbMerge.js";
 //
 // - answers the TEAM wrote become text the document importer reads: it compares
 //   them with the knowledge base and returns only what is new
-// - questions the AI passed to the team, with no answer in the chat, are listed
-//   so the hotel can answer them once
+// - questions that got no real answer (the AI passed them on or gave no facts, or
+//   nobody replied) are listed, so the hotel can answer them once
 //
 // Guests' names, numbers, emails and links are taken out before anything is sent.
 
@@ -29,7 +29,7 @@ const plain = (text) =>
 
 // --- reading the chats -------------------------------------------------------
 
-export const textOf = (message) => String(message.text || message.body || message.transcript || "").trim();
+export const textOf = (message) => String(message.text || message.body || message.transcript || message.interactive?.body?.text || "").trim();
 const sentAt = (message) => timeOf(message.timestamp || message.createdAt);
 
 // "guest" | "ai" | "team" | "auto" (templates, flows, messages that were not sent)
@@ -65,9 +65,9 @@ export const exchangesOf = (messages, guestName = "") => {
   let current = null;
 
   list.forEach((message) => {
-    const text = textOf(message);
-    if (!text) return;
     const author = authorOf(message);
+    const text = textOf(message);
+    if (!text && !(author === "guest" && message.messageType === "interactive")) return;
     if (author === "auto") return;
 
     if (author === "guest") {
@@ -75,7 +75,8 @@ export const exchangesOf = (messages, guestName = "") => {
         current = { question: [], team: [], ai: [], guestName, at: 0 };
         exchanges.push(current);
       }
-      current.question.push(text);
+      // a tapped button or a sent form ("Check availability") is not a question
+      if (message.messageType !== "interactive") current.question.push(text);
     } else if (current) {
       current[author].push(text);
     }
@@ -110,12 +111,18 @@ export const redact = (text, guestName = "") => {
 
 // the AI left it to the team instead of answering
 const PASSED_ON = [
-  /\b(?:our|the)\s+(?:\w+\s+)?(?:team|desk|staff|reservations?)\b.{0,60}\b(?:will|can|shall|to)\b.{0,40}\b(?:confirm|share|get back|get in touch|contact|reach|call|check|send|help)/i,
+  /\b(?:our|the)\s+(?:\w+\s+)?(?:team|desk|staff|reservations?)\b.{0,60}\b(?:will|can|shall|to)\b.{0,40}\b(?:confirm|share|get back|get in touch|contact|reach|respond|reply|call|check|send|help)/i,
   /\b(?:let me|i['’]?ll|i will)\b.{0,30}\b(?:connect you|check with|confirm with|have the team|get the team|ask the team)/i,
   /\b(?:don['’]?t|do not) have\b.{0,30}\b(?:detail|information|info)\b/i,
   /\bteam\b.{0,40}\b(?:confirm kar|bata|sampark|contact kar)/i,
   /टीम.{0,60}(?:बता|संपर्क|पुष्टि|जानकारी)/,
+  // "Of course. What would you like to know?": a question back, and no facts
+  /^(?:of course|certainly|sure|yes)\b[\s\S]{0,12}\bwhat would you like\b.{0,30}\b(?:know|information|info)\b.{0,20}$/i,
 ];
+// greetings other businesses send by themselves, and adverts
+const NOT_A_GUEST = /\bthank(?:s| ?you) for (?:contacting|reaching|connecting|your message)\b|\bcurrently away\b/i;
+const LONGEST_QUESTION = 400;
+
 export const isPassedOn = (text) => PASSED_ON.some((rule) => rule.test(text));
 
 // -> { answers: [{ question, answer, at }], unanswered: [{ question, count, at }] }
@@ -131,14 +138,17 @@ export const lessonsFrom = (exchanges, { from = 0, faqs = [] } = {}) => {
 
   fresh.forEach((exchange) => {
     const question = redact(exchange.question.join(" "), exchange.guestName).trim();
-    const answer = redact(exchange.team.filter((text) => seen.get(plain(text)) < REPEATED).join(" "), exchange.guestName).trim();
+    // automatic texts and "our team will respond soon" are not answers
+    const team = exchange.team.filter((text) => seen.get(plain(text)) < REPEATED && !isPassedOn(text));
+    const answer = redact(team.join(" "), exchange.guestName).trim();
     // "ok", "thanks" and one-word replies teach nothing
     if (answer.length >= 15 && question.length >= 3) {
       answers.push({ question, answer, at: exchange.at });
       return;
     }
     const key = plain(question);
-    if (key.length < 8 || known.has(key) || exchange.team.length || !exchange.ai.some(isPassedOn)) return;
+    const answered = team.length > 0 || exchange.ai.some((text) => !isPassedOn(text));
+    if (answered || key.length < 8 || known.has(key) || question.length > LONGEST_QUESTION || NOT_A_GUEST.test(question)) return;
     const same = open.get(key);
     if (same) same.count += 1;
     else open.set(key, { question, count: 1, at: exchange.at });

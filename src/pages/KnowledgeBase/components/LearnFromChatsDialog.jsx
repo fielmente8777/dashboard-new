@@ -225,8 +225,8 @@ const LearnFromChatsDialog = ({ open, onClose, kb, setKb, onSectionsChanged }) =
           {questions.length > 0 && (
             <section className="space-y-3">
               <div>
-                <h3 className="text-sm font-semibold text-app-text">Questions the AI passed to your team</h3>
-                <p className="text-xs text-app-text-muted">Answer once and the AI answers it from then on. Questions you leave empty come back when a guest asks again.</p>
+                <h3 className="text-sm font-semibold text-app-text">Questions without a real answer</h3>
+                <p className="text-xs text-app-text-muted">The AI passed these on or gave no facts, or nobody replied. Answer once and the AI answers it from then on. Questions you leave empty come back when a guest asks again.</p>
               </div>
               {questions.map(({ question, count }) => (
                 <Field key={question} label={count > 1 ? `${question} (asked ${count} times)` : question}>
