@@ -27,6 +27,7 @@ import { useGetMetaPageOverviewQuery } from "../../redux/api/metaApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { integrationPath } from "../../routes/paths";
 import { addDays, DATE_PRESETS, toISODate } from "../../utils/datePresets";
+import WhatsAppAdsCard from "./components/ads/WhatsAppAdsCard";
 import CreateReportButton from "./components/CreateReportButton";
 import MetaPerformanceCharts from "./components/MetaPerformanceCharts";
 import MetaReportsPanel from "./components/MetaReportsPanel";
@@ -365,7 +366,11 @@ const MetaPageInsights = () => {
       ) : tab === "content" ? (
         <ContentTab hid={hid} period={period} overview={overview} instagramLive={instagramLive} />
       ) : (
-        liveBody()
+        <div className="space-y-4">
+          {/* above the numbers: making an ad must not wait for them to load */}
+          {tab === "ads" && <WhatsAppAdsCard hid={hid} />}
+          {liveBody()}
+        </div>
       )}
     </PageShell>
   );
