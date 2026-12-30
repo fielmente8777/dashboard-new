@@ -18,7 +18,7 @@
     "test:shop-sales": "node --test \"src/pages/ShopSales/*.test.js\"",
     "test:session": "node --test \"src/utils/session.test.js\" \"src/utils/accountFollow.test.js\" \"src/utils/sessionRules.test.js\" \"src/utils/lastLocation.test.js\" \"src/utils/resolveLocation.test.js\"",
     "test:session-view": "node --test \"src/utils/sessionView.test.js\"",
-    "test:lead-chat": "node --test \"src/pages/Leads/*.test.js\" src/pages/Channels/Whatsapp/components/autoReplies.test.js src/components/WhatsApp/templateValues.test.js",
+    "test:lead-chat": "node --test \"src/pages/Leads/*.test.js\" src/pages/Channels/Whatsapp/components/autoReplies.test.js src/pages/Channels/Whatsapp/components/guestMessages.test.js src/components/WhatsApp/templateValues.test.js",
     "test:lead-view": "node --test \"src/utils/leadView.test.js\"",
     "test:billing": "node --test \"src/pages/Billing/*.test.js\"",
     "test:ai-wallet": "node --test \"src/components/AiCredits/*.test.js\" \"src/utils/currency/*.test.js\"",
