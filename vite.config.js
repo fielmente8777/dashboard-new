@@ -21,6 +21,17 @@ export default defineConfig(({ mode }) => {
           secure: false,
           rewrite: (path) => path.replace(/^\/api/, ""),
         },
+        // npm run dev only: gian-new (gn.eazotel.com) allows only the live
+        // dashboard's origin, so localhost calls are blocked by CORS. To use it
+        // locally set VITE_APP_API_URL=http://localhost:3000/gn-api in
+        // .env.development.local; this forwards those calls server-side.
+        "/gn-api": {
+          target: "https://gn.eazotel.com",
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/gn-api/, ""),
+          // a request without an Origin header is a server-to-server call for its CORS check
+          configure: (proxy) => proxy.on("proxyReq", (proxyReq) => proxyReq.removeHeader("origin")),
+        },
       },
       allowedHosts: true,
       hmr: {
