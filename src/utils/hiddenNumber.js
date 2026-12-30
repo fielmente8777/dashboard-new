@@ -15,3 +15,11 @@ export const chatName = (chat) =>
   chat?.name || (chat?.waUsername && `@${chat.waUsername}`) || chatNumber(chat);
 
 export const isLeadNumberHidden = (lead) => String(lead?.Contact || "").trim() === HIDDEN_NUMBER;
+
+// "+91 98765-43210" and "919876543210" are the same number
+export const samePhone = (a, b) => {
+  // a guest who hides their number has a placeholder without digits: the same chat or not
+  if (isPhoneHidden(a) || isPhoneHidden(b)) return a === b;
+  const digits = (value) => String(value || "").replace(/\D/g, "");
+  return Boolean(digits(a)) && digits(a).slice(-10) === digits(b).slice(-10);
+};

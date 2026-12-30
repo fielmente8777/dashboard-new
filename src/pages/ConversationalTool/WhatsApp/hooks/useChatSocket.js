@@ -65,6 +65,7 @@ export const useChatSocket = ({ hid, ndid, openConversation, onUnknownChat, quie
               _id: data._id,
               phone: data.phone,
               name: data.name,
+              waUsername: data.waUsername,
               profile_image: data.profile_image,
               last_message: data.last_message,
               // the guest wrote first: the 24-hour window is open
