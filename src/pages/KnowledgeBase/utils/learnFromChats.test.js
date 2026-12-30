@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  answersDocument,
+  applyLessons,
+  authorOf,
+  exchangesOf,
+  isPassedOn,
+  lessonsFrom,
+  pickChats,
+  redact,
+  reviewItems,
+} from "./learnFromChats.js";
+
+const at = (minute) => new Date(Date.UTC(2026, 11, 30, 10, minute)).toISOString();
+const guest = (body, minute) => ({ sender: "contact", messageType: "text", body, createdAt: at(minute) });
+const team = (body, minute) => ({ sender: "me", messageType: "text", body, status: "read", ai: { focus: [] }, createdAt: at(minute) });
+const ai = (body, minute) => ({ ...team(body, minute), ai: { intent: "pricing" } });
+const kb = (extra = {}) => ({ _id: "1", knowledge_base: { kb_meta: {}, policies: { smoking: "No smoking" }, faqs: [], ...extra } });
+
+test("tells the team's replies from the AI's and automatic ones", () => {
+  assert.equal(authorOf(guest("Hi", 1)), "guest");
+  assert.equal(authorOf(ai("Hello", 1)), "ai");
+  assert.equal(authorOf({ sender: "me", isAi: true, text: "Hello" }), "ai");
+  assert.equal(authorOf(team("Yes, we do", 1)), "team");
+  assert.equal(authorOf({ ...team("Offer", 1), messageType: "template" }), "auto");
+  assert.equal(authorOf({ ...team("Not sent", 1), status: "failed" }), "auto");
+});
+
+test("a chat becomes questions with their answers, in order", () => {
+  const list = exchangesOf([team("Yes, the pool is heated all winter.", 3), guest("Is the pool", 1), guest("heated?", 2), guest("Great", 4)]);
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0].question, ["Is the pool", "heated?"]);
+  assert.deepEqual(list[0].team, ["Yes, the pool is heated all winter."]);
+});
+
+test("guests' details never leave the browser", () => {
+  const clean = redact("Hi Priya, call +91 98765 43210 or mail priya@example.com, pay at https://pay.example/x1 UPI priya@okaxis, booking BK20261230A", "Priya Sharma");
+  assert.doesNotMatch(clean, /priya|98765|example|okaxis|BK2026/i);
+  assert.equal(redact("Rooms from ₹6,091, 9-11 Jan, check-in 2:00 PM"), "Rooms from ₹6,091, 9-11 Jan, check-in 2:00 PM");
+  assert.equal(redact("The annual pass", "Ann"), "The annual pass");
+});
+
+test("only the team's own answers are lessons", () => {
+  const exchanges = [
+    ...exchangesOf([guest("Is the pool heated?", 1), team("Yes, the pool is heated all winter.", 2)]),
+    ...exchangesOf([guest("Any bonfire tonight?", 3), ai("Yes, every evening from 7 PM.", 4)]),
+    ...exchangesOf([guest("Thank you so much", 5), team("Welcome!", 6)]),
+  ];
+  const { answers, unanswered } = lessonsFrom(exchanges);
+  assert.deepEqual(answers.map((a) => a.answer), ["Yes, the pool is heated all winter."]);
+  assert.equal(unanswered.length, 0);
+});
+
+test("the same text in many chats is an automatic message", () => {
+  const hello = "Namaste! Thank you for contacting our resort.";
+  const exchanges = [1, 2, 3].flatMap((n) => exchangesOf([guest(`Hello ${n}`, n), team(hello, n + 10)]));
+  assert.equal(lessonsFrom(exchanges).answers.length, 0);
+});
+
+test("questions the AI passed on are listed once, unless the FAQs have them", () => {
+  const passed = (question, minute) => exchangesOf([guest(question, minute), ai("Our team will share the details with you shortly.", minute + 1)]);
+  const exchanges = [...passed("What is the pet fee?", 1), ...passed("what is the pet fee", 5), ...passed("Do you serve alcohol?", 9)];
+  const { unanswered } = lessonsFrom(exchanges, { faqs: [{ question: "Do you serve alcohol?" }] });
+  assert.deepEqual(unanswered.map(({ question, count }) => [question, count]), [["what is the pet fee", 2]]);
+});
+
+test("knows when the AI left it to the team", () => {
+  for (const text of ["Our reservations team will confirm the price.", "Let me connect you with the front desk.", "I don't have that information.", "Hamari team aapko bata degi."])
+    assert.equal(isPassedOn(text), true, text);
+  for (const text of ["Yes, breakfast is ₹799 per person.", "Our team loves welcoming families."]) assert.equal(isPassedOn(text), false, text);
+});
+
+test("reads only chats with a guest message since the last time", () => {
+  const now = Date.parse("2026-12-30T12:00:00Z");
+  const chats = [
+    { _id: "old", lastInboundAt: "2026-10-01T00:00:00Z" },
+    { _id: "new", lastInboundAt: "2026-12-30T00:00:00Z" },
+    { _id: "ig", last_user_message_at: "2026-12-29T00:00:00Z" },
+    { _id: "template only", last_message: { sender: "me", created_at: "2026-12-30T00:00:00Z" } },
+  ];
+  assert.deepEqual(pickChats(chats, { now }).map((c) => c._id), ["new", "ig"]);
+  assert.deepEqual(pickChats(chats, { now, since: "2026-12-29T12:00:00Z" }).map((c) => c._id), ["new"]);
+});
+
+test("the document keeps to its size and says how many answers it holds", () => {
+  const answers = Array.from({ length: 100 }, (_, n) => ({ question: `Question ${n}`, answer: "a".repeat(2000) }));
+  const { text, used } = answersDocument(answers);
+  assert.ok(text.length <= 60100);
+  assert.ok(used > 20 && used < 100);
+  assert.match(text, /Question 0\n/);
+});
+
+test("the review leaves out what is known and flags money", () => {
+  const items = reviewItems(kb(), {
+    policies: { smoking: "Smoking is fine", noise: "Quiet hours from 10 PM" },
+    faqs: [{ question: "Pet fee?", answer: "₹1,500 a night" }],
+  });
+  assert.deepEqual(items.map(({ id, checkFirst }) => [id, checkFirst]), [["policies.noise", false], ["faqs.0", true]]);
+});
+
+test("applying adds the chosen facts and answers, and changes nothing else", () => {
+  const start = kb({ faqs: [{ id: "faq_pet_fee", question: "Pets?", answer: "Welcome" }] });
+  const [noise] = reviewItems(start, { policies: { noise: "Quiet hours from 10 PM" } });
+  const next = applyLessons(start, { items: [noise], faqs: [{ question: "Pet fee?", answer: " ₹1,500 a night " }], until: Date.parse(at(30)) });
+  assert.equal(next.knowledge_base.policies.noise, "Quiet hours from 10 PM");
+  assert.equal(next.knowledge_base.policies.smoking, "No smoking");
+  assert.deepEqual(next.knowledge_base.faqs[1], { id: "faq_pet_fee_2", question: "Pet fee?", answer: "₹1,500 a night" });
+  assert.equal(next.knowledge_base.kb_meta.learned_until, at(30));
+  assert.equal(start.knowledge_base.faqs.length, 1);
+});
+
+test("facts picked from the same list are all added", () => {
+  const items = reviewItems(kb(), { faqs: [{ question: "A?", answer: "one" }, { question: "B?", answer: "two" }] });
+  assert.equal(applyLessons(kb(), { items }).knowledge_base.faqs.length, 2);
+});

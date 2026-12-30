@@ -1,0 +1,213 @@
+import { mergeDocumentAdditions } from "./kbMerge.js";
+
+// "Learn from chats": what the hotel's guest chats can teach the AI.
+//
+// - answers the TEAM wrote become text the document importer reads: it compares
+//   them with the knowledge base and returns only what is new
+// - questions the AI passed to the team, with no answer in the chat, are listed
+//   so the hotel can answer them once
+//
+// Guests' names, numbers, emails and links are taken out before anything is sent.
+
+const DAY = 24 * 60 * 60 * 1000;
+export const LEARN_DAYS = 30;
+export const MAX_CHATS = 80;
+const MAX_CHARS = 60000;
+// the same text in this many chats is an automatic message, not an answer
+const REPEATED = 3;
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const timeOf = (value) => {
+  const time = new Date(value ?? NaN).getTime();
+  return Number.isNaN(time) ? 0 : time;
+};
+const plain = (text) =>
+  String(text || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+// --- reading the chats -------------------------------------------------------
+
+export const textOf = (message) => String(message.text || message.body || message.transcript || "").trim();
+const sentAt = (message) => timeOf(message.timestamp || message.createdAt);
+
+// "guest" | "ai" | "team" | "auto" (templates, flows, messages that were not sent)
+export const authorOf = (message) => {
+  if (message.sender !== "me") return "guest";
+  if (message.isAi || message.ai?.intent) return "ai";
+  if (message.status === "failed" || (message.messageType || "text") !== "text") return "auto";
+  return "team";
+};
+
+// the last time a guest wrote in this chat (WhatsApp, or Instagram / Messenger)
+export const lastGuestTime = (conversation) =>
+  timeOf(conversation.lastInboundAt || conversation.last_user_message_at) ||
+  (conversation.last_message?.sender === "contact" ? timeOf(conversation.last_message.created_at) : 0);
+
+// chats worth reading: a guest wrote since the last time, newest first
+export const pickChats = (conversations, { since, now = Date.now() } = {}) => {
+  const from = Math.max(now - LEARN_DAYS * DAY, timeOf(since));
+  return (conversations || [])
+    .filter((conversation) => lastGuestTime(conversation) > from)
+    .sort((a, b) => lastGuestTime(b) - lastGuestTime(a));
+};
+
+// Splits a chat into what the guest asked and what came back.
+export const exchangesOf = (messages, guestName = "") => {
+  const list = [...(messages || [])].sort((a, b) => sentAt(a) - sentAt(b));
+  const exchanges = [];
+  let current = null;
+
+  list.forEach((message) => {
+    const text = textOf(message);
+    if (!text) return;
+    const author = authorOf(message);
+    if (author === "auto") return;
+
+    if (author === "guest") {
+      if (!current || current.team.length || current.ai.length) {
+        current = { question: [], team: [], ai: [], guestName, at: 0 };
+        exchanges.push(current);
+      }
+      current.question.push(text);
+    } else if (current) {
+      current[author].push(text);
+    }
+    if (current) current.at = Math.max(current.at, sentAt(message));
+  });
+
+  return exchanges;
+};
+
+// --- privacy -----------------------------------------------------------------
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const redact = (text, guestName = "") => {
+  let clean = String(text || "")
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[link]")
+    .replace(/[\w.+-]+@[\w.-]+/g, "[email]")
+    // phone, booking, card and ID numbers; prices and dates like 9-11 Jan stay
+    .replace(/\+?\d[\d\s().-]{4,}\d/g, (match) => (match.replace(/\D/g, "").length >= 8 ? "[number]" : match))
+    .replace(/\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9-]{8,}\b/g, "[number]");
+
+  String(guestName || "")
+    .split(/\s+/)
+    .filter((part) => /^\p{L}[\p{L}\p{M}.'-]{2,}$/u.test(part))
+    .forEach((part) => {
+      clean = clean.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escapeRegExp(part)}(?![\\p{L}\\p{M}])`, "giu"), "[guest]");
+    });
+  return clean;
+};
+
+// --- what to learn -----------------------------------------------------------
+
+// the AI left it to the team instead of answering
+const PASSED_ON = [
+  /\b(?:our|the)\s+(?:\w+\s+)?(?:team|desk|staff|reservations?)\b.{0,60}\b(?:will|can|shall|to)\b.{0,40}\b(?:confirm|share|get back|get in touch|contact|reach|call|check|send|help)/i,
+  /\b(?:let me|i['’]?ll|i will)\b.{0,30}\b(?:connect you|check with|confirm with|have the team|get the team|ask the team)/i,
+  /\b(?:don['’]?t|do not) have\b.{0,30}\b(?:detail|information|info)\b/i,
+  /\bteam\b.{0,40}\b(?:confirm kar|bata|sampark|contact kar)/i,
+  /टीम.{0,60}(?:बता|संपर्क|पुष्टि|जानकारी)/,
+];
+export const isPassedOn = (text) => PASSED_ON.some((rule) => rule.test(text));
+
+// -> { answers: [{ question, answer, at }], unanswered: [{ question, count, at }] }
+export const lessonsFrom = (exchanges, { since, faqs = [] } = {}) => {
+  const from = timeOf(since);
+  const fresh = exchanges.filter((exchange) => exchange.at > from).sort((a, b) => b.at - a.at);
+
+  const seen = new Map();
+  fresh.forEach((exchange) => new Set(exchange.team.map(plain)).forEach((key) => seen.set(key, (seen.get(key) || 0) + 1)));
+
+  const known = new Set((faqs || []).flatMap((faq) => (isObject(faq) ? [faq.question, ...(faq.variants || [])] : [])).map(plain));
+  const answers = [];
+  const open = new Map();
+
+  fresh.forEach((exchange) => {
+    const question = redact(exchange.question.join(" "), exchange.guestName).trim();
+    const answer = redact(exchange.team.filter((text) => seen.get(plain(text)) < REPEATED).join(" "), exchange.guestName).trim();
+    // "ok", "thanks" and one-word replies teach nothing
+    if (answer.length >= 15 && question.length >= 3) {
+      answers.push({ question, answer, at: exchange.at });
+      return;
+    }
+    const key = plain(question);
+    if (key.length < 8 || known.has(key) || exchange.team.length || !exchange.ai.some(isPassedOn)) return;
+    const same = open.get(key);
+    if (same) same.count += 1;
+    else open.set(key, { question, count: 1, at: exchange.at });
+  });
+
+  return { answers, unanswered: [...open.values()].sort((a, b) => b.count - a.count || b.at - a.at) };
+};
+
+// The text the importer reads: newest answers first, up to its size.
+export const answersDocument = (answers) => {
+  const lines = [
+    "Answers our hotel team gave to guests in chat.",
+    "Add only facts that are true for every guest. Leave out anything about one guest: their dates, their booking, or a special price or discount given to them.",
+    "",
+  ];
+  let size = lines.join("\n").length;
+  let used = 0;
+  for (const { question, answer } of answers) {
+    const block = `Guest asked: ${question}\nOur team answered: ${answer}\n`;
+    if (size + block.length > MAX_CHARS) break;
+    lines.push(block);
+    size += block.length + 1;
+    used += 1;
+  }
+  return { text: lines.join("\n"), used };
+};
+
+// --- review ------------------------------------------------------------------
+
+// money, offers and refunds can be one guest's deal: the hotel ticks these itself
+const CHECK_FIRST = /₹|\b(?:rs|inr)\b\.?|\d\s?%|\b(?:price|rate|tariff|discount|offer|refund\w*|cancel\w*|free|complimentary)\b/i;
+
+const leaves = (value, path = []) => {
+  if (value === null || value === undefined || value === "") return [];
+  if (Array.isArray(value)) return value.flatMap((item, index) => (item ? [{ path: [...path, index], value: item }] : []));
+  if (isObject(value)) return Object.entries(value).flatMap(([key, item]) => leaves(item, [...path, key]));
+  return [{ path, value }];
+};
+
+// the additions with only one of their values
+const only = ({ path, value }) =>
+  path.reduceRight((inner, key) => (typeof key === "number" ? [inner] : { [key]: inner }), value);
+
+// What the importer found, one line per fact. Facts the knowledge base already
+// has (or says differently: see `conflicts`) are left out.
+export const reviewItems = (kb, additions) =>
+  leaves(additions)
+    .filter((leaf) => mergeDocumentAdditions(kb, only(leaf)).changedSections.length > 0)
+    .map((leaf) => ({
+      ...leaf,
+      id: leaf.path.join("."),
+      checkFirst: CHECK_FIRST.test(typeof leaf.value === "string" ? leaf.value : JSON.stringify(leaf.value)),
+    }));
+
+const faqId = (question) => `faq_${plain(question).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "learned"}`;
+
+// Adds the chosen facts and the answers typed for open questions.
+// `until` is remembered, so the next run reads only newer chats.
+export const applyLessons = (kb, { items = [], faqs = [], until }) => {
+  const taken = new Set((kb?.knowledge_base?.faqs || []).map((faq) => faq?.id));
+  const newFaqs = faqs.map(({ question, answer }) => {
+    const base = faqId(question);
+    let id = base;
+    for (let n = 2; taken.has(id); n += 1) id = `${base}_${n}`;
+    taken.add(id);
+    return { id, question: question.trim(), answer: answer.trim() };
+  });
+
+  const next = [...items.map(only), ...(newFaqs.length ? [{ faqs: newFaqs }] : [])].reduce(
+    (current, addition) => mergeDocumentAdditions(current, addition).kb,
+    kb,
+  );
+  if (!until) return next;
+  const body = next.knowledge_base || {};
+  return {
+    ...next,
+    knowledge_base: { ...body, kb_meta: { ...(body.kb_meta || {}), learned_until: new Date(until).toISOString() } },
+  };
+};

@@ -1,4 +1,4 @@
-import { ArrowLeft, FileUp, RefreshCw, Save } from "lucide-react";
+import { ArrowLeft, FileUp, GraduationCap, RefreshCw, Save } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import Button from "../../../components/ui/Button";
@@ -17,6 +17,7 @@ import {
 import { toSectionTab } from "../utils/sectionConfig";
 import ImportDocumentsDialog from "./ImportDocumentsDialog";
 import KnowledgeBaseSection from "./KnowledgeBaseSection";
+import LearnFromChatsDialog from "./LearnFromChatsDialog";
 import TabBar from "./TabBar";
 import MediaTab from "./MediaTab";
 import useKbMediaDraft from "../hooks/useKbMediaDraft";
@@ -53,6 +54,7 @@ const EditableKnowledgeBase = ({
   // Media is a permanent tab, not a dynamic KB section.
   const [selectedTab, setSelectedTab] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [learnOpen, setLearnOpen] = useState(false);
 
   const isMediaSelected = selectedTab === "__media__";
 
@@ -101,6 +103,11 @@ const EditableKnowledgeBase = ({
     sectionEntries.find(([key]) => key === selectedTab) ||
     sectionEntries[0];
 
+  // imported and learned content lives under knowledge_base: show that tab
+  const showKnowledge = (sections) => {
+    if (sections.length && Object.hasOwn(kb, "knowledge_base")) setSelectedTab("knowledge_base");
+  };
+
   // Add a normal Knowledge Base section.
   const handleAddSection = (name) => {
     const key = slugifyKey(name);
@@ -133,6 +140,10 @@ const EditableKnowledgeBase = ({
       }
       actions={
         <div className="flex flex-wrap gap-2">
+          {/* adds what the team told guests, and answers to questions the AI could not answer */}
+          <Button variant="secondary" icon={GraduationCap} onClick={() => setLearnOpen(true)}>
+            Learn from chats
+          </Button>
           {/* adds the content of the hotel's documents to this knowledge base */}
           <Button variant="secondary" icon={FileUp} onClick={() => setImportOpen(true)}>
             Import documents
@@ -156,10 +167,14 @@ const EditableKnowledgeBase = ({
         onClose={() => setImportOpen(false)}
         kb={kb}
         setKb={setKb}
-        // the imported content lives under knowledge_base: show that tab
-        onSectionsChanged={(sections) => {
-          if (sections.length && Object.hasOwn(kb, "knowledge_base")) setSelectedTab("knowledge_base");
-        }}
+        onSectionsChanged={showKnowledge}
+      />
+      <LearnFromChatsDialog
+        open={learnOpen}
+        onClose={() => setLearnOpen(false)}
+        kb={kb}
+        setKb={setKb}
+        onSectionsChanged={showKnowledge}
       />
       <TabBar
   sections={sectionEntries
