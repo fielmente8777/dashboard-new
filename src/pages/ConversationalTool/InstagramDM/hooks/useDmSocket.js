@@ -10,20 +10,21 @@ import { useDmCache } from "./useDmCache";
 // hotel sent from the Instagram app / its Page inbox), seen receipts and reactions.
 // One socket for the life of the page; the handler reads the latest props
 // through a ref so the socket is never reopened.
-export const useDmSocket = ({ hid, ndid, openConversation }) => {
+// The lead page shows one chat only: `quiet` leaves out the sound.
+export const useDmSocket = ({ hid, ndid, openConversation, quiet = false }) => {
   const channel = useDmChannel();
   const cache = useDmCache(hid);
   const playSound = useNotificationSound("/notification-sound/Sound1.mp3");
   const [markRead] = channel.useMarkRead();
 
   const latest = useRef();
-  latest.current = { hid, ndid, openConversation, cache, playSound, markRead, events: channel.events };
+  latest.current = { hid, ndid, openConversation, cache, playSound, markRead, quiet, events: channel.events };
 
   useEffect(() => {
     const client = new WebSocketClient(WS_BASE_URL);
 
     client.connect(({ event, data }) => {
-      const { hid, ndid, openConversation, cache, playSound, markRead, events } =
+      const { hid, ndid, openConversation, cache, playSound, markRead, quiet, events } =
         latest.current;
       if (!data || !Object.values(events).includes(event)) return;
       // every client gets every event: keep only this hotel location's
@@ -46,7 +47,7 @@ export const useDmSocket = ({ hid, ndid, openConversation }) => {
           const isOpen = openConversation?._id === conversationId;
           const incoming = message.sender === "user";
 
-          if (incoming) playSound();
+          if (incoming && !quiet) playSound();
 
           cache.patchConversations((conversations) => {
             const conversation = conversations.find(
