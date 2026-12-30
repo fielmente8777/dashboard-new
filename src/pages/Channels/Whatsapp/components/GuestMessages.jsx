@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
 import { Field, Input } from "../../../../components/ui/Field";
+import SelectMenu from "../../../../components/ui/SelectMenu";
 import SettingsCard from "../../../../components/ui/SettingsCard";
 import { EmptyState, ErrorState, Skeleton } from "../../../../components/ui/States";
 import Switch from "../../../../components/ui/Switch";
@@ -10,7 +11,7 @@ import { useToast } from "../../../../context/ToastContext";
 import { getApiErrorMessage } from "../../../../redux/api/baseApi";
 import { useGetGuestMessagesQuery, useSaveGuestMessagesMutation } from "../../../../redux/api/guestMessagesApi";
 import { isViewerSession } from "../../../../utils/session";
-import { KINDS, approvalOf, problemsOf, resultOf, toForm } from "./guestMessages";
+import { KINDS, approvalOf, problemsOf, resultOf, timeZones, toForm } from "./guestMessages";
 import PaymentNote from "./PaymentNote";
 
 const when = (value, timeZone) =>
@@ -24,6 +25,7 @@ const GuestMessages = ({ hid }) => {
   const [save, { isLoading: saving }] = useSaveGuestMessagesMutation();
   const data = query.currentData;
   const savedForm = useMemo(() => toForm(data), [data]);
+  const zones = useMemo(() => timeZones(savedForm.timeZone), [savedForm.timeZone]);
   const [form, setForm] = useState(savedForm);
   useEffect(() => setForm(savedForm), [savedForm]);
 
@@ -47,9 +49,7 @@ const GuestMessages = ({ hid }) => {
 
   const handleSave = async () => {
     try {
-      // the hotel's clock, taken once: the first time these are saved
-      const first = data.messages.every((m) => !m.on) && !data.recent.last.length;
-      await save({ hid, ...form, ...(first && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }).unwrap();
+      await save({ hid, ...form }).unwrap();
       showToast({ type: "success", message: "Guest messages saved" });
     } catch (error) {
       showToast({ type: "error", message: getApiErrorMessage(error, "Could not save the guest messages.") });
@@ -116,6 +116,16 @@ const GuestMessages = ({ hid }) => {
               disabled={readOnly || saving}
             />
           </Field>
+          <Field label="Time zone of the property" hint="The times above are in this time zone.">
+            <SelectMenu
+              options={zones}
+              value={form.timeZone}
+              onChange={(timeZone) => set({ timeZone })}
+              label="Time zone of the property"
+              disabled={readOnly || saving}
+              className="w-full"
+            />
+          </Field>
           <Field
             label="Review link"
             hint="Your Google or Tripadvisor review page. It becomes the button under the thank you; a new link is approved by Meta again."
@@ -134,7 +144,7 @@ const GuestMessages = ({ hid }) => {
 
         <div className="mt-5 space-y-2 border-t border-app-border! pt-4">
           <p className="text-xs text-app-text-muted">
-            Switch these on only if your guests agree to WhatsApp messages about their booking. Times are in {data.timeZone.replace(/_/g, " ")}.
+            Switch these on only if your guests agree to WhatsApp messages about their booking.
           </p>
           <PaymentNote />
         </div>

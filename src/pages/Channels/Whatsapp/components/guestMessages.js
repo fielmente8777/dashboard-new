@@ -30,11 +30,23 @@ const RESULTS = {
 };
 export const resultOf = (send) => ({ ...(RESULTS[send.status] || RESULTS.sending), title: titleOf(send.kind) });
 
-// what is on the form; the same shape is saved
-export const toForm = (data) => ({
+const ownTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// some browsers still call it Calcutta
+const currentName = (zone) => (zone === "Asia/Calcutta" ? "Asia/Kolkata" : zone);
+
+// [{ value, label }] for the time zone menu, always with the hotel's own in it
+export const timeZones = (current) => {
+  const all = (Intl.supportedValuesOf?.("timeZone") || []).map(currentName);
+  return [...new Set([...all, current].filter(Boolean))].sort().map((zone) => ({ value: zone, label: zone.replace(/_/g, " ") }));
+};
+
+// what is on the form; the same shape is saved. The first time it proposes this computer's time
+// zone; after that only the hotel's saved one counts, whoever opens the page from wherever.
+export const toForm = (data, proposed = ownTimeZone()) => ({
   on: Object.fromEntries(KINDS.map(({ key }) => [key, Boolean(data?.messages?.find((m) => m.kind === key)?.on)])),
   reviewLink: data?.reviewLink || "",
   checkInTime: data?.checkInTime || "",
+  timeZone: currentName((data?.saved && data.timeZone) || proposed || data?.timeZone),
 });
 
 // { field: what is wrong }, empty when it can be saved

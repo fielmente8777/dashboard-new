@@ -21,6 +21,8 @@ Settings → WhatsApp → **Guest messages** (in the menu only while the server 
 - A switch for each message. All are off at first.
 - **Check-in time:** part of the message before arrival, so that one can't be switched on without it. It
   starts from the booking engine's check-in time.
+- **Time zone of the property:** all times are in it. The first time the page proposes the time zone of
+  the computer; check it when you set up a hotel in another country.
 - **Review link:** the hotel's Google or Tripadvisor review page, the button under the thank you. Without
   it the guest is asked to reply.
 
