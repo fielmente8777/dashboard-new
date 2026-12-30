@@ -27,6 +27,7 @@ import {
   isInTab,
   matchesSearch,
 } from "../chatUtils";
+import { chatName, chatNumber } from "../../../../utils/hiddenNumber";
 
 const ConversationRow = ({
   conversation,
@@ -57,9 +58,9 @@ const ConversationRow = ({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <p
-            className={`truncate text-sm capitalize text-app-text ${unread ? "font-semibold" : "font-medium"}`}
+            className={`truncate text-sm text-app-text ${conversation.name ? "capitalize" : ""} ${unread ? "font-semibold" : "font-medium"}`}
           >
-            {conversation.name || conversation.phone}
+            {chatName(conversation)}
           </p>
           <span
             className={`shrink-0 text-[11px] ${unread ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-app-text-muted"}`}
@@ -88,7 +89,7 @@ const ConversationRow = ({
 
         <div className="mt-1 flex items-center gap-2">
           <span className="truncate text-[11px] tabular-nums text-app-text-faint">
-            {conversation.phone}
+            {chatNumber(conversation)}
           </span>
           {conversation.status && (
             <Badge

@@ -52,6 +52,7 @@ import { useNow } from "../hooks/useNow";
 import ActivityModal from "./ActivityModal";
 import GuestCalls from "./GuestCalls";
 import Timeline from "./Timeline";
+import { chatName, chatNumber, isPhoneHidden } from "../../../../utils/hiddenNumber";
 
 const WINDOW_TONES = {
   green: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
@@ -206,11 +207,11 @@ const ProfilePanel = ({
         >
           <ContactAvatar name={conversation.name} size="lg" />
         </button>
-        <p className="max-w-full truncate text-base font-semibold capitalize text-app-text">
-          {conversation.name || "Unknown guest"}
+        <p className={`max-w-full truncate text-base font-semibold text-app-text ${conversation.name ? "capitalize" : ""}`}>
+          {conversation.name || (conversation.waUsername ? chatName(conversation) : "Unknown guest")}
         </p>
         <p className="text-sm tabular-nums text-app-text-muted">
-          {conversation.phone}
+          {chatNumber(conversation)}
         </p>
         {/* WhatsApp's 24-hour reply window, counting down (in the browser) */}
         <span
@@ -394,7 +395,7 @@ const ProfilePanel = ({
         </div>
       </section>
 
-      {canCall && (
+      {canCall && !isPhoneHidden(conversation.phone) && (
         <GuestCalls hid={conversation.hid || hid} phone={conversation.phone} />
       )}
 

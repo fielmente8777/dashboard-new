@@ -1,5 +1,6 @@
 import { API_URLS } from "../../../config/env";
 import { getTemplateDefaults } from "../../../components/WhatsApp/templateValues";
+import { chatNumber, samePhone } from "../../../utils/hiddenNumber";
 
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,11 +11,7 @@ export const CHAT_TABS = [
   { value: "converted", label: "Converted" },
 ];
 
-// "+91 98765-43210" and "919876543210" are the same number
-export const samePhone = (a, b) => {
-  const digits = (value) => String(value || "").replace(/\D/g, "");
-  return Boolean(digits(a)) && digits(a).slice(-10) === digits(b).slice(-10);
-};
+export { samePhone };
 
 // --- conversations ---
 
@@ -132,7 +129,8 @@ export const matchesSearch = (conversation, search) => {
   const isNumber = digits.length > 0 && /^[\d\s+()-]+$/.test(text);
   return (
     conversation.name?.toLowerCase().includes(text) ||
-    String(conversation.phone || "").includes(text) ||
+    conversation.waUsername?.toLowerCase().includes(text.replace(/^@/, "")) ||
+    chatNumber(conversation).toLowerCase().includes(text) ||
     (isNumber && String(conversation.phone || "").replace(/\D/g, "").includes(digits)) ||
     conversation.last_message?.text?.toLowerCase().includes(text)
   );

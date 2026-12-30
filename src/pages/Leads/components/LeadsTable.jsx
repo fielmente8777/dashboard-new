@@ -13,7 +13,9 @@ import {
   getLeadCreatedAt,
   getLeadEmail,
   getLeadName,
+  canWhatsAppLead,
   getLeadPhone,
+  getLeadPhoneText,
   getLeadSourceLabel,
   getSourceStyle,
   getStageTone,
@@ -138,7 +140,7 @@ const LeadsTable = ({
       phone: {
         header: "Phone number",
         className: "whitespace-nowrap tabular-nums",
-        render: (lead) => getLeadPhone(lead) || "—",
+        render: (lead) => getLeadPhoneText(lead) || "—",
       },
       chat: {
         header: "WhatsApp chat",
@@ -245,22 +247,22 @@ const LeadsTable = ({
             className="flex items-center justify-start gap-0.5"
             onClick={stopRowClick}
           >
+            {canWhatsAppLead(lead) && (
+              <IconButton
+                icon={checking ? Loader2 : MessageCircle}
+                label="WhatsApp"
+                tone="success"
+                disabled={checking}
+                className={checking ? "[&_svg]:animate-spin" : ""}
+                onClick={() => onWhatsApp(lead)}
+              />
+            )}
             {phone && (
-              <>
-                <IconButton
-                  icon={checking ? Loader2 : MessageCircle}
-                  label="WhatsApp"
-                  tone="success"
-                  disabled={checking}
-                  className={checking ? "[&_svg]:animate-spin" : ""}
-                  onClick={() => onWhatsApp(lead)}
-                />
-                <IconButton
-                  icon={Phone}
-                  label="Call"
-                  onClick={() => callGuest(leadCallTarget(lead))}
-                />
-              </>
+              <IconButton
+                icon={Phone}
+                label="Call"
+                onClick={() => callGuest(leadCallTarget(lead))}
+              />
             )}
             <IconButton
               icon={ChevronRight}

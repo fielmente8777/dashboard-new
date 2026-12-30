@@ -7,7 +7,7 @@ import IconButton from "../../../components/ui/IconButton";
 import { formatDateTime, timeAgo } from "../../../utils/formateDate";
 import { normalizePhoneNumber } from "../../../utils/normalizePhoneNumber";
 import { useContactActions } from "../../../components/ContactActions/useContactActions";
-import { getLeadCreatedAt, getLeadEmail, getLeadName, getLeadPhone, leadCallTarget } from "../leadUtils";
+import { getLeadCreatedAt, getLeadEmail, getLeadName, getLeadPhone, getLeadPhoneText, leadCallTarget } from "../leadUtils";
 
 // A value with a button that copies it.
 const CopyButton = ({ text, label }) => {
@@ -79,7 +79,7 @@ const LeadInfoCard = ({ lead }) => {
         )}
         {!phone && !email && (
           <p className="text-sm text-app-text-muted">
-            No contact details were left.
+            {getLeadPhoneText(lead) || "No contact details were left."}
           </p>
         )}
       </div>

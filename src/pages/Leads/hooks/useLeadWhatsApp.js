@@ -5,6 +5,7 @@ import { useGetWhatsAppTemplatesQuery } from "../../../redux/api/callsApi";
 import { useLazyGetConversationsQuery } from "../../../redux/api/whatsappApi";
 import { PAGES, dashboardPath } from "../../../routes/paths";
 import { samePhone } from "../../ConversationalTool/WhatsApp/chatUtils";
+import { isLeadNumberHidden } from "../../../utils/hiddenNumber";
 import { getLeadPhone } from "../leadUtils";
 
 // The WhatsApp button of a lead.
@@ -30,7 +31,8 @@ export const useLeadWhatsApp = (hid) => {
   const openWhatsApp = useCallback(
     async (lead, { linkLead = true } = {}) => {
       const phone = getLeadPhone(lead);
-      if (!phone) {
+      const hidden = isLeadNumberHidden(lead);
+      if (!phone && !hidden) {
         showToast({ message: "This lead has no phone number.", type: "error" });
         return;
       }
@@ -63,6 +65,9 @@ export const useLeadWhatsApp = (hid) => {
             },
           }),
         );
+      } else if (hidden) {
+        // only their own chat can reach them: a template needs a number
+        showToast({ message: "This guest hides their number and their chat was deleted, so WhatsApp can't reach them.", type: "error" });
       } else {
         setTarget(lead);
       }

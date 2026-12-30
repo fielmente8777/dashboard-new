@@ -64,8 +64,10 @@ export const useLeadChat = ({ hid, ndid, lead, visible }) => {
     quiet: true,
     openConversation: visible ? conversation : null,
     onEvent: (event, data) => {
-      if (!phone) return;
-      if (CHAT_EVENTS.includes(event) && [data.from, data.to, data.phone].some((number) => samePhone(number, phone))) reload();
+      if (!CHAT_EVENTS.includes(event)) return;
+      // a guest who hides their number is recognised by the chat itself
+      if (lead?.conversationId && String(data.conversationId) === String(lead.conversationId)) reload();
+      else if (phone && [data.from, data.to, data.phone].some((number) => samePhone(number, phone))) reload();
     },
   });
 

@@ -5,6 +5,7 @@ import { useToast } from "../../../../context/ToastContext";
 import { useLazyGetLeadsQuery } from "../../../../redux/api/leadsApi";
 import { leadViewPath } from "../../../../routes/paths";
 import { samePhone } from "../chatUtils";
+import { chatName } from "../../../../utils/hiddenNumber";
 
 const lastDigits = (phone) => String(phone || "").replace(/\D/g, "").slice(-10);
 
@@ -70,7 +71,7 @@ export const useOpenConversationLead = ({
     }
 
     const create = await confirm(
-      `${conversation.name || conversation.phone} is not in your leads yet. Add them as a lead and open it?`,
+      `${chatName(conversation)} is not in your leads yet. Add them as a lead and open it?`,
       { title: "No lead found", confirmText: "Add lead", variant: "primary" },
     );
     if (!create) return;

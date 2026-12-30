@@ -19,7 +19,9 @@ import {
   getLeadCreatedAt,
   getLeadEmail,
   getLeadName,
+  canWhatsAppLead,
   getLeadPhone,
+  getLeadPhoneText,
   getLeadSourceLabel,
   getSourceStyle,
   getStageTone,
@@ -114,10 +116,10 @@ const LeadCard = ({
       </div>
 
       <div className="mt-3 space-y-1 text-sm">
-        {phone && (
+        {getLeadPhoneText(lead) && (
           <p className="flex items-center gap-2 tabular-nums text-app-text">
             <Icon icon={Phone} size="sm" tone="faint" />
-            {phone}
+            {getLeadPhoneText(lead)}
           </p>
         )}
         {email && (
@@ -159,22 +161,22 @@ const LeadCard = ({
       </div>
 
       <div className="mt-3 flex gap-2" onClick={stop}>
+        {canWhatsAppLead(lead) && (
+          <ActionButton
+            icon={checking ? Loader2 : MessageCircle}
+            label="WhatsApp"
+            disabled={checking}
+            className={`bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 ${checking ? "[&_svg]:animate-spin" : ""}`}
+            onClick={() => onWhatsApp(lead)}
+          />
+        )}
         {phone && (
-          <>
-            <ActionButton
-              icon={checking ? Loader2 : MessageCircle}
-              label="WhatsApp"
-              disabled={checking}
-              className={`bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 ${checking ? "[&_svg]:animate-spin" : ""}`}
-              onClick={() => onWhatsApp(lead)}
-            />
-            <ActionButton
-              icon={Phone}
-              label="Call"
-              className="bg-app-surface-secondary text-app-text hover:bg-app-surface-secondary/70"
-              onClick={() => callGuest(leadCallTarget(lead))}
-            />
-          </>
+          <ActionButton
+            icon={Phone}
+            label="Call"
+            className="bg-app-surface-secondary text-app-text hover:bg-app-surface-secondary/70"
+            onClick={() => callGuest(leadCallTarget(lead))}
+          />
         )}
         <ActionButton
           icon={ChevronRight}
