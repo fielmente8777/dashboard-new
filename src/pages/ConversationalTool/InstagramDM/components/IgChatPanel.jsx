@@ -8,6 +8,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTenant } from "../../../../hooks/useTenant";
 import { useGetAiAgentQuery } from "../../../../redux/api/aiAgentsApi";
 import { useGetQuickRepliesQuery } from "../../../../redux/api/whatsappApi";
@@ -29,6 +30,8 @@ import { createPortal } from "react-dom";
 import Icon from "../../../../components/ui/Icon";
 import IconButton from "../../../../components/ui/IconButton";
 import { ErrorState, Skeleton } from "../../../../components/ui/States";
+import { PAGES, dashboardPath } from "../../../../routes/paths";
+import { isViewerSession } from "../../../../utils/session";
 import { useDmChannel } from "../dmChannelContext";
 import {
   canReply,
@@ -75,17 +78,17 @@ const ImageViewer = ({ url, onClose }) => {
   );
 };
 
-// Who answers this chat: the AI agent or your team, with a button to switch.
-// Shown only while this channel's AI agent is turned on.
-const AiHandlingControl = ({ conversation }) => {
-  const { hid } = useTenant();
+// Who answers this chat: the AI agent or your team, and the switch between them.
+//   known    the agent's settings have loaded
+//   enabled  this channel's AI agent is turned on
+//   aiOn     the AI (not the team) answers this chat
+const useAiHandling = (hid, conversation) => {
   const run = useApiAction();
   const channel = useDmChannel();
   const cache = useDmCache(hid);
   const agent = useGetAiAgentQuery({ channel: channel.id, hid }, { skip: !hid });
   const [updateHandling, { isLoading }] = channel.useHandling();
 
-  if (!agent.data?.config?.enabled) return null;
   const aiOn = isAiHandling(conversation);
 
   const toggle = async () => {
@@ -102,6 +105,21 @@ const AiHandlingControl = ({ conversation }) => {
     }
   };
 
+  return {
+    known: agent.isSuccess,
+    enabled: Boolean(agent.data?.config?.enabled),
+    aiOn,
+    switching: isLoading,
+    toggle,
+  };
+};
+
+// In the chat's header. Shown only while this channel's AI agent is turned on.
+const AiHandlingControl = ({ conversation }) => {
+  const { hid } = useTenant();
+  const { enabled, aiOn, switching, toggle } = useAiHandling(hid, conversation);
+  if (!enabled) return null;
+
   return (
     <div className="hidden items-center gap-2 sm:flex">
       <span
@@ -115,9 +133,43 @@ const AiHandlingControl = ({ conversation }) => {
         <Icon icon={aiOn ? Bot : UserRound} size="xs" />
         {aiOn ? "AI replying" : "Your team"}
       </span>
-      <Button variant="secondary" size="sm" loading={isLoading} onClick={toggle}>
+      <Button variant="secondary" size="sm" loading={switching} onClick={toggle}>
         {aiOn ? "Pause AI" : "Resume AI"}
       </Button>
+    </div>
+  );
+};
+
+// On a lead's page, above the message box: who answers this guest, as in the
+// WhatsApp chat. With the agent off it says so, and links to its setup.
+const AiHandlingBar = ({ hid, conversation }) => {
+  const { id, name } = useDmChannel();
+  const { known, enabled, aiOn, switching, toggle } = useAiHandling(hid, conversation);
+  if (!known) return null;
+  const canSwitch = !isViewerSession();
+
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 border-t border-app-border! bg-app-surface-secondary px-4 py-2.5 text-sm text-app-text-muted">
+      {!enabled
+        ? `AI replies are off for ${name}. Only your team answers here.`
+        : !aiOn
+          ? "Your team is replying to this guest."
+          : canReply(conversation)
+            ? "The AI is replying to this guest."
+            : "The AI answers when this guest writes again."}
+      {canSwitch &&
+        (enabled ? (
+          <Button variant={aiOn ? "primary" : "secondary"} size="sm" loading={switching} onClick={toggle}>
+            {aiOn ? "Take over" : "Hand back to the AI"}
+          </Button>
+        ) : (
+          <Link
+            to={dashboardPath(PAGES.AI_AGENTS, { hid, query: { channel: id } })}
+            className="font-medium text-blue-600 hover:underline dark:text-blue-300"
+          >
+            Set up AI replies
+          </Link>
+        ))}
     </div>
   );
 };
@@ -319,7 +371,9 @@ const MessageList = ({
 
 // The open conversation. Give it `key={conversation._id}`.
 //   onBack()  onShowProfile()
-const IgChatPanel = ({ conversation, hid, onBack, onShowProfile }) => {
+// On a lead's page (`embedded`) the page itself shows who the guest is, so the
+// header is left out and the bar above the message box says who is answering.
+const IgChatPanel = ({ conversation, hid, onBack, onShowProfile, embedded = false }) => {
   const { confirm } = useConfirm();
   const run = useApiAction();
   const channel = useDmChannel();
@@ -372,14 +426,16 @@ const IgChatPanel = ({ conversation, hid, onBack, onShowProfile }) => {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-app-surface">
-      <ChatHeader
-        conversation={conversation}
-        selectedCount={selectedKeys.length}
-        onBack={onBack}
-        onShowProfile={onShowProfile}
-        onDeleteSelected={handleDeleteSelected}
-        onClearSelection={() => setSelectedKeys([])}
-      />
+      {(!embedded || selectedKeys.length > 0) && (
+        <ChatHeader
+          conversation={conversation}
+          selectedCount={selectedKeys.length}
+          onBack={onBack}
+          onShowProfile={onShowProfile}
+          onDeleteSelected={handleDeleteSelected}
+          onClearSelection={() => setSelectedKeys([])}
+        />
+      )}
 
       {messages.isError ? (
         <div className="min-h-0 flex-1 p-4">
@@ -397,6 +453,7 @@ const IgChatPanel = ({ conversation, hid, onBack, onShowProfile }) => {
         />
       )}
 
+      {embedded && <AiHandlingBar hid={hid} conversation={conversation} />}
       <IgComposer
         windowOpen={canReply(conversation)}
         quickReplies={quickReplies.data || []}

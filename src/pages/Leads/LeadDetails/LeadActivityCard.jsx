@@ -34,7 +34,7 @@ const ChatSteps = ({ chat }) => {
 };
 
 // Notes & activity on a lead: the guest's WhatsApp chat and the team's notes.
-// Instagram and Messenger leads have their own chats, so they show notes only.
+// Instagram and Messenger leads have their own chats: LeadDmActivityCard.jsx.
 //   tab, onTabChange   "chat" | "notes"
 //   leadChat           from useLeadChat
 const LeadActivityCard = ({ lead, setLead, hid, ndid, leadChat, tab, onTabChange, onSaveNote, onTakeOver }) => {

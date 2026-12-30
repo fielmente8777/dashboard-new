@@ -33,6 +33,7 @@ import {
   useGetLeadQuery,
   useUpdateLeadMutation,
 } from "../../../redux/api/leadsApi";
+import { dmChannelIdOf } from "../leadDmChat";
 import { useAssigneeChatSync } from "../hooks/useAssigneeChatSync";
 import { useLeadChat } from "../hooks/useLeadChat";
 import { useChatCache } from "../../ConversationalTool/WhatsApp/hooks/useChatCache";
@@ -46,6 +47,7 @@ import {
 import AttemptedByPrompt from "./AttemptedByPrompt";
 import ConvertToBookingDialog from "./ConvertToBookingDialog";
 import LeadActivityCard from "./LeadActivityCard";
+import LeadDmActivityCard from "./LeadDmActivityCard";
 import LeadHeader from "./LeadHeader";
 import LeadCallHistory from "./LeadCallHistory";
 import LeadInfoCard from "./LeadInfoCard";
@@ -151,7 +153,7 @@ const LeadDetails = () => {
 
   const me = useCurrentMember(users.data || []);
 
-  // Notes & activity: the WhatsApp chat first, the notes in the second tab
+  // Notes & activity: the guest's chat first, the notes in the second tab
   const [activityTab, setActivityTab] = useState("chat");
   const leadChat = useLeadChat({ hid, ndid, lead: loadedLead, visible: activityTab === "chat" });
 
@@ -306,6 +308,8 @@ const LeadDetails = () => {
     ([, value]) => typeof value === "object" || cleanValue(value),
   );
   const stay = getStayDetails(lead);
+  // an Instagram or Messenger guest: their DMs are the chat of this lead
+  const dmChannelId = dmChannelIdOf(lead);
   const hasStay = Boolean(stay.checkIn || stay.checkOut || stay.guests);
   const message = cleanValue(lead.Message);
   // a form message ("check-in: ..., guests: ...") reads better as fields
@@ -416,17 +420,30 @@ const LeadDetails = () => {
                 </Card>
               )}
 
-              <LeadActivityCard
-                lead={lead}
-                setLead={setLead}
-                hid={lead.hId || hid}
-                ndid={ndid}
-                leadChat={leadChat}
-                tab={activityTab}
-                onTabChange={setActivityTab}
-                onSaveNote={saveMessageAsNote}
-                onTakeOver={handleTakeOver}
-              />
+              {dmChannelId ? (
+                <LeadDmActivityCard
+                  key={`${dmChannelId}-${lead._id}`}
+                  channelId={dmChannelId}
+                  lead={lead}
+                  setLead={setLead}
+                  hid={lead.hId || hid}
+                  ndid={ndid}
+                  tab={activityTab}
+                  onTabChange={setActivityTab}
+                />
+              ) : (
+                <LeadActivityCard
+                  lead={lead}
+                  setLead={setLead}
+                  hid={lead.hId || hid}
+                  ndid={ndid}
+                  leadChat={leadChat}
+                  tab={activityTab}
+                  onTabChange={setActivityTab}
+                  onSaveNote={saveMessageAsNote}
+                  onTakeOver={handleTakeOver}
+                />
+              )}
 
               {/* earlier calls with this number, from any source */}
               {(callConnection.data === true || lead.calls?.count > 0) && (
