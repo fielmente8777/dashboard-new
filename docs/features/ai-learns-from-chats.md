@@ -4,7 +4,7 @@
 
 ## What it does
 
-1. Reads the guest chats on WhatsApp, Instagram and Messenger: the last 30 days the first time, then only what is new since the last run (up to 80 chats a run, newest first).
+1. Reads the guest chats on WhatsApp, Instagram and Messenger: the last 30 days the first time, then only what is new since the last run. If some chats could not be read, the next run goes over them again.
 2. Takes the answers **the team** wrote. The AI compares them with the knowledge base and returns only what is missing.
 3. Lists the questions the AI **passed to the team** without an answer in the chat, with how often guests asked. Answer one here and it becomes an FAQ.
 4. The hotel ticks what is right, adds it, and presses **Save changes**. Every channel uses it from the next message: WhatsApp, Instagram, Messenger and the website chat share one knowledge base.
@@ -13,7 +13,7 @@
 
 | Risk | What happens |
 | --- | --- |
-| A price, offer or refund was for one guest | Marked **Check first** and not ticked |
+| A price, offer or refund was for one guest | Marked **Check first** and not ticked, also when only the field is about money (a room's `rate_from`) |
 | The team said something different from the knowledge base | Shown side by side; the current value stays unless the hotel ticks the new one |
 | Automatic messages look like answers | Templates, and the same text in three or more chats, are ignored |
 | Guests' personal details | Names, numbers, emails and links are removed in the browser before the AI reads anything |

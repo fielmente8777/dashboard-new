@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  answersDocument,
+  answersDocuments,
   applyLessons,
   authorOf,
   exchangesOf,
@@ -10,6 +10,7 @@ import {
   pickChats,
   redact,
   reviewItems,
+  startOf,
 } from "./learnFromChats.js";
 
 const at = (minute) => new Date(Date.UTC(2026, 11, 30, 10, minute)).toISOString();
@@ -71,24 +72,37 @@ test("knows when the AI left it to the team", () => {
   for (const text of ["Yes, breakfast is ₹799 per person.", "Our team loves welcoming families."]) assert.equal(isPassedOn(text), false, text);
 });
 
-test("reads only chats with a guest message since the last time", () => {
+test("reads chats with something new, never more than 30 days back", () => {
   const now = Date.parse("2026-12-30T12:00:00Z");
+  assert.equal(startOf(undefined, now), Date.parse("2026-11-30T12:00:00Z"));
+  assert.equal(startOf("2026-01-01T00:00:00Z", now), Date.parse("2026-11-30T12:00:00Z"));
+  assert.equal(startOf("2026-12-29T12:00:00Z", now), Date.parse("2026-12-29T12:00:00Z"));
+
   const chats = [
     { _id: "old", lastInboundAt: "2026-10-01T00:00:00Z" },
     { _id: "new", lastInboundAt: "2026-12-30T00:00:00Z" },
     { _id: "ig", last_user_message_at: "2026-12-29T00:00:00Z" },
+    { _id: "answered late", lastInboundAt: "2026-12-20T00:00:00Z", last_message: { sender: "me", created_at: "2026-12-30T06:00:00Z" } },
     { _id: "template only", last_message: { sender: "me", created_at: "2026-12-30T00:00:00Z" } },
   ];
-  assert.deepEqual(pickChats(chats, { now }).map((c) => c._id), ["new", "ig"]);
-  assert.deepEqual(pickChats(chats, { now, since: "2026-12-29T12:00:00Z" }).map((c) => c._id), ["new"]);
+  assert.deepEqual(pickChats(chats, startOf(undefined, now)).map((c) => c._id), ["answered late", "new", "ig"]);
+  assert.deepEqual(pickChats(chats, startOf("2026-12-29T12:00:00Z", now)).map((c) => c._id), ["answered late", "new"]);
 });
 
-test("the document keeps to its size and says how many answers it holds", () => {
-  const answers = Array.from({ length: 100 }, (_, n) => ({ question: `Question ${n}`, answer: "a".repeat(2000) }));
-  const { text, used } = answersDocument(answers);
-  assert.ok(text.length <= 60100);
-  assert.ok(used > 20 && used < 100);
-  assert.match(text, /Question 0\n/);
+test("an active chat's older history is left out", () => {
+  const exchanges = exchangesOf([guest("Is the pool heated?", 1), team("Yes, the pool is heated all winter.", 2), guest("Is there a gym?", 10), team("Yes, the gym opens at 6 AM.", 11)]);
+  assert.deepEqual(lessonsFrom(exchanges, { from: Date.parse(at(5)) }).answers.map((a) => a.question), ["Is there a gym?"]);
+});
+
+test("long chats are split into files, and it says when some did not fit", () => {
+  const make = (count) => Array.from({ length: count }, (_, n) => ({ question: `Question ${n}`, answer: "a".repeat(2000) }));
+  const some = answersDocuments(make(100));
+  assert.equal(some.used, 100);
+  assert.ok(some.texts.length > 1 && some.texts.every((text) => text.length <= 60000 && text.startsWith("Answers our hotel team")));
+  const many = answersDocuments(make(1000));
+  assert.equal(many.texts.length, 10);
+  assert.ok(many.used < 1000);
+  assert.deepEqual(answersDocuments([]), { texts: [], used: 0 });
 });
 
 test("the review leaves out what is known and flags money", () => {
@@ -97,6 +111,23 @@ test("the review leaves out what is known and flags money", () => {
     faqs: [{ question: "Pet fee?", answer: "₹1,500 a night" }],
   });
   assert.deepEqual(items.map(({ id, checkFirst }) => [id, checkFirst]), [["policies.noise", false], ["faqs.0", true]]);
+});
+
+test("prices and cancellation terms are flagged by their field name too", () => {
+  const items = reviewItems(kb(), {
+    rooms: { inventory: [{ name: "Deluxe", rate_from: 5000 }] },
+    cancellation_policy: { structure: "48 hours before arrival" },
+    corporate: { hall: "Seats 45" },
+  });
+  assert.deepEqual(items.map(({ id, checkFirst }) => [id, checkFirst]), [
+    ["rooms.inventory.0", true],
+    ["cancellation_policy.structure", true],
+    ["corporate.hall", false],
+  ]);
+});
+
+test("a run that left chats out does not move the date", () => {
+  assert.equal(applyLessons(kb({ kb_meta: { learned_until: at(1) } }), { until: null }).knowledge_base.kb_meta.learned_until, at(1));
 });
 
 test("applying adds the chosen facts and answers, and changes nothing else", () => {

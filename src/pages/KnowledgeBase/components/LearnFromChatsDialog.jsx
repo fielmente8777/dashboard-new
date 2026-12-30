@@ -12,7 +12,7 @@ import { useImportKnowledgeDocumentsMutation } from "../../../redux/api/knowledg
 import { useChatLessons } from "../hooks/useChatLessons";
 import { formatLabel, setValueAtPath } from "../utils/kbHelpers";
 import { mergeDocumentAdditions } from "../utils/kbMerge";
-import { LEARN_DAYS, answersDocument, applyLessons, reviewItems } from "../utils/learnFromChats";
+import { LEARN_DAYS, answersDocuments, applyLessons, reviewItems } from "../utils/learnFromChats";
 
 const MAX_QUESTIONS = 12;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -71,11 +71,13 @@ const LearnFromChatsDialog = ({ open, onClose, kb, setKb, onSectionsChanged }) =
       let additions = {};
       if (chats.answers.length) {
         setStep("learning");
-        const { text } = answersDocument(chats.answers);
-        const file = new File([text], "team-answers-from-chats.txt", { type: "text/plain" });
-        const data = await importDocuments({ files: [file], knowledgeBase: kb?.knowledge_base }).unwrap();
+        const { texts, used } = answersDocuments(chats.answers);
+        const files = texts.map((text, index) => new File([text], `team-answers-${index + 1}.txt`, { type: "text/plain" }));
+        const data = await importDocuments({ files, knowledgeBase: kb?.knowledge_base }).unwrap();
         if (!data?.success) throw new Error(data?.error || data?.skipped?.[0]?.reason);
         additions = data.additions || {};
+        // not everything was read: the next run goes over these chats again
+        if (used < chats.answers.length || data.skipped?.length) chats.until = null;
       }
       const items = reviewItems(kb, additions);
       setFound({ ...chats, items, conflicts: mergeDocumentAdditions(kb, additions).conflicts });
@@ -169,7 +171,7 @@ const LearnFromChatsDialog = ({ open, onClose, kb, setKb, onSectionsChanged }) =
         <div className="space-y-5">
           <p className="text-sm text-app-text-muted">
             Read {plural(found.chats, "chat")}: {plural(found.answers.length, "answer")} from your team.
-            {found.skipped > 0 && ` ${plural(found.skipped, "older chat")} not read.`}
+            {found.skipped > 0 && ` ${plural(found.skipped, "chat")} could not be read; the next run tries again.`}
           </p>
 
           {nothing && <Notice>Nothing new to learn: the knowledge base already covers these chats.</Notice>}
@@ -224,7 +226,7 @@ const LearnFromChatsDialog = ({ open, onClose, kb, setKb, onSectionsChanged }) =
             <section className="space-y-3">
               <div>
                 <h3 className="text-sm font-semibold text-app-text">Questions the AI passed to your team</h3>
-                <p className="text-xs text-app-text-muted">Answer once and the AI answers it from then on. Leave the rest empty.</p>
+                <p className="text-xs text-app-text-muted">Answer once and the AI answers it from then on. Questions you leave empty come back when a guest asks again.</p>
               </div>
               {questions.map(({ question, count }) => (
                 <Field key={question} label={count > 1 ? `${question} (asked ${count} times)` : question}>

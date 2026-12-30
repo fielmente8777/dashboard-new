@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useDispatch } from "react-redux";
 import { useGetIntegrationStatusQuery, whatsappApi } from "../../../redux/api/whatsappApi";
 import { INSTAGRAM, MESSENGER } from "../../ConversationalTool/InstagramDM/dmChannels";
-import { MAX_CHATS, exchangesOf, lastGuestTime, lessonsFrom, pickChats } from "../utils/learnFromChats";
+import { MAX_CHATS, exchangesOf, lastActivity, lessonsFrom, pickChats, startOf } from "../utils/learnFromChats";
 
 // chats read at the same time
 const AT_ONCE = 4;
@@ -33,17 +33,19 @@ export const useChatLessons = ({ hid, open }) => {
   );
 
   // -> { answers, unanswered, chats, skipped, until }
+  // `until`: how far this run read, or null when it left chats out
   const read = useCallback(
     async ({ since, faqs, onProgress }) => {
+      const from = startOf(since);
       const get = (channel, list, arg) =>
         dispatch(channel.api.endpoints[channel.lists[list]].initiate(arg, { subscribe: false, forceRefetch: true })).unwrap();
 
       const lists = await Promise.all(
         channels.map(async (channel) =>
-          pickChats(await get(channel, "conversations", hid), { since }).map((conversation) => ({ channel, conversation })),
+          pickChats(await get(channel, "conversations", hid), from).map((conversation) => ({ channel, conversation })),
         ),
       );
-      const all = lists.flat().sort((a, b) => lastGuestTime(b.conversation) - lastGuestTime(a.conversation));
+      const all = lists.flat().sort((a, b) => lastActivity(b.conversation) - lastActivity(a.conversation));
       const chats = all.slice(0, MAX_CHATS);
 
       const exchanges = [];
@@ -66,11 +68,13 @@ export const useChatLessons = ({ hid, open }) => {
       await Promise.all(Array.from({ length: AT_ONCE }, worker));
       if (chats.length && failed === chats.length) throw new Error("Could not read your chats. Please try again.");
 
+      const skipped = all.length - chats.length + failed;
+      const newest = exchanges.reduce((latest, exchange) => Math.max(latest, exchange.at), 0);
       return {
-        ...lessonsFrom(exchanges, { since, faqs }),
+        ...lessonsFrom(exchanges, { from, faqs }),
         chats: chats.length - failed,
-        skipped: all.length - chats.length + failed,
-        until: Math.max(0, ...exchanges.map((exchange) => exchange.at)),
+        skipped,
+        until: skipped ? null : newest || null,
       };
     },
     [channels, dispatch, hid],

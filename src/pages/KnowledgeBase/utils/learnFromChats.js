@@ -11,8 +11,11 @@ import { mergeDocumentAdditions } from "./kbMerge.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const LEARN_DAYS = 30;
-export const MAX_CHATS = 80;
+// a guard for very busy hotels; a run that leaves chats out is not remembered (see `until`)
+export const MAX_CHATS = 500;
+// the importer takes up to 10 files
 const MAX_CHARS = 60000;
+const MAX_FILES = 10;
 // the same text in this many chats is an automatic message, not an answer
 const REPEATED = 3;
 
@@ -42,13 +45,18 @@ export const lastGuestTime = (conversation) =>
   timeOf(conversation.lastInboundAt || conversation.last_user_message_at) ||
   (conversation.last_message?.sender === "contact" ? timeOf(conversation.last_message.created_at) : 0);
 
-// chats worth reading: a guest wrote since the last time, newest first
-export const pickChats = (conversations, { since, now = Date.now() } = {}) => {
-  const from = Math.max(now - LEARN_DAYS * DAY, timeOf(since));
-  return (conversations || [])
-    .filter((conversation) => lastGuestTime(conversation) > from)
-    .sort((a, b) => lastGuestTime(b) - lastGuestTime(a));
-};
+// the last message either way: a team reply can come days after the question
+export const lastActivity = (conversation) =>
+  Math.max(lastGuestTime(conversation), timeOf(conversation.last_message?.created_at));
+
+// where a run starts: the last time, but never more than LEARN_DAYS back
+export const startOf = (since, now = Date.now()) => Math.max(now - LEARN_DAYS * DAY, timeOf(since));
+
+// chats worth reading: a guest wrote in them, and something was said since `from`. Newest first.
+export const pickChats = (conversations, from) =>
+  (conversations || [])
+    .filter((conversation) => lastGuestTime(conversation) > 0 && lastActivity(conversation) > from)
+    .sort((a, b) => lastActivity(b) - lastActivity(a));
 
 // Splits a chat into what the guest asked and what came back.
 export const exchangesOf = (messages, guestName = "") => {
@@ -111,8 +119,7 @@ const PASSED_ON = [
 export const isPassedOn = (text) => PASSED_ON.some((rule) => rule.test(text));
 
 // -> { answers: [{ question, answer, at }], unanswered: [{ question, count, at }] }
-export const lessonsFrom = (exchanges, { since, faqs = [] } = {}) => {
-  const from = timeOf(since);
+export const lessonsFrom = (exchanges, { from = 0, faqs = [] } = {}) => {
   const fresh = exchanges.filter((exchange) => exchange.at > from).sort((a, b) => b.at - a.at);
 
   const seen = new Map();
@@ -140,29 +147,36 @@ export const lessonsFrom = (exchanges, { since, faqs = [] } = {}) => {
   return { answers, unanswered: [...open.values()].sort((a, b) => b.count - a.count || b.at - a.at) };
 };
 
-// The text the importer reads: newest answers first, up to its size.
-export const answersDocument = (answers) => {
-  const lines = [
-    "Answers our hotel team gave to guests in chat.",
-    "Add only facts that are true for every guest. Leave out anything about one guest: their dates, their booking, or a special price or discount given to them.",
-    "",
-  ];
-  let size = lines.join("\n").length;
+const HEADER = [
+  "Answers our hotel team gave to guests in chat.",
+  "Add only facts that are true for every guest. Leave out anything about one guest: their dates, their booking, or a special price or discount given to them.",
+  "",
+  "",
+].join("\n");
+
+// The texts the importer reads, newest answers first. `used` is how many answers fit.
+export const answersDocuments = (answers) => {
+  const texts = [];
   let used = 0;
   for (const { question, answer } of answers) {
-    const block = `Guest asked: ${question}\nOur team answered: ${answer}\n`;
-    if (size + block.length > MAX_CHARS) break;
-    lines.push(block);
-    size += block.length + 1;
+    const block = `Guest asked: ${question}\nOur team answered: ${answer}\n\n`.slice(0, MAX_CHARS - HEADER.length);
+    const last = texts.length - 1;
+    if (last >= 0 && texts[last].length + block.length <= MAX_CHARS) texts[last] += block;
+    else if (texts.length < MAX_FILES) texts.push(HEADER + block);
+    else break;
     used += 1;
   }
-  return { text: lines.join("\n"), used };
+  return { texts, used };
 };
 
 // --- review ------------------------------------------------------------------
 
 // money, offers and refunds can be one guest's deal: the hotel ticks these itself
-const CHECK_FIRST = /₹|\b(?:rs|inr)\b\.?|\d\s?%|\b(?:price|rate|tariff|discount|offer|refund\w*|cancel\w*|free|complimentary)\b/i;
+const CHECK_FIRST =
+  /₹|\b(?:rs|inr)\b\.?|\d\s?%|\b(?:prices?|pricing|rates?|tariffs?|fees?|charges?|costs?|deposits?|payments?|discounts?|offers?|refund\w*|cancel\w*|free|complimentary)\b/i;
+// the field's name counts too: rate_from: 5000 says nothing about money by itself
+const needsCheck = ({ path, value }) =>
+  CHECK_FIRST.test(`${path.join(" ")} ${typeof value === "string" ? value : JSON.stringify(value)}`.replace(/_/g, " "));
 
 const leaves = (value, path = []) => {
   if (value === null || value === undefined || value === "") return [];
@@ -183,13 +197,14 @@ export const reviewItems = (kb, additions) =>
     .map((leaf) => ({
       ...leaf,
       id: leaf.path.join("."),
-      checkFirst: CHECK_FIRST.test(typeof leaf.value === "string" ? leaf.value : JSON.stringify(leaf.value)),
+      checkFirst: needsCheck(leaf),
     }));
 
 const faqId = (question) => `faq_${plain(question).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "learned"}`;
 
 // Adds the chosen facts and the answers typed for open questions.
-// `until` is remembered, so the next run reads only newer chats.
+// `until` is remembered, so the next run reads only newer chats. Leave it out
+// when some chats were not read: the next run then goes over them again.
 export const applyLessons = (kb, { items = [], faqs = [], until }) => {
   const taken = new Set((kb?.knowledge_base?.faqs || []).map((faq) => faq?.id));
   const newFaqs = faqs.map(({ question, answer }) => {
