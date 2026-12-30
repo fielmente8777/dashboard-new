@@ -1,10 +1,11 @@
+import { useTenant } from "../../hooks/useTenant";
 import EditableKnowledgeBase from "./components/EditableKnowledgeBase";
 import IntakeStep from "./components/IntakeStep";
 import SavedListStep from "./components/SavedListStep";
 import { useKnowledgeBase } from "./hooks/useKnowledgeBase";
 
 // list -> intake -> edit. The steps and their state live in useKnowledgeBase.
-const KnowledgeBase = () => {
+const KnowledgeBaseSteps = () => {
   const { phase, list, intake, editor, actions } = useKnowledgeBase();
 
   if (phase === "intake") {
@@ -47,6 +48,14 @@ const KnowledgeBase = () => {
       onCreateNew={actions.startOver}
     />
   );
+};
+
+// Keyed by hotel location: switching location starts again from its own list.
+// Without it the editor kept the first hotel's text open, and Save would have
+// written it under the second one.
+const KnowledgeBase = () => {
+  const { ndid, hid } = useTenant();
+  return <KnowledgeBaseSteps key={`${ndid}:${hid}`} />;
 };
 
 export default KnowledgeBase;

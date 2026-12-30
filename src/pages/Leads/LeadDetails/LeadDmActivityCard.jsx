@@ -17,14 +17,17 @@ import NotesCard from "../../Enquiry/ViewAndManageLead/NotesCard";
 import { dmChatLine, findLeadConversation } from "../leadDmChat";
 
 const CHANNELS = { instagram: INSTAGRAM, messenger: MESSENGER };
+const LIST_MAX_AGE = 60; // seconds
 
 // The lead's DM, kept live. `visible`: it is being looked at, so it is read.
 const useLeadDm = ({ hid, ndid, lead, visible }) => {
   const channel = useDmChannel();
   const accounts = channel.useAccounts(hid, { skip: !hid });
   const connected = accounts.data?.enabled !== false && accounts.data?.accounts?.length > 0;
-  // the inbox's own list, so a chat opened there and here is the same one
-  const list = channel.useConversations(hid, { skip: !hid || !connected, refetchOnMountOrArgChange: true });
+  // The inbox's own list, so a chat opened there and here is the same one. It holds
+  // every chat of the hotel: going through leads reloads it once a minute at most,
+  // and the socket keeps it live in between.
+  const list = channel.useConversations(hid, { skip: !hid || !connected, refetchOnMountOrArgChange: LIST_MAX_AGE });
   const conversation = findLeadConversation(list.data, lead);
 
   useDmSocket({ hid, ndid, openConversation: visible ? conversation : null, quiet: true });
