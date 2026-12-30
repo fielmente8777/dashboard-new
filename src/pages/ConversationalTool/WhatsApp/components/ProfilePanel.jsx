@@ -207,7 +207,7 @@ const ProfilePanel = ({
         >
           <ContactAvatar name={conversation.name} size="lg" />
         </button>
-        <p className="max-w-full truncate text-base font-semibold capitalize text-app-text">
+        <p className={`max-w-full truncate text-base font-semibold text-app-text ${conversation.name ? "capitalize" : ""}`}>
           {conversation.name || (conversation.waUsername ? chatName(conversation) : "Unknown guest")}
         </p>
         <p className="text-sm tabular-nums text-app-text-muted">

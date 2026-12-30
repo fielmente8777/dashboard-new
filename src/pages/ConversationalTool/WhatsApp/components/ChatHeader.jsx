@@ -84,7 +84,9 @@ const ChatHeader = ({
         </span>
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold capitalize text-app-text group-hover:text-blue-600 dark:group-hover:text-blue-300">
+            <span
+              className={`truncate text-sm font-semibold text-app-text group-hover:text-blue-600 dark:group-hover:text-blue-300 ${conversation.name ? "capitalize" : ""}`}
+            >
               {chatName(conversation)}
             </span>
             <Icon

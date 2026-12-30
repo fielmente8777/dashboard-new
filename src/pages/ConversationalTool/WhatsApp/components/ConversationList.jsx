@@ -58,7 +58,7 @@ const ConversationRow = ({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <p
-            className={`truncate text-sm capitalize text-app-text ${unread ? "font-semibold" : "font-medium"}`}
+            className={`truncate text-sm text-app-text ${conversation.name ? "capitalize" : ""} ${unread ? "font-semibold" : "font-medium"}`}
           >
             {chatName(conversation)}
           </p>
