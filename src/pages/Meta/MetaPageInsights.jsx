@@ -24,11 +24,13 @@ import StatCard from "../../components/ui/StatCard";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/States";
 import { getApiErrorMessage } from "../../redux/api/baseApi";
 import { useGetMetaPageOverviewQuery } from "../../redux/api/metaApi";
+import { useGetMetaSignalsAccessQuery } from "../../redux/api/metaSignalsApi";
 import { selectHid } from "../../redux/slice/UserSlice";
 import { integrationPath } from "../../routes/paths";
 import { addDays, DATE_PRESETS, toISODate } from "../../utils/datePresets";
 import CreateReportButton from "./components/CreateReportButton";
 import MetaPerformanceCharts from "./components/MetaPerformanceCharts";
+import PixelCrmTab from "./components/pixel/PixelCrmTab";
 import MetaReportsPanel from "./components/MetaReportsPanel";
 import PostsGrid from "./components/PostsGrid";
 import InstagramCard from "./components/live/InstagramCard";
@@ -180,7 +182,9 @@ const TABS = [
   { value: "leads", label: "Leads" },
   { value: "reports", label: "Reports" },
 ];
-const TAB_VALUES = new Set(TABS.map((t) => t.value));
+// only for owners and admins of accounts that have it (gian: META_SIGNALS_NDIDS)
+const PIXEL_TAB = { value: "pixel", label: "Pixel and CRM" };
+const TAB_VALUES = new Set([...TABS, PIXEL_TAB].map((t) => t.value));
 // tabs that read the live Meta snapshot for the dates picked at the top
 const LIVE_TABS = new Set(["overview", "ads", "leads"]);
 
@@ -287,7 +291,10 @@ const MetaPageInsights = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get("tab");
   // older links used ?tab=insights for the page view
-  const tab = asked === "insights" ? "content" : TAB_VALUES.has(asked) ? asked : "overview";
+  const { data: signals } = useGetMetaSignalsAccessQuery(hid, { skip: !hid });
+  const hasPixelTab = Boolean(signals?.on && signals?.canManage);
+  const known = TAB_VALUES.has(asked) && (asked !== PIXEL_TAB.value || hasPixelTab);
+  const tab = asked === "insights" ? "content" : known ? asked : "overview";
   const setTab = (next) => setSearchParams(next === "overview" ? {} : { tab: next }, { replace: true });
 
   const utmRef = useRef(null);
@@ -352,13 +359,15 @@ const MetaPageInsights = () => {
               disabled={overview.isFetching}
             />
           )}
-          {!notConnected && <CreateReportButton hid={hid} onCreated={() => setTab("reports")} />}
+          {!notConnected && tab !== PIXEL_TAB.value && <CreateReportButton hid={hid} onCreated={() => setTab("reports")} />}
         </>
       }
     >
-      <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-4" />
+      <Tabs tabs={hasPixelTab ? [...TABS, PIXEL_TAB] : TABS} value={tab} onChange={setTab} className="mb-4" />
 
-      {notConnected ? (
+      {tab === PIXEL_TAB.value ? (
+        <PixelCrmTab hid={hid} />
+      ) : notConnected ? (
         <NotConnected />
       ) : tab === "reports" ? (
         <MetaReportsPanel hid={hid} />
