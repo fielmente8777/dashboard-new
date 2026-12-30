@@ -1,5 +1,6 @@
 import {
   Bot,
+  CalendarHeart,
   FilePlus2,
   FileText,
   LayoutDashboard,
@@ -29,12 +30,14 @@ import {
   syncWhatsAppProfileFromPage,
   updateWhatsAppProfile,
 } from "../../../redux/api/whatsappBusinessApi";
+import { useGetGuestMessagesQuery } from "../../../redux/api/guestMessagesApi";
 import { selectCurrentLocation } from "../../../redux/slice/UserSlice";
 import AccountCard from "./components/AccountCard";
 import ThankYouSetup from "./components/ThankYouSetup";
 import CoexistenceImportCard from "./components/CoexistenceImportCard";
 import AIConfigurationCard from "./components/AIConfigurationCard";
 import AutoMessageCard from "./components/AutoMessageCard";
+import GuestMessages from "./components/GuestMessages";
 import { THANK_YOU_TEMPLATE, thankYouFor } from "./components/templateLibraryData";
 import ConnectWhatsApp from "./components/ConnectWhatsApp";
 import CreateTemplate from "./components/CreateTemplate";
@@ -70,6 +73,7 @@ const MENU = [
     title: "Automation",
     items: [
       { id: "auto-message", label: "Auto replies", icon: MessageSquareReply },
+      { id: "guest-messages", label: "Guest messages", icon: CalendarHeart },
       { id: "quick-replies", label: "Quick replies", icon: Reply },
     ],
   },
@@ -138,6 +142,9 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
   const [templateDraft, setTemplateDraft] = useState({ data: null, mode: "create" });
 
   const isConnected = Boolean(integrationStatus?.metaWhatsapp);
+  // in the menu only while the server has guest messages switched on
+  const guestMessages = useGetGuestMessagesQuery(selectedHid, { skip: !selectedHid || !isConnected });
+  const hasGuestMessages = Boolean(guestMessages.currentData?.available);
 
   // follow links that change the section while the page is open
   useEffect(() => {
@@ -335,9 +342,9 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
 
   const menu = MENU.map((group) => ({
     ...group,
-    items: group.items.map((item) =>
-      item.id === "my-templates" && templatesLoaded ? { ...item, count: templates.length } : item,
-    ),
+    items: group.items
+      .filter((item) => item.id !== "guest-messages" || hasGuestMessages)
+      .map((item) => (item.id === "my-templates" && templatesLoaded ? { ...item, count: templates.length } : item)),
   }));
 
   return (
@@ -426,6 +433,7 @@ const WhatsAppBusiness = ({ template = false, section = null, onSectionChange })
           </div>
         )}
 
+        {active === "guest-messages" && <GuestMessages hid={selectedHid} />}
         {active === "quick-replies" && <QuickReplies />}
         {active === "whatsapp-flows" && <WhatsappFlow onPublished={() => setActive("flows")} />}
         {active === "flows" && <Flows onCreate={() => setActive("whatsapp-flows")} />}
