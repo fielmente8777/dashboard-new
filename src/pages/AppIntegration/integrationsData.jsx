@@ -1,6 +1,7 @@
 import { KeyRound, MailCheck } from "lucide-react";
 import { FaMeta } from "react-icons/fa6";
 import { IoLogoWhatsapp } from "react-icons/io";
+import { RiOpenaiFill } from "react-icons/ri";
 import { MdOutlineStorefront, MdOutlineTrackChanges } from "react-icons/md";
 import { SiGoogleads, SiGoogleanalytics, SiWoo } from "react-icons/si";
 import { PAGES } from "../../routes/paths";
@@ -170,6 +171,31 @@ export const INTEGRATIONS = [
     steps: [
       "Click Connect and sign in with the Google account that has access to your Ads account.",
       "Open Google Ads insights and sync once to pull your accounts.",
+    ],
+  },
+  {
+    id: "chatgptads",
+    slug: "chatgpt-ads",
+    name: "ChatGPT Ads",
+    description: "See spend, clicks and conversions from your ads inside ChatGPT.",
+    icon: <RiOpenaiFill className="size-6 text-black" />,
+    category: "Leads & ads",
+    statusKey: "chatgptAds",
+    // the same paid app as Google Ads
+    access: "googleadsinsights",
+    openPage: PAGES.CHATGPT_ADS,
+    openLabel: "Open ChatGPT Ads",
+    providerUrl: "https://ads.openai.com/",
+    features: [
+      "Spend, clicks and conversions per campaign, ad group and ad",
+      "Every day compared with the period before",
+      "Updated by itself every day",
+      "Eazotel only reads: your ads and budget can't be changed from here",
+    ],
+    steps: [
+      "Sign in at ads.openai.com and open your hotel's ad account.",
+      "Go to Settings → General → API Keys, click Create New Key and give it read-only access if you can choose.",
+      "Copy the key, come back here, click Connect and paste it. Your last 90 days arrive in a few minutes.",
     ],
   },
   {

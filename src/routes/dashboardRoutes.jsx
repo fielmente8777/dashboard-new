@@ -96,6 +96,7 @@ export const dashboardRoutes = [
 
   // Insights, SEO & Meta
   { path: PAGES.GOOGLE_ADS_INSIGHTS, lazy: page(() => import("../pages/GoogleAdsInsights/GoogleAdsInsights")) },
+  { path: PAGES.CHATGPT_ADS, lazy: page(() => import("../pages/ChatGptAds/ChatGptAds")) },
   { path: PAGES.SEO, lazy: page(() => import("../pages/SEO/Seo")) },
   { path: PAGES.SEO_LOCAL, lazy: page(() => import("../pages/SEO/LocalSeo/LocalSeo")) },
   { path: PAGES.SEO_WEBSITE, lazy: page(() => import("../pages/SEO/WebsiteSeo/WebsiteSeo")) },

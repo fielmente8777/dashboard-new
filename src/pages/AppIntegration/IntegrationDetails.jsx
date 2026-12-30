@@ -17,6 +17,7 @@ import {
   WhatsAppPanel,
 } from "./IntegrationPanels";
 import { findIntegration } from "./integrationsData";
+import { ChatGptAdsPanel } from "./ChatGptAdsIntegration";
 import { WooCommercePanel } from "./WooCommerce";
 import { useIntegrations } from "./useIntegrations";
 import ContactSupportButton from "../../components/SubscriptionLock/ContactSupportButton";
@@ -26,6 +27,7 @@ const PANELS = {
   exotel: ExotelPanel,
   metaWhatsapp: WhatsAppPanel,
   googleadsinsights: GoogleAdsPanel,
+  chatgptads: ChatGptAdsPanel,
   meta: MetaLeadsPanel,
   google_analytics: AnalyticsPanel,
   gmb: GbpPanel,

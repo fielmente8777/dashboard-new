@@ -18,6 +18,8 @@ const APP_FOR_PATH = [
   ["marketing/whatsapp-marketing", "whatsapp"],
   ["calls-management", "exotel"],
   ["google-ads-insights", "googleadsinsights"],
+  // comes with the Google Ads app until it is sold on its own
+  ["chatgpt-ads", "googleadsinsights"],
   ["meta-insights", "meta"],
   ["meta/leads", "meta"],
   ["booking-engine", "booking_engine"],

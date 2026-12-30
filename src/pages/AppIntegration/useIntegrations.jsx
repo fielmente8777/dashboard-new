@@ -48,6 +48,10 @@ import {
 import { INTEGRATIONS, readPath } from "./integrationsData";
 import { useDisconnectShopMutation, useGetShopConnectionQuery } from "../../redux/api/shopSalesApi";
 import { WooCommerceDialog } from "./WooCommerce";
+import { useDisconnectChatGptAdsMutation } from "../../redux/api/chatgptAdsApi";
+import { chatGptAdsChecks } from "../ChatGptAds/chatGptAdsUtils";
+import { useChatGptAdsStatus } from "../ChatGptAds/useChatGptAdsStatus";
+import { ChatGptAdsDialog } from "./ChatGptAdsIntegration";
 
 // a thrown Error keeps its message; an API error shows what the server said
 const errorText = (error, fallback) => getApiErrorMessage(error, error?.message || fallback);
@@ -138,7 +142,7 @@ export const useIntegrations = () => {
 
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState(null);
-  const [dialog, setDialog] = useState(null); // "exotel" | "otp-less" | "tracking" | "mailbox" | "woocommerce"
+  const [dialog, setDialog] = useState(null); // "exotel" | "otp-less" | "tracking" | "mailbox" | "woocommerce" | "chatgpt-ads"
   const [isGaConnected, setIsGaConnected] = useState(false);
   const [ga, setGa] = useState(GA_CLOSED);
   // stops listening for the Google Analytics sign-in popup
@@ -206,6 +210,10 @@ export const useIntegrations = () => {
   const shop = shopQuery.currentData?.shop ?? null;
   const [disconnectShop] = useDisconnectShopMutation();
 
+  // the property's ChatGPT Ads accounts (gian-new: modules/chatgpt-ads)
+  const chatGptAds = useChatGptAdsStatus(mailboxHid);
+  const [disconnectChatGptAds] = useDisconnectChatGptAdsMutation();
+
   const isConnected = useCallback(
     (app) =>
       app.id === "google_analytics"
@@ -234,6 +242,7 @@ export const useIntegrations = () => {
     metaWhatsapp: { query: whatsapp, checks: whatsappOn ? whatsappChecks(whatsapp.data) : [] },
     senderMailbox: { query: mailboxQuery, checks: senderMailboxChecks(senderMailbox, senderSes) },
     woocommerce: { query: shopQuery, checks: wooCommerceChecks(shop) },
+    chatgptads: { query: chatGptAds, checks: chatGptAdsChecks(chatGptAds.currentData) },
     // e.g. pages of the hotel's own Facebook sign-in that nobody linked: their leads are not saved
     meta: {
       query: null,
@@ -441,6 +450,12 @@ export const useIntegrations = () => {
             return;
           }
           return setDialog("woocommerce");
+        case "chatgptads":
+          if (chatGptAds.currentData?.canManage === false) {
+            showToast({ message: "Only the account owner or an admin can connect ChatGPT Ads.", type: "error" });
+            return;
+          }
+          return setDialog("chatgpt-ads");
         default:
           return;
       }
@@ -465,6 +480,9 @@ export const useIntegrations = () => {
     if (app.id === "woocommerce") {
       return "The key and the orders saved here are deleted, and Shop sales closes. Your shop itself is not touched. You can connect it again any time.";
     }
+    if (app.id === "chatgptads") {
+      return "The key and the numbers saved here are deleted. Your ads in ChatGPT keep running. Also delete the key in ChatGPT Ads Manager if you no longer need it.";
+    }
     if (app.id === "gmail") return "Your mailbox stops syncing with the dashboard. Emails already synced stay.";
     return `${app.name} will stop syncing with your dashboard. You can connect it again any time.`;
   };
@@ -487,6 +505,9 @@ export const useIntegrations = () => {
         await mailboxQuery.refetch();
       } else if (app.id === "woocommerce") {
         await disconnectShop(tenant().hid).unwrap();
+      } else if (app.id === "chatgptads") {
+        for (const a of chatGptAds.currentData?.accounts || []) await disconnectChatGptAds(a.accountId).unwrap();
+        await checkIntegrationStatus();
       } else if (app.id === "gmb") {
         // every Google account this client connected
         const accounts = [
@@ -573,6 +594,15 @@ export const useIntegrations = () => {
           navigate(integrationPath("woocommerce"));
         }}
       />
+      <ChatGptAdsDialog
+        open={dialog === "chatgpt-ads"}
+        onClose={() => setDialog(null)}
+        onConnected={async () => {
+          setDialog(null);
+          await checkIntegrationStatus();
+          navigate(integrationPath("chatgpt-ads"));
+        }}
+      />
       <GaPropertyDialog
         open={ga.open}
         email={ga.email}
@@ -608,6 +638,8 @@ export const useIntegrations = () => {
     editExotelKeys: () => setDialog("exotel"),
     // the shop's key form, also to replace a saved key
     editShopKey: () => setDialog("woocommerce"),
+    // the ChatGPT Ads key form: a new key of a connected account, or another account
+    editChatGptAdsKey: () => setDialog("chatgpt-ads"),
     senderMailbox,
     senderSes,
     // the mailbox dialog: status, Send test, edit the password, disconnect
