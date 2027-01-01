@@ -24,6 +24,7 @@ import { Skeleton } from "../ui/States";
 import { STALE_IDLE_MS } from "./staleTimes";
 import { bucketLabel, fmtPct, pct, TIME_ZONE } from "./analyticsFormat";
 import { Delta, Kpi, TrendChart } from "./analyticsParts";
+import CampaignConversions from "./CampaignConversions";
 import CampaignDeliveryBar from "./CampaignDeliveryBar";
 
 const LIVE = ["sending", "stopping"];
@@ -400,6 +401,8 @@ export default function CampaignReport({ campaign, campaignId, onShowRecipients,
       </div>
 
       {shown && renderRecipients?.(shown, () => setShown(""))}
+
+      <CampaignConversions conversions={data.conversions} clicked={t.clicked} hid={campaign?.hid} />
 
       {/* Row 1: the chart and the funnel, about the same height. Row 2: providers and why some
           didn't get it, side by side. (One tall side column left a big empty box under the chart.) */}

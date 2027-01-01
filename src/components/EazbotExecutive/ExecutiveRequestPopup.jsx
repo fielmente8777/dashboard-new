@@ -38,7 +38,8 @@ const VisitorDetails = ({ visitor = {} }) => {
   );
 };
 
-const ExecutiveRequestPopup = ({ inline = false }) => {
+// visible: false while the page shows something else over an inline panel (History)
+const ExecutiveRequestPopup = ({ inline = false, visible = true, onAccepted }) => {
   const { ndid, hid } = useTenant();
   const { showToast } = useToast();
   const { requests: accountRequests, dropRequest: drop, chats, loadChats, putChat, dropChat, refresh } =
@@ -74,6 +75,7 @@ const ExecutiveRequestPopup = ({ inline = false }) => {
       if (chat) {
         putChat(chat);
         setOpenRequest({ requestId: chat.requestId });
+        onAccepted?.();
       }
       drop(ringing.requestId);
     } catch (error) {
@@ -107,6 +109,7 @@ const ExecutiveRequestPopup = ({ inline = false }) => {
         dropChat={dropChat}
         refresh={refresh}
         inline={inline}
+        visible={visible}
       />
       <Dialog
         open={Boolean(ringing)}

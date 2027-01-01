@@ -70,6 +70,7 @@ export const dashboardRoutes = [
   { path: PAGES.LEADS_INSTAGRAM, lazy: leadsList(LEAD_SOURCES.instagram) },
   { path: PAGES.LEADS_GOOGLE_ADS, lazy: leadsList(LEAD_SOURCES.googleAds) },
   { path: PAGES.LEADS_WEBFORM, lazy: leadsList(LEAD_SOURCES.webform) },
+  { path: PAGES.LEADS_EMAIL, lazy: leadsList(LEAD_SOURCES.email) },
   { path: PAGES.LEADS_EAZBOT, lazy: leadsList(LEAD_SOURCES.eazbot) },
   { path: PAGES.LEADS_EXOTEL, lazy: leadsList(LEAD_SOURCES.exotel) },
   { path: PAGES.LEADS_VISITORS, lazy: leadsList(LEAD_SOURCES.visitors) },

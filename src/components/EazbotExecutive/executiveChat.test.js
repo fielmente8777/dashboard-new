@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { endedText, lastVisitorSeq, mergeChat, unreadCount } from "./executiveChat.js";
+import { endedText, lastVisitorSeq, mergeChat, savedChatStatus, savedEndedText, unreadCount } from "./executiveChat.js";
 
 const msg = (seq, from = "visitor") => ({ seq, from, text: `m${seq}`, at: seq, clientId: `c${seq}` });
 const chat = (messages, more = {}) => ({ requestId: "r", visitor: { name: "A" }, messages, ended: false, ...more });
@@ -27,4 +27,12 @@ test("unread counts only the visitor's new messages", () => {
   assert.equal(unreadCount(c), 2);
   assert.equal(unreadCount(c, 1), 1);
   assert.equal(lastVisitorSeq(c), 3);
+});
+
+test("a saved chat says how it went, in words for the whole team", () => {
+  assert.equal(savedChatStatus({ status: "missed" }).label, "Missed");
+  assert.equal(savedChatStatus({ status: "ended" }).label, "Answered");
+  assert.equal(savedEndedText({ status: "ended", endedBy: "executive" }), "Your team ended this chat.");
+  assert.equal(savedEndedText({ status: "ended", endedBy: null }), "This chat has ended.");
+  assert.equal(savedEndedText({ status: "missed" }), "");
 });

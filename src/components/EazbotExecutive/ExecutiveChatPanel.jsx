@@ -1,4 +1,4 @@
-import { CalendarDays, Mail, MessageCircle, Minus, Phone, SendHorizontal, Users, X } from "lucide-react";
+import { MessageCircle, Minus, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useConfirm } from "../../context/ConfirmContext";
@@ -12,82 +12,13 @@ import { playNotificationSound } from "../Notifications/notificationAlert";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import IconButton from "../ui/IconButton";
-import { endedText, lastVisitorSeq, unreadCount } from "./executiveChat";
-import { readableDate } from "./visitorDates";
+import { Messages, VisitorFacts } from "./chatParts";
+import { chatName, lastVisitorSeq, unreadCount } from "./executiveChat";
 
 const MAX_LENGTH = 1000;
 
-const chatName = (chat) => chat.visitor?.name || "Website visitor";
-const time = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-const Fact = ({ icon, children }) => (
-  <span className="inline-flex min-w-0 items-center gap-1">
-    <Icon icon={icon} size="xs" className="shrink-0" />
-    <span className="truncate">{children}</span>
-  </span>
-);
-
-const VisitorFacts = ({ visitor = {} }) => {
-  const dates = [readableDate(visitor.checkIn), readableDate(visitor.checkOut)].filter(Boolean);
-  if (!visitor.phone && !visitor.email && !dates.length && !visitor.guests) return null;
-  return (
-    <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-b border-app-border! px-4 py-2 text-xs text-app-text-muted">
-      {visitor.phone && (
-        <Fact icon={Phone}>
-          <a href={`tel:${visitor.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
-            {visitor.phone}
-          </a>
-        </Fact>
-      )}
-      {visitor.email && <Fact icon={Mail}>{visitor.email}</Fact>}
-      {dates.length > 0 && <Fact icon={CalendarDays}>{dates.join(" → ")}</Fact>}
-      {visitor.guests && <Fact icon={Users}>{visitor.guests} guests</Fact>}
-    </div>
-  );
-};
-
-const Messages = ({ chat }) => {
-  const listRef = useRef(null);
-  useEffect(() => {
-    const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [chat.messages.length, chat.ended]);
-
-  return (
-    <div
-      ref={listRef}
-      aria-live="polite"
-      className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-app-bg px-4 py-3"
-    >
-      <p className="text-center text-xs text-app-text-muted">
-        You are chatting live with {chatName(chat)} on your website.
-      </p>
-      {chat.messages.map((message) => {
-        const mine = message.from === "executive";
-        return (
-          <div key={message.seq} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-            <div
-              className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${
-                mine
-                  ? "rounded-br-md bg-primary text-white dark:bg-blue-600"
-                  : "rounded-bl-md border border-app-border! bg-app-surface text-app-text"
-              }`}
-            >
-              <p className="whitespace-pre-wrap break-words">{message.text}</p>
-              <p className={`mt-0.5 text-right text-[10px] ${mine ? "text-white/75" : "text-app-text-faint"}`}>
-                {time(message.at)}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-      {chat.ended && <p className="py-1 text-center text-xs text-app-text-muted">{endedText(chat)}</p>}
-    </div>
-  );
-};
-
-// keyed by chat, so each one keeps its own draft
-const Composer = ({ chat, onSent, onEnded }) => {
+// one per open chat, hidden while another is shown: each keeps its own draft
+const Composer = ({ chat, shown, onSent, onEnded }) => {
   const { showToast } = useToast();
   const [reply, { isLoading }] = useReplyExecutiveChatMutation();
   const [text, setText] = useState("");
@@ -95,7 +26,9 @@ const Composer = ({ chat, onSent, onEnded }) => {
   const attemptRef = useRef(null);
   const fieldRef = useRef(null);
 
-  useEffect(() => fieldRef.current?.focus(), []);
+  useEffect(() => {
+    if (shown) fieldRef.current?.focus();
+  }, [shown]);
 
   const send = async (e) => {
     e?.preventDefault();
@@ -119,7 +52,7 @@ const Composer = ({ chat, onSent, onEnded }) => {
   return (
     <form
       onSubmit={send}
-      className="flex shrink-0 items-end gap-2 border-t border-app-border! bg-app-surface p-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className={`${shown ? "flex" : "hidden"} shrink-0 items-end gap-2 border-t border-app-border! bg-app-surface p-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
     >
       <textarea
         ref={fieldRef}
@@ -139,16 +72,67 @@ const Composer = ({ chat, onSent, onEnded }) => {
   );
 };
 
+const statusDot = (chat) => (chat.ended ? "bg-gray-400" : chat.visitorAway ? "bg-amber-500" : "bg-emerald-500");
+
+const shortTime = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// every chat of this person beside the open one (wide screens; narrow ones have the row of names)
+const ChatList = ({ chats, activeId, unread, onSelect }) => (
+  <nav aria-label="Your live chats" className="hidden w-72 shrink-0 flex-col border-r border-app-border! lg:flex">
+    <h2 className="shrink-0 border-b border-app-border! px-4 py-3 text-sm font-semibold">Your chats ({chats.length})</h2>
+    <ul className="min-h-0 flex-1 divide-y divide-app-border overflow-y-auto">
+      {chats.map((chat) => {
+        const last = chat.messages[chat.messages.length - 1];
+        const count = unread(chat);
+        return (
+          <li key={chat.requestId}>
+            <button
+              type="button"
+              aria-pressed={chat.requestId === activeId}
+              onClick={() => onSelect(chat.requestId)}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${
+                chat.requestId === activeId ? "bg-blue-500/10" : "hover:bg-app-surface-secondary"
+              }`}
+            >
+              <span className={`size-2 shrink-0 rounded-full ${statusDot(chat)}`} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{chatName(chat)}</span>
+                  {last && <span className="shrink-0 text-[10px] text-app-text-faint">{shortTime(last.at)}</span>}
+                </span>
+                <span className={`block truncate text-xs ${count > 0 ? "font-semibold text-app-text" : "text-app-text-muted"}`}>
+                  {chat.ended
+                    ? "Chat ended"
+                    : last
+                      ? `${last.from === "executive" ? "You: " : ""}${last.text}`
+                      : chat.visitor?.phone || "No messages yet"}
+                </span>
+              </span>
+              {count > 0 && (
+                <span className="shrink-0 rounded-full bg-emerald-600 px-1.5 text-xs text-white" aria-label={`${count} new messages`}>
+                  {count}
+                </span>
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  </nav>
+);
+
 // The live chats this person accepted: a panel that stays open while they use
 // the rest of the dashboard. It keeps clear of the AI assistant's corner; on a
 // phone it fills the screen. Minimised, it is a small button under the top bar.
+// Inline (the Website live chat page) the other chats are listed beside the open one.
 //   openRequest: { requestId } of the chat just accepted (shown at once)
-const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, inline = false }) => {
+const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, inline = false, visible = true }) => {
   const { confirm } = useConfirm();
   const { showToast } = useToast();
   const [endChat, { isLoading: isEnding }] = useEndExecutiveChatMutation();
   const [activeId, setActiveId] = useState(null);
   const [minimised, setMinimised] = useState(false);
+  const outOfSight = minimised || !visible;
   // requestId -> the last visitor message seen
   const [seen, setSeen] = useState({});
   const heardRef = useRef({});
@@ -163,18 +147,18 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, in
   }, [openRequest]);
 
   useEffect(() => {
-    if (!active || minimised) return;
+    if (!active || outOfSight) return;
     setSeen((prev) =>
       prev[active.requestId] === activeSeq ? prev : { ...prev, [active.requestId]: activeSeq },
     );
-  }, [active?.requestId, activeSeq, minimised]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.requestId, activeSeq, outOfSight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a sound for a visitor message the person is not looking at
   useEffect(() => {
     let ring = false;
     chats.forEach((chat) => {
       const seq = lastVisitorSeq(chat);
-      const looking = !minimised && !document.hidden && chat.requestId === active?.requestId;
+      const looking = !outOfSight && !document.hidden && chat.requestId === active?.requestId;
       if (seq > (heardRef.current[chat.requestId] || 0) && !looking) ring = true;
       heardRef.current[chat.requestId] = seq;
     });
@@ -241,11 +225,11 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, in
     <section
       aria-label="Live chat with website visitors"
       className={inline
-        ? "flex h-full min-h-72 flex-col overflow-hidden rounded-xl border border-app-border! bg-app-surface text-app-text"
+        ? "flex h-full min-h-72 min-w-0 flex-1 flex-col"
         : "anim-pop fixed inset-0 z-[9995] flex flex-col overflow-hidden bg-app-surface text-app-text shadow-2xl sm:inset-auto sm:bottom-6 sm:right-24 sm:z-[9994] sm:h-[min(32rem,calc(100dvh-7rem))] sm:w-96 sm:rounded-xl sm:border sm:border-app-border!"}
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-app-border! px-4 py-2.5">
-        <span className={`size-2 shrink-0 rounded-full ${active.ended ? "bg-gray-400" : active.visitorAway ? "bg-amber-500" : "bg-emerald-500"}`} />
+        <span className={`size-2 shrink-0 rounded-full ${statusDot(active)}`} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{chatName(active)}</h2>
           <p className="text-xs text-app-text-muted">{active.ended ? "Chat ended" : active.visitorAway ? "The visitor may have left" : "Live chat"}</p>
@@ -260,7 +244,7 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, in
       </header>
 
       {chats.length > 1 && (
-        <nav aria-label="Live chats" className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-app-border! px-3 py-2">
+        <nav aria-label="Live chats" className={`flex shrink-0 gap-1.5 overflow-x-auto border-b border-app-border! px-3 py-2 ${inline ? "lg:hidden" : ""}`}>
           {chats.map((chat) => (
             <button
               key={chat.requestId}
@@ -284,17 +268,24 @@ const ExecutiveChatPanel = ({ chats, openRequest, putChat, dropChat, refresh, in
 
       <VisitorFacts visitor={active.visitor} />
       <Messages key={`messages-${active.requestId}`} chat={active} />
-      {!active.ended && (
+      {chats.filter((chat) => !chat.ended).map((chat) => (
         <Composer
-          key={active.requestId}
-          chat={active}
-          onSent={(message) => putChat({ requestId: active.requestId, messages: [message] })}
-          onEnded={() => refresh(active.requestId)}
+          key={chat.requestId}
+          chat={chat}
+          shown={chat.requestId === active.requestId}
+          onSent={(message) => putChat({ requestId: chat.requestId, messages: [message] })}
+          onEnded={() => refresh(chat.requestId)}
         />
-      )}
+      ))}
     </section>
   );
-  return inline ? panel : createPortal(panel, document.body);
+  if (!inline) return createPortal(panel, document.body);
+  return (
+    <div className="flex h-full min-h-72 overflow-hidden rounded-xl border border-app-border! bg-app-surface text-app-text">
+      <ChatList chats={chats} activeId={active.requestId} unread={unread} onSelect={setActiveId} />
+      {panel}
+    </div>
+  );
 };
 
 export default ExecutiveChatPanel;

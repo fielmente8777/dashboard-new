@@ -84,6 +84,15 @@ export const LEAD_SOURCES = {
     createdFrom: "webform",
     columns: BASE_COLUMNS,
   },
+  // People who opened the site from an email (its link carries utm_medium=email), and
+  // leads added with the source Email. They also stay on their Webform / Eazbot page.
+  email: {
+    key: "email",
+    title: "Email Leads",
+    description: "Enquiries from people who clicked a link in your emails.",
+    createdFrom: "email",
+    columns: withColumns("campaign"),
+  },
   eazbot: {
     key: "eazbot",
     title: "Eazbot Leads",

@@ -55,6 +55,7 @@ export const PAGES = {
   // LEADS_INSTAGRAM: "leads-management/instagram",
   LEADS_GOOGLE_ADS: "leads-management/google-ads-leads",
   LEADS_WEBFORM: "leads-management/webform-leads",
+  LEADS_EMAIL: "leads-management/email-leads",
   LEADS_EAZBOT: "leads-management/eazbot-leads",
   LEADS_EXOTEL: "leads-management/exotel-leads",
   LEADS_VISITORS: "leads-management/all-visitors",

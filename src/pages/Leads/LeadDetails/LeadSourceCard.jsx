@@ -47,7 +47,7 @@ const LeadSourceCard = ({ lead }) => {
     >
       <div className="space-y-4">
         {campaign.length > 0 && (
-          <Section title="Ad campaign">
+          <Section title={lead.email_campaign ? "Email campaign" : "Ad campaign"}>
             <DetailGrid details={campaign} />
           </Section>
         )}

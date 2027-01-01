@@ -101,6 +101,7 @@ export const SidebarData = [
       { name: "WhatsApp", link: `leads-management/whatsapp`, icon: brand(FaWhatsapp) },
       // { name: "Instagram", link: `leads-management/instagram`, icon: brand(FaInstagram) },
       { name: "Webform", link: `leads-management/webform-leads`, icon: sub(FileSpreadsheet) },
+      { name: "Email", link: `leads-management/email-leads`, icon: sub(Mail) },
       { name: "Eazbot", link: `leads-management/eazbot-leads`, icon: sub(Bot) },
       { name: "Exotel", link: `leads-management/exotel-leads`, icon: sub(PhoneCall) },
       { name: "Visitors", link: `leads-management/all-visitors`, icon: sub(Eye) },

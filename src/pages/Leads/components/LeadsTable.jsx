@@ -173,9 +173,9 @@ const LeadsTable = ({
         render: (lead) => (
           <span
             className="block max-w-48 truncate text-app-text-muted"
-            title={lead.meta?.campaign_name}
+            title={lead.email_campaign?.name || lead.meta?.campaign_name}
           >
-            {lead.meta?.campaign_name || "—"}
+            {lead.email_campaign?.name || lead.meta?.campaign_name || "—"}
           </span>
         ),
       },

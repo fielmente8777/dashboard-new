@@ -45,6 +45,26 @@ export const eazbotExecutiveApi = baseApi.injectEndpoints({
       transformResponse,
       extraOptions,
     }),
+    // saved chats and missed requests of one hotel, newest first, 20 at a time:
+    // { items: [{ requestId, status: "open" | "ended" | "missed", visitor, acceptedBy,
+    //   createdAt, endedAt, endedBy, messageCount }], next }
+    getLiveChatHistory: build.infiniteQuery({
+      infiniteQueryOptions: { initialPageParam: "", getNextPageParam: (lastPage) => lastPage?.next || undefined },
+      query: ({ queryArg: { hid, status }, pageParam }) => ({
+        url: `${URL}/history`,
+        params: { hid, ...(status ? { status } : {}), ...(pageParam ? { before: pageParam } : {}) },
+      }),
+      transformResponse,
+      extraOptions,
+      keepUnusedDataFor: 0,
+    }),
+    // one saved chat with its messages
+    getLiveChatHistoryChat: build.query({
+      query: (requestId) => `${URL}/history/${encodeURIComponent(requestId)}`,
+      transformResponse,
+      extraOptions,
+      keepUnusedDataFor: 0,
+    }),
     endExecutiveChat: build.mutation({
       query: (requestId) => ({ url: chatUrl(requestId, "end"), method: "POST" }),
       transformResponse,
@@ -60,4 +80,6 @@ export const {
   useLazyGetExecutiveChatQuery,
   useReplyExecutiveChatMutation,
   useEndExecutiveChatMutation,
+  useGetLiveChatHistoryInfiniteQuery,
+  useGetLiveChatHistoryChatQuery,
 } = eazbotExecutiveApi;

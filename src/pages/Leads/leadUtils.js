@@ -171,10 +171,15 @@ export const getSourceStyle = (lead) =>
   SOURCE_STYLES[lead.created_from] ||
   "bg-gray-500/10 text-gray-600 dark:text-gray-300";
 
+// The email campaign or ad a lead came from, or "". `email_campaign` { id, name } is added
+// by gian to leads whose page address carries one of the hotel's email campaigns.
+export const getCampaignName = (lead) =>
+  cleanValue(lead.email_campaign?.name || lead.meta?.campaign_name || lead.campaign_name);
+
 // The ad a Meta lead came from, as [{ label, value }] (empty ones left out).
 export const getCampaignDetails = (lead) =>
   [
-    { label: "Campaign", value: lead.meta?.campaign_name || lead.campaign_name },
+    { label: "Campaign", value: getCampaignName(lead) },
     { label: "Ad", value: lead.meta?.ad_name },
     { label: "Campaign ID", value: lead.meta?.campaign_id },
     { label: "Ad set ID", value: lead.meta?.adgroup_id },
@@ -219,7 +224,8 @@ export const getLeadSourceUrl = (lead) => cleanValue(lead.source_url);
 export const getSourceUrlParams = (lead) => {
   try {
     const params = new URL(getLeadSourceUrl(lead)).searchParams;
-    return [...params.entries()].map(([key, value]) => ({
+    // ez_r is our own signed guest id, of no use to read
+    return [...params.entries()].filter(([key]) => key !== "ez_r").map(([key, value]) => ({
       label: URL_PARAM_LABELS[key] || toLabel(key),
       value,
     }));
@@ -285,7 +291,7 @@ const EXPORT_COLUMNS = [
         .join(" | "),
   ],
   ["Message", (lead) => cleanValue(lead.Message)],
-  ["Campaign", (lead) => cleanValue(lead.meta?.campaign_name || lead.campaign_name)],
+  ["Campaign", getCampaignName],
   ["Ad", (lead) => cleanValue(lead.meta?.ad_name)],
   ["Form ID", (lead) => cleanValue(lead.meta?.form_id)],
   ["Instagram", (lead) => cleanValue(lead.instagram?.username)],

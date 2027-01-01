@@ -17,6 +17,8 @@ export const mergeChat = (current, next) => {
   };
 };
 
+export const chatName = (chat) => chat.visitor?.name || "Website visitor";
+
 export const lastVisitorSeq = (chat) =>
   chat.messages.reduce((last, m) => (m.from === "visitor" ? m.seq : last), 0);
 
@@ -29,4 +31,18 @@ export const endedText = (chat) => {
   if (chat.endedBy === "executive") return "You ended this chat.";
   if (chat.endedBy === "idle") return "This chat ended because nobody wrote for 30 minutes.";
   return "This chat has ended.";
+};
+
+// --- saved chats (History): { status: "open" | "ended" | "missed", endedBy, ... } ---
+
+export const savedChatStatus = ({ status }) => {
+  if (status === "missed") return { label: "Missed", tone: "red" };
+  if (status === "open") return { label: "Live now", tone: "green" };
+  return { label: "Answered", tone: "gray" };
+};
+
+// read by the whole team, so never "You ended this chat"
+export const savedEndedText = (chat) => {
+  if (chat.status !== "ended") return "";
+  return chat.endedBy === "executive" ? "Your team ended this chat." : endedText(chat);
 };
